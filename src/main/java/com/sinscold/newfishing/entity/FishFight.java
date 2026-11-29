@@ -15,27 +15,24 @@ import net.minecraft.world.phys.Vec3;
  * <li><b>Выдохлась</b> — силы кончились, рыба несколько секунд стоит и восстанавливается. Сейчас можно смело
  * тянуть: поплавок идёт к игроку. Восстановилась — снова мечется.</li>
  * </ul>
- * ПКМ отпускает леску (натяжение падает, рыба уходит дальше; долго держать отпущенной — сорвётся). Ничего не жать —
- * рыба водит поплавок. Улов — когда поплавок коснётся твёрдого блока (подтянули к берегу) или дошёл до игрока
+ * Ничего не жать — леска разматывается сама и рыба уходит далеко (обычная леска рвётся только за 60 блоков). Начало боя —
+ * подсечка ПКМ во время поклёвки (NetheriteFishingHook.hookFish). Улов — когда поплавок коснётся твёрдого блока (подтянули к берегу) или дошёл до игрока
  * (это проверяет NetheriteFishingHook). Натяжение 1 или рыба дальше предела: обычная леска рвётся; незеритовая
  * и фантомная выдерживают, но рыба на пределе отдыхает и набирается сил (бой затягивается).
  * Натяжение слышно (FishingFightClient), шкал нет. Все числа ниже подбираются на глаз.
  */
 public final class FishFight {
-    public enum Result { CONTINUE, SNAPPED, ESCAPED }
+    public enum Result { CONTINUE, SNAPPED }
 
     public static final int INPUT_NONE = 0;
     public static final int INPUT_PULL = 1;
-    public static final int INPUT_RELEASE = 2;
 
-    /** Дальше этого (по горизонтали) обычная леска рвётся. */
-    public static final double MAX_DISTANCE = 30.0;
-    public static final double MAX_DISTANCE_VOID = 40.0;
-    /** Сколько тиков можно держать леску совсем отпущенной, пока рыба не сорвётся (обычный крючок). */
-    public static final int SLACK_TICKS = 100;
+    /** Дальше этого (по горизонтали) обычная леска рвётся: леска разматывается сама, рыба может уйти далеко. */
+    public static final double MAX_DISTANCE = 60.0;
+    public static final double MAX_DISTANCE_VOID = 80.0;
 
-    /** Скорость метаний рыбы (блоков/тик). */
-    private static final double THRASH_SPEED = 0.13;
+    /** Скорость метаний свежей рыбы (блоков/тик): пока есть силы, рыба двигается быстро, по мере усталости медленнее. */
+    private static final double THRASH_SPEED = 0.26;
     /** Скорость подмотки выдохшейся рыбы и (малая) — мечущейся. */
     private static final double REEL_SPEED = 0.15;
     private static final double REEL_SPEED_ACTIVE = 0.02;
@@ -45,7 +42,6 @@ public final class FishFight {
 
     private final float difficulty;
     private final double maxDistance;
-    private final int slackLimit;
 
     /** Ввод игрока (из пакета), положение удочки на экране −1 (слева) … 1 (справа). */
     int input = INPUT_NONE;
@@ -61,12 +57,10 @@ public final class FishFight {
     private double speed;
     private Vec3 fishDir = Vec3.ZERO;
     private Vec3 velocity = Vec3.ZERO;
-    private int slackTicks;
 
-    FishFight(float difficulty, double maxDistance, int slackLimit) {
+    FishFight(float difficulty, double maxDistance) {
         this.difficulty = difficulty;
         this.maxDistance = maxDistance;
-        this.slackLimit = slackLimit;
     }
 
     /** Рыба мечется (не выдохлась). */
@@ -97,7 +91,6 @@ public final class FishFight {
                     this.tension += 0.004F;
                     reel = REEL_SPEED;
                 }
-                case INPUT_RELEASE -> this.tension -= 0.04F;
                 default -> this.tension -= 0.015F;
             }
             this.tension = Math.min(this.tension, 0.35F); // уставшая рыба леску почти не тянет
@@ -115,7 +108,7 @@ public final class FishFight {
                 double angle = distance > this.maxDistance * 0.7 ? Mth.nextDouble(random, 80.0, 110.0) : Mth.nextDouble(random, 40.0, 100.0);
                 this.fishDir = away.yRot((float) Math.toRadians(angle * this.side)).normalize();
             }
-            double target = THRASH_SPEED * Math.sqrt(this.difficulty) * (0.5 + 0.5 * this.stamina);
+            double target = THRASH_SPEED * Math.sqrt(this.difficulty) * (0.3 + 0.7 * this.stamina);
             this.speed += (target - this.speed) * 0.3;
             float effort = (float) (this.speed / THRASH_SPEED);
 
@@ -135,14 +128,10 @@ public final class FishFight {
                     reel = REEL_SPEED_ACTIVE;
                     fishPull = 0.4;
                 }
-                case INPUT_RELEASE -> {
-                    this.tension -= 0.04F;
-                    this.stamina += 0.002F;
-                    fishPull = 1.0;
-                }
                 default -> {
-                    this.tension += 0.006F * effort * this.difficulty + sideTension - 0.004F;
-                    fishPull = 0.6;
+                    // леска разматывается автоматически: рыба свободно уходит, натяжение растёт только от противоходной удочки
+                    this.tension += 0.006F * effort * this.difficulty + sideTension - 0.012F;
+                    fishPull = 1.0;
                 }
             }
             if (this.stamina <= 0.0F) {
@@ -181,14 +170,6 @@ public final class FishFight {
         this.tension = Mth.clamp(this.tension, 0.0F, 1.0F);
         this.stamina = Mth.clamp(this.stamina, 0.0F, 1.0F);
 
-        // слишком долго держать леску отпущенной: рыба сходит с крючка
-        if (this.input == INPUT_RELEASE && this.tension <= 0.0F) {
-            if (++this.slackTicks > this.slackLimit) {
-                return Result.ESCAPED;
-            }
-        } else {
-            this.slackTicks = Math.max(0, this.slackTicks - 2);
-        }
         return Result.CONTINUE;
     }
 }

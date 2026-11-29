@@ -113,6 +113,7 @@ public class NetheriteFishingHook extends FishingHook {
     private static final float BAIT_USE_CHANCE = 1.0F / 3.0F;
     private boolean flying = true;
     private ResourceKey<LootTable> biteTable;
+    private boolean biteInVoid;
     private Vec3 voidAnchor;
     private int jerkCooldown;
     private int dashTicks;
@@ -523,14 +524,11 @@ public class NetheriteFishingHook extends FishingHook {
                     serverLevel.sendParticles(ParticleTypes.BUBBLE, this.getX(), y, this.getZ(), count, this.getBbWidth(), 0.0, this.getBbWidth(), 0.2);
                     serverLevel.sendParticles(ParticleTypes.FISHING, this.getX(), y, this.getZ(), count, this.getBbWidth(), 0.0, this.getBbWidth(), 0.2);
                 }
+                // поклёвка: окно, в которое нужно нажать ПКМ (подсечка, hookFish), иначе рыба уйдёт
                 this.biteTable = table;
-                if (table == LAVA_FISHING && this.level().dimension() != Level.NETHER) {
-                    // в лаве вне Незера рыба только клюёт (улова нет): старое окно поклёвки без боя
-                    this.nibble = Mth.nextInt(this.random, BITE_MIN, BITE_MAX) * BITE_MULTIPLIER;
-                    this.setBiting(true);
-                } else {
-                    this.startFight(table, inVoid);
-                }
+                this.biteInVoid = inVoid;
+                this.nibble = Mth.nextInt(this.random, BITE_MIN, BITE_MAX) * BITE_MULTIPLIER;
+                this.setBiting(true);
             }
         } else if (this.timeUntilLured > 0) {
             this.timeUntilLured--;
@@ -567,9 +565,10 @@ public class NetheriteFishingHook extends FishingHook {
         } else if (this.nibble > 0 && this.biteTable == LAVA_FISHING && this.level().dimension() != Level.NETHER) {
             // в лаве вне Незера рыба клюёт, но улова нет
         } else if (this.fight != null) {
-            return 0; // во время боя ПКМ — «отпустить», вытащить рыбу можно только вымотав её
+            return 0; // во время боя вытащить рыбу можно только вымотав её (ПКМ заблокирован)
         } else if (this.nibble > 0 && this.biteTable != null) {
-            damage = this.giveCatch(player, rod);
+            this.hookFish(); // запасной путь: обычно подсечку делает RodModsEvents через hookFish
+            return 0;
         }
         this.discard();
         return damage;
@@ -629,11 +628,30 @@ public class NetheriteFishingHook extends FishingHook {
 
     // ---------- мини-игра вытаскивания ----------
 
-    /** Поклёвка: рыба на крючке, начинается бой. Сложность зависит от того, где ловим. */
+    /** Идёт ли окно поклёвки, в которое можно подсечь (синхронизируется с клиентом через BITING). */
+    public boolean canSetHook() {
+        return this.isBiting() && !this.isFighting();
+    }
+
+    /**
+     * Подсечка: игрок нажал ПКМ во время поклёвки — рыба на крючке, начинается бой (сервер).
+     * В лаве вне Незера улова нет: поплавок просто убирается.
+     */
+    public void hookFish() {
+        if (this.level().isClientSide || this.fight != null || this.nibble <= 0 || this.biteTable == null) return;
+        if (this.biteTable == LAVA_FISHING && this.level().dimension() != Level.NETHER) {
+            this.discard();
+            return;
+        }
+        this.nibble = 0;
+        this.startFight(this.biteTable, this.biteInVoid);
+    }
+
+    /** Бой: рыба на крючке. Сложность зависит от того, где ловим. */
     private void startFight(ResourceKey<LootTable> table, boolean inVoid) {
         float difficulty = inVoid ? 1.6F : table == LAVA_FISHING ? 1.4F : 1.0F;
-        this.fight = new FishFight(difficulty, inVoid ? FishFight.MAX_DISTANCE_VOID : FishFight.MAX_DISTANCE,
-                this.hasNetheriteHook() ? FishFight.SLACK_TICKS * BITE_MULTIPLIER : FishFight.SLACK_TICKS);
+        this.fight = new FishFight(difficulty, inVoid ? FishFight.MAX_DISTANCE_VOID : FishFight.MAX_DISTANCE);
+        this.playSound(SoundEvents.FISHING_BOBBER_SPLASH, 0.5F, 0.8F);
         NewFishing.LOGGER.info("Мини-игра: рыба на крючке, бой начался (таблица {}, сложность {})", table.location(), difficulty);
         Player owner = this.getPlayerOwner();
         this.fightStart = owner == null ? null : owner.position();
@@ -684,11 +702,6 @@ public class NetheriteFishingHook extends FishingHook {
         switch (result) {
             case SNAPPED -> {
                 LineBreak.announce(player, this); // натяжение или расстояние больше, чем выдерживает обычная леска
-                this.discard();
-                return false;
-            }
-            case ESCAPED -> {
-                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.newfishing.fish_escaped"), true);
                 this.discard();
                 return false;
             }

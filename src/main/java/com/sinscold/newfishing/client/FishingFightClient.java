@@ -29,7 +29,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * Клиентская часть мини-игры вытаскивания (сервер — FishFight в NetheriteFishingHook).
  * Пока рыба на крючке: камера следит за поплавком, ходить можно (отошёл от места поклёвки дальше 5 блоков — бой отменяется на сервере), мышь водит удочку по экрану (правая половина —
- * удочка в правой руке, левая — как во второй руке), ЛКМ тянет, ПКМ отпускает. Натяжение лески слышно (скрип), шкал нет.
+ * удочка в правой руке, левая — как во второй руке), ЛКМ тянет (леска разматывается сама). Натяжение лески слышно (скрип), шкал нет.
  * Активность проверяется раз в тик по полю player.fishing (дёшево); ввод шлётся на сервер только при изменении.
  */
 @EventBusSubscriber(modid = NewFishing.MODID, value = Dist.CLIENT)
@@ -94,8 +94,7 @@ public final class FishingFightClient {
         }
         Minecraft mc = Minecraft.getInstance();
         boolean pull = mc.screen == null && mc.options.keyAttack.isDown();
-        boolean release = mc.screen == null && mc.options.keyUse.isDown();
-        int action = pull == release ? FishFight.INPUT_NONE : pull ? FishFight.INPUT_PULL : FishFight.INPUT_RELEASE;
+        int action = pull ? FishFight.INPUT_PULL : FishFight.INPUT_NONE;
         // положение удочки шлём грубо (шаг 0,1), чтобы не слать пакет на каждое движение мыши
         float roundedX = Math.round(rodX * 10.0F) / 10.0F;
         if (action != sentAction || roundedX != sentRodX) {
@@ -136,8 +135,7 @@ public final class FishingFightClient {
         player.setXRot(Mth.clamp(player.getXRot() + dPitch, -90.0F, 90.0F));
         player.xRotO = Mth.clamp(player.xRotO + dPitch, -90.0F, 90.0F);
 
-        float target = Minecraft.getInstance().options.keyAttack.isDown() ? 1.0F
-                : Minecraft.getInstance().options.keyUse.isDown() ? -1.0F : 0.0F;
+        float target = Minecraft.getInstance().options.keyAttack.isDown() ? 1.0F : 0.0F;
         pullAnim += (target - pullAnim) * 0.2F;
     }
 
