@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
  * тянуть: поплавок идёт к игроку. Восстановилась — снова мечется.</li>
  * </ul>
  * Ничего не жать — леска разматывается сама и рыба уходит далеко (обычная леска рвётся только за 60 блоков). Начало боя —
- * подсечка ПКМ во время поклёвки (NetheriteFishingHook.hookFish). Улов — когда поплавок коснётся твёрдого блока (подтянули к берегу) или дошёл до игрока
+ * подсечка ПКМ во время поклёвки (NetheriteFishingHook.hookFish). Улов — когда выдохшуюся рыбу подтянули ближе 1 блока до игрока
  * (это проверяет NetheriteFishingHook). Натяжение 1 или рыба дальше предела: обычная леска рвётся; незеритовая
  * и фантомная выдерживают, но рыба на пределе отдыхает и набирается сил (бой затягивается).
  * Натяжение слышно (FishingFightClient), шкал нет. Все числа ниже подбираются на глаз.
@@ -34,7 +34,7 @@ public final class FishFight {
     /** Скорость метаний свежей рыбы (блоков/тик): пока есть силы, рыба двигается быстро, по мере усталости медленнее. */
     private static final double THRASH_SPEED = 0.26;
     /** Скорость подмотки выдохшейся рыбы и (малая) — мечущейся. */
-    private static final double REEL_SPEED = 0.15;
+    private static final double REEL_SPEED = 0.22;
     private static final double REEL_SPEED_ACTIVE = 0.02;
     /** Сколько тиков рыба отдыхает после того, как выдохлась. */
     private static final int REST_MIN = 60;
@@ -141,7 +141,7 @@ public final class FishFight {
             }
         }
 
-        if (distance < 1.5) {
+        if (distance < 0.5) {
             reel = 0.0;
         }
         this.velocity = this.fishDir.scale(this.speed * fishPull).add(toPlayer.scale(reel));

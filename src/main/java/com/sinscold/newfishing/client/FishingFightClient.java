@@ -1,5 +1,6 @@
 package com.sinscold.newfishing.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.sinscold.newfishing.NewFishing;
@@ -173,11 +174,12 @@ public final class FishingFightClient {
     }
 
     private static final ResourceLocation XP_BAR_BACKGROUND = ResourceLocation.withDefaultNamespace("hud/experience_bar_background");
+    private static final ResourceLocation XP_BAR_PROGRESS = ResourceLocation.withDefaultNamespace("hud/experience_bar_progress");
 
     /**
      * Натяжение лески показывается на месте шкалы опыта (как шкала прыжка лошади): пока идёт бой, ванильная шкала опыта
-     * и число уровня не рисуются, вместо них та же полоска, заполненная по натяжению. Зелёная, потом жёлтая, у предела красная;
-     * фиолетовая — неразрывная леска на пределе (тянуть бесполезно, рыба отдыхает).
+     * и число уровня не рисуются, вместо них та же полоска (ванильные спрайты шкалы опыта),
+     * заполненная по натяжению и перекрашенная в красный.
      */
     @SubscribeEvent
     static void onRenderGuiLayer(RenderGuiLayerEvent.Pre event) {
@@ -198,10 +200,11 @@ public final class FishingFightClient {
         float tension = hook.fightTension();
         int width = (int) (tension * 183.0F);
         if (width <= 0) return;
-        int color = tension < 0.5F ? 0xFF55D030 : tension < 0.8F ? 0xFFF0C020 : 0xFFE03020;
-        if (tension >= 0.999F && hook.hasUnbreakableLine()) {
-            color = 0xFFB05AE0;
-        }
+        // ванильный спрайт заполнения шкалы опыта (зелёный), умноженный на красный; множитель >1 возвращает яркость
+        RenderSystem.setShaderColor(1.9F, 0.05F, 0.05F, 1.0F);
+        graphics.blitSprite(XP_BAR_PROGRESS, 182, 5, 0, 0, x, y, width, 5);
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+    }
         int lighter = 0xFF000000 | Math.min(0xFF, ((color >> 16) & 0xFF) + 60) << 16 | Math.min(0xFF, ((color >> 8) & 0xFF) + 60) << 8 | Math.min(0xFF, (color & 0xFF) + 60);
         graphics.fill(x, y, x + width, y + 5, color);
         graphics.fill(x, y, x + width, y + 1, lighter);

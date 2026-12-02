@@ -123,9 +123,6 @@ public class NetheriteFishingHook extends FishingHook {
     private boolean dashFast;
     /** Состояние боя с рыбой (только на сервере); null — боя нет. */
     private FishFight fight;
-    /** Где стоял игрок, когда клюнуло: отойдёт дальше FIGHT_LEASH блоков — бой отменяется. */
-    private Vec3 fightStart;
-    private static final double FIGHT_LEASH = 5.0;
 
     public NetheriteFishingHook(EntityType<NetheriteFishingHook> type, Level level) {
         super(type, level);
@@ -653,8 +650,6 @@ public class NetheriteFishingHook extends FishingHook {
         this.fight = new FishFight(difficulty, inVoid ? FishFight.MAX_DISTANCE_VOID : FishFight.MAX_DISTANCE);
         this.playSound(SoundEvents.FISHING_BOBBER_SPLASH, 0.5F, 0.8F);
         NewFishing.LOGGER.info("Мини-игра: рыба на крючке, бой начался (таблица {}, сложность {})", table.location(), difficulty);
-        Player owner = this.getPlayerOwner();
-        this.fightStart = owner == null ? null : owner.position();
         this.getEntityData().set(FIGHTING, true);
         this.getEntityData().set(TENSION, 0.0F);
         this.setBiting(true);
@@ -666,13 +661,6 @@ public class NetheriteFishingHook extends FishingHook {
      */
     private boolean fightTick(Player player, boolean inFluid, boolean inVoid, FluidState fluid) {
         FishFight f = this.fight;
-        // во время боя ходить можно, но отошёл от места поклёвки дальше 5 блоков — рыба сорвалась, бой отменён
-        if (this.fightStart != null && player.position().distanceToSqr(this.fightStart) > FIGHT_LEASH * FIGHT_LEASH) {
-            NewFishing.LOGGER.info("Мини-игра: бой отменён, игрок отошёл дальше {} блоков", FIGHT_LEASH);
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.newfishing.walked_away"), true);
-            this.discard();
-            return false;
-        }
         Vec3 toPlayer = new Vec3(player.getX() - this.getX(), 0.0, player.getZ() - this.getZ());
         double distance = toPlayer.length();
         Vec3 toPlayerDir = distance < 1.0E-3 ? Vec3.ZERO : toPlayer.scale(1.0 / distance);
@@ -711,16 +699,16 @@ public class NetheriteFishingHook extends FishingHook {
         }
     }
 
-    /**
-     * Улов: выдохшуюся рыбу подтянули так, что поплавок коснулся твёрдого блока (берег) или дошёл до игрока.
-     * Мечущаяся рыба, ударившись о стенку, не ловится. Вызывается после движения поплавка.
-     */
+    /** Улов: выдохшуюся рыбу подтянули ближе чем на CATCH_DISTANCE блок до игрока. Мечущаяся рыба не ловится. Вызывается после движения поплавка. */
+    private static final double CATCH_DISTANCE = 1.0;
+
     private void landFishIfAshore(Player player) {
         if (this.fight == null || this.fight.thrashing()) return;
-        boolean touching = this.horizontalCollision || this.onGround();
-        boolean atPlayer = Math.hypot(player.getX() - this.getX(), player.getZ() - this.getZ()) < 1.5;
-        if (!touching && !atPlayer) return;
-        NewFishing.LOGGER.info("Мини-игра: рыба вытащена (касание блока: {}) через {} тиков", touching, this.tickCount);
+        // расстояние до игрока считается каждый тик по его реальному положению (по горизонтали, до границы тела игрока)
+        double dx = Math.max(0.0, Math.abs(this.getX() - player.getX()) - player.getBbWidth() * 0.5);
+        double dz = Math.max(0.0, Math.abs(this.getZ() - player.getZ()) - player.getBbWidth() * 0.5);
+        if (Math.hypot(dx, dz) > CATCH_DISTANCE) return;
+        NewFishing.LOGGER.info("Мини-игра: рыба вытащена (поплавок в {} блоках от игрока) через {} тиков", Math.hypot(dx, dz), this.tickCount);
         ItemStack rod = RodMods.heldRod(player);
         int damage = this.giveCatch(player, rod);
         if (!rod.isEmpty() && damage > 0) {
