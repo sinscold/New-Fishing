@@ -42,6 +42,14 @@ public final class FishingFightClient {
     /** Чувствительность: сколько единиц экрана (−1…1) даёт один пиксель движения мыши. */
     private static final double MOUSE_SCALE = 0.0025;
     /** Насколько быстро камера доворачивает на поплавок за кадр (0…1). */
+    /** Тугая удочка: на этом расстоянии (блоков) до рыбы вести удочку против рывка тяжелее всего. */
+    private static final float FULL_HEAVY_DISTANCE = 40.0F;
+    /** Тяжесть на нулевом расстоянии (доля от максимума) и максимальное ослабление хода мыши против рывка (0…1). */
+    private static final float HEAVY_BASE = 0.12F;
+    private static final double HEAVY_MAX = 0.8;
+    /** Рыба тянет удочку на свою сторону за тик: вблизи и вдали (умножается на то, насколько рыба ещё бежит). */
+    private static final float DRIFT_NEAR = 0.003F;
+    private static final float DRIFT_FAR = 0.009F;
     private static final float CAMERA_FOLLOW = 0.05F;
 
     private static boolean active;
@@ -53,6 +61,7 @@ public final class FishingFightClient {
     private static int sentAction = -1;
     private static int soundCooldown;
     private static float sentRodX = Float.NaN;
+    private static float sentRodY = Float.NaN;
 
     /** Идёт ли бой с рыбой у этого игрока (для миксина мыши, рендера лески и т.п.). */
     public static boolean isActive() {
@@ -70,17 +79,31 @@ public final class FishingFightClient {
     /** Движение мыши во время боя двигает удочку вместо камеры (MouseHandlerMixin). */
     public static void moveRod(double dx, double dy) {
         if (Minecraft.getInstance().screen != null) return;
-        // чем сильнее натяжение, тем тяжелее вести удочку к стороне, противоположной рывку рыбы
-        NetheriteFishingHook hook = fightingHook();
-        if (hook != null && hook.fightSide() != 0 && dx * hook.fightSide() < 0.0) {
-            float heavy = Mth.clamp((hook.fightTension() - 0.25F) / 0.5F, 0.0F, 1.0F);
-            dx *= 1.0 - 0.85 * heavy;
-        }
         double sensitivity = Minecraft.getInstance().options.sensitivity().get() * 2.0;
-        rodX = (float) Mth.clamp(rodX + dx * MOUSE_SCALE * sensitivity, -1.0, 1.0);
-        rodY = (float) Mth.clamp(rodY - dy * MOUSE_SCALE * sensitivity, -1.0, 1.0);
+        double mx = dx;
+        double my = -dy; // мышь вверх — удочка вверх
+        NetheriteFishingHook hook = fightingHook();
+        if (hook != null && (hook.fightReqX() != 0.0F || hook.fightReqY() != 0.0F)) {
+            // удочку тяжело вести против рывка (по направлению req): чем дальше рыба и чем выше натяжение, тем тяжелее
+            float heavy = Math.max(HEAVY_BASE + (1.0F - HEAVY_BASE) * distanceFactor(hook),
+                    Mth.clamp((hook.fightTension() - 0.25F) / 0.5F, 0.0F, 1.0F));
+            double along = mx * hook.fightReqX() + my * hook.fightReqY();
+            if (along > 0.0) {
+                double k = HEAVY_MAX * heavy;
+                mx -= hook.fightReqX() * along * k;
+                my -= hook.fightReqY() * along * k;
+            }
+        }
+        rodX = (float) Mth.clamp(rodX + mx * MOUSE_SCALE * sensitivity, -1.0, 1.0);
+        rodY = (float) Mth.clamp(rodY + my * MOUSE_SCALE * sensitivity, -1.0, 1.0);
     }
 
+    /** Расстояние от игрока до поплавка по горизонтали как доля FULL_HEAVY_DISTANCE (0…1). */
+    private static float distanceFactor(NetheriteFishingHook hook) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return 0.0F;
+        return Mth.clamp((float) (Math.hypot(hook.getX() - player.getX(), hook.getZ() - player.getZ()) / FULL_HEAVY_DISTANCE), 0.0F, 1.0F);
+    }
     private static NetheriteFishingHook fightingHook() {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null && player.fishing instanceof NetheriteFishingHook hook && hook.isFighting() ? hook : null;
@@ -93,6 +116,7 @@ public final class FishingFightClient {
             active = now;
             sentAction = -1;
             sentRodX = Float.NaN;
+            sentRodY = Float.NaN;
             if (now) {
                 rodX = 0.8F;
                 rodY = 0.0F;
@@ -102,16 +126,23 @@ public final class FishingFightClient {
         NetheriteFishingHook hook = fightingHook();
         if (hook != null) {
             playTensionSound(hook);
+            // бегущая рыба тянет удочку на свою сторону (против нужного направления); у остановившейся рыбы тяга слабеет
+            float runs = Mth.clamp(1.0F - hook.fightTension() / FishFight.STALL_TENSION, 0.0F, 1.0F);
+            float drift = (DRIFT_NEAR + (DRIFT_FAR - DRIFT_NEAR) * distanceFactor(hook)) * runs;
+            rodX = Mth.clamp(rodX - hook.fightReqX() * drift, -1.0F, 1.0F);
+            rodY = Mth.clamp(rodY - hook.fightReqY() * drift, -1.0F, 1.0F);
         }
         Minecraft mc = Minecraft.getInstance();
         boolean pull = mc.screen == null && mc.options.keyAttack.isDown();
         int action = pull ? FishFight.INPUT_PULL : FishFight.INPUT_NONE;
         // положение удочки шлём грубо (шаг 0,1), чтобы не слать пакет на каждое движение мыши
         float roundedX = Math.round(rodX * 10.0F) / 10.0F;
-        if (action != sentAction || roundedX != sentRodX) {
+        float roundedY = Math.round(rodY * 10.0F) / 10.0F;
+        if (action != sentAction || roundedX != sentRodX || roundedY != sentRodY) {
             sentAction = action;
             sentRodX = roundedX;
-            PacketDistributor.sendToServer(new FightInputPayload((byte) action, roundedX));
+            sentRodY = roundedY;
+            PacketDistributor.sendToServer(new FightInputPayload((byte) action, roundedX, roundedY));
         }
     }
 

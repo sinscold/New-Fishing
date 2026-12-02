@@ -93,9 +93,11 @@ public class NetheriteFishingHook extends FishingHook {
     /** Мини-игра вытаскивания (FishFight): идёт ли бой и натяжение лески 0…1 — для управления и звука натяжения на клиенте. */
     private static final EntityDataAccessor<Boolean> FIGHTING =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.BOOLEAN);
-    /** Сторона бега рыбы на экране: −1 влево, +1 вправо, 0 отдыхает (для тяжёлого хода удочки в FishingFightClient). */
-    private static final EntityDataAccessor<Integer> FISH_SIDE =
-            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.INT);
+    /** Куда нужно вести удочку против рывка рыбы (единичный вектор на экране, (0, 0) — рыба отдыхает); для тяжёлого хода удочки в FishingFightClient. */
+    private static final EntityDataAccessor<Float> FISH_REQ_X =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> FISH_REQ_Y =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> TENSION =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
 
@@ -177,7 +179,8 @@ public class NetheriteFishingHook extends FishingHook {
         builder.define(PARTS, 0);
         builder.define(FIGHTING, false);
         builder.define(TENSION, 0.0F);
-        builder.define(FISH_SIDE, 0);
+        builder.define(FISH_REQ_X, 0.0F);
+        builder.define(FISH_REQ_Y, 0.0F);
     }
 
     /** Для рендерера: рисовать поплавок с текстурой незеритового крючка. */
@@ -200,8 +203,12 @@ public class NetheriteFishingHook extends FishingHook {
         return this.getEntityData().get(FIGHTING);
     }
 
-    public int fightSide() {
-        return this.getEntityData().get(FISH_SIDE);
+    public float fightReqX() {
+        return this.getEntityData().get(FISH_REQ_X);
+    }
+
+    public float fightReqY() {
+        return this.getEntityData().get(FISH_REQ_Y);
     }
 
     public float fightTension() {
@@ -213,11 +220,12 @@ public class NetheriteFishingHook extends FishingHook {
         return this.hasNetheriteLine() || this.hasPhantomLine();
     }
 
-    /** Ввод игрока из пакета FightInputPayload (сервер): action 0 ничего, 1 тянуть, 2 отпускать; rodX −1…1 — положение удочки на экране. */
-    public void setFightInput(int action, float rodX) {
+    /** Ввод игрока из пакета FightInputPayload (сервер): action 0 ничего, 1 тянуть; rodX, rodY −1…1 — положение удочки на экране. */
+    public void setFightInput(int action, float rodX, float rodY) {
         if (this.fight != null) {
             this.fight.input = Mth.clamp(action, 0, 2);
             this.fight.rodX = Mth.clamp(rodX, -1.0F, 1.0F);
+            this.fight.rodY = Mth.clamp(rodY, -1.0F, 1.0F);
         }
     }
 
@@ -768,8 +776,11 @@ public class NetheriteFishingHook extends FishingHook {
 
     /** Синхронизирует натяжение с клиентом (для звука), только если значение заметно изменилось. */
     private void updateFightData(FishFight f) {
-        if (this.getEntityData().get(FISH_SIDE) != f.side()) {
-            this.getEntityData().set(FISH_SIDE, f.side());
+        if (this.getEntityData().get(FISH_REQ_X) != f.reqX()) {
+            this.getEntityData().set(FISH_REQ_X, f.reqX());
+        }
+        if (this.getEntityData().get(FISH_REQ_Y) != f.reqY()) {
+            this.getEntityData().set(FISH_REQ_Y, f.reqY());
         }
         if (Math.abs(this.getEntityData().get(TENSION) - f.tension) > 0.005F) {
             this.getEntityData().set(TENSION, f.tension);

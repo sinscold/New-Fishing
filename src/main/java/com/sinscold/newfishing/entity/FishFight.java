@@ -7,9 +7,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Мини-игра вытаскивания рыбы (только сервер, живёт внутри NetheriteFishingHook с момента подсечки).
  * <p>
- * <b>Бег.</b> Пока у рыбы есть силы, она уходит от игрока в сторону {@code side} (−1 влево, +1 вправо на экране) и прочь,
- * леска разматывается сама. Задача игрока — завести удочку мышью на противоположную сторону экрана («противоходом»)
- * и подтягивать леску ЛКМ. Пока удочка стоит против рывка: натяжение копится медленно, а рыба теряет силы.
+ * <b>Бег.</b> Пока у рыбы есть силы, она уходит от игрока прочь, отклоняясь влево или вправо на угол 0…75°,
+ * леска разматывается сама. Задача игрока — завести удочку мышью в противоположную сторону экрана («противоходом»):
+ * рыба влево — удочку вправо, рыба вправо — влево, рыба прямо от игрока — удочку вверх; и подтягивать леску ЛКМ. Пока удочка стоит против рывка: натяжение копится медленно, а рыба теряет силы.
  * Чем выше натяжение, тем медленнее рыба, а при {@link #STALL_TENSION} она встаёт; клиент в это время делает
  * ход удочки в нужную сторону тяжёлым (FishingFightClient). Остановившаяся рыба пробует сменить сторону: сила рывка
  * сбрасывается, натяжение частично отпускает, и игроку нужно вовремя перевести удочку на другую сторону.
@@ -47,11 +47,15 @@ public final class FishFight {
     /** Ввод игрока (из пакета), положение удочки на экране −1 (слева) … 1 (справа). */
     int input = INPUT_NONE;
     float rodX = 0.8F;
+    float rodY;
 
     float tension;
     float stamina = 1.0F;
     private int restTicks;
     private int side;
+    /** Куда нужно вести удочку против рывка (единичный вектор на экране: x вправо, y вверх); (0, 0) пока рыба отдыхает. */
+    private float reqX;
+    private float reqY;
     private int runTicks;
     private int stallTicks;
     private int flipAt;
@@ -70,9 +74,20 @@ public final class FishFight {
         return this.restTicks <= 0;
     }
 
-    /** Сторона бега на экране (−1 влево, +1 вправо), 0 пока рыба отдыхает. */
-    int side() {
-        return this.restTicks > 0 ? 0 : this.side;
+    /** Куда вести удочку против рывка: x −1…1 (вправо), y −1…1 (вверх). Рыба влево — удочку вправо, вправо — влево, от игрока прямо — вверх. */
+    float reqX() {
+        return this.restTicks > 0 ? 0.0F : this.reqX;
+    }
+
+    float reqY() {
+        return this.restTicks > 0 ? 0.0F : this.reqY;
+    }
+
+    /** Новое направление рывка: угол от «прямо от игрока» 0…75° в одну из сторон; считает и нужное положение удочки. */
+    private void pickDirection(RandomSource random) {
+        this.angle = Math.toRadians(Mth.nextDouble(random, 0.0, 75.0));
+        this.reqX = (float) (-this.side * Math.sin(this.angle));
+        this.reqY = (float) Math.cos(this.angle);
     }
 
     Vec3 velocity() {
@@ -87,7 +102,7 @@ public final class FishFight {
         if (this.side == 0) { // первый тик
             this.side = random.nextBoolean() ? 1 : -1;
             this.flipAt = Mth.nextInt(random, 150, 300);
-            this.angle = Math.toRadians(Mth.nextDouble(random, 50.0, 70.0));
+            this.pickDirection(random);
         }
         Vec3 away = toPlayer.lengthSqr() < 1.0E-6 ? new Vec3(1.0, 0.0, 0.0) : toPlayer.scale(-1.0);
         Vec3 right = new Vec3(toPlayer.z, 0.0, -toPlayer.x); // правая сторона экрана, когда игрок смотрит на поплавок
@@ -109,6 +124,7 @@ public final class FishFight {
                 this.graceTicks = GRACE_TICKS;
                 this.flipAt = Mth.nextInt(random, 150, 300);
                 this.side = random.nextBoolean() ? 1 : -1;
+                this.pickDirection(random);
             }
         } else {
             this.runTicks++;
@@ -118,7 +134,7 @@ public final class FishFight {
             this.speed += (target - this.speed) * (target > this.speed ? 0.3 : 0.1);
 
             // противоход: удочка на стороне, противоположной рывку (рыба вправо — удочка влево)
-            float against = Mth.clamp(-this.rodX * this.side, -1.0F, 1.0F);
+            float against = Mth.clamp(this.rodX * this.reqX + this.rodY * this.reqY, -1.0F, 1.0F);
             if (this.graceTicks > 0) this.graceTicks--;
             if (against > 0.25F) {
                 this.tension += (0.0035F + (pull ? 0.003F : 0.0F)) * against;
@@ -136,7 +152,7 @@ public final class FishFight {
             if (slow < 0.05F) this.stallTicks++; else this.stallTicks = 0;
             if (this.stallTicks > 25 || this.runTicks > this.flipAt) {
                 this.side = -this.side;
-                this.angle = Math.toRadians(Mth.nextDouble(random, 50.0, 70.0));
+                this.pickDirection(random);
                 this.tension = Math.max(0.2F, this.tension - 0.45F);
                 this.runTicks = 0;
                 this.stallTicks = 0;
