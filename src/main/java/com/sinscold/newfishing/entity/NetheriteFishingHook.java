@@ -695,6 +695,19 @@ public class NetheriteFishingHook extends FishingHook {
             return;
         }
         this.nibble = 0;
+        if (!com.sinscold.newfishing.Config.miniGameEnabled()) {
+            // мини-игра выключена в настройках: рыба вытаскивается сразу, обычная леска рвётся 1 к 7
+            Player owner = this.getPlayerOwner();
+            if (owner == null) {
+                this.discard();
+            } else if (LineBreak.shouldSnap(owner)) {
+                LineBreak.announce(owner, this);
+                this.discard();
+            } else {
+                this.landFish(owner);
+            }
+            return;
+        }
         this.startFight(this.biteTable, this.biteInVoid);
     }
 
@@ -763,6 +776,11 @@ public class NetheriteFishingHook extends FishingHook {
         double dz = Math.max(0.0, Math.abs(this.getZ() - player.getZ()) - player.getBbWidth() * 0.5);
         if (Math.hypot(dx, dz) > CATCH_DISTANCE) return;
         NewFishing.LOGGER.info("Мини-игра: рыба вытащена (поплавок в {} блоках от игрока) через {} тиков", Math.hypot(dx, dz), this.tickCount);
+        this.landFish(player);
+    }
+
+    /** Улов: предметы летят к игроку, удочка теряет прочность, поплавок убирается. */
+    private void landFish(Player player) {
         ItemStack rod = RodMods.heldRod(player);
         int damage = this.giveCatch(player, rod);
         if (!rod.isEmpty() && damage > 0) {

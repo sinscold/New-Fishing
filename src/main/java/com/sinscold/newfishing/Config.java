@@ -36,6 +36,8 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue BEER_CRATE_CHANCE;
     public static final ModConfigSpec.BooleanValue REQUIRE_LIGHTER;
     public static final ModConfigSpec.DoubleValue SEA_URCHIN_CHANCE;
+    public static final ModConfigSpec.BooleanValue MINI_GAME_ENABLED;
+    public static final ModConfigSpec.DoubleValue ROD_CAMERA_ZONE;
     public static final ModConfigSpec.DoubleValue ROD_HEAVY_MAX;
     public static final ModConfigSpec.DoubleValue ROD_HEAVY_BASE;
     public static final ModConfigSpec.DoubleValue ROD_FULL_HEAVY_DISTANCE;
@@ -56,6 +58,8 @@ public final class Config {
         BUILDER.pop();
 
         BUILDER.push("fishing");
+        MINI_GAME_ENABLED = BUILDER.comment("Мини-игра вытаскивания рыбы. Если выключена, рыба вытаскивается сразу при подсечке (ПКМ во время поклёвки), как в обычной рыбалке; обычная леска при этом рвётся 1 к 7. Проверяется на сервере (в одиночной игре — на вашем).")
+                .define("miniGameEnabled", true);
         SEA_URCHIN_CHANCE = BUILDER.comment("Шанс, что рыба из тёплого океана окажется морским ежом.")
                 .defineInRange("seaUrchinChance", 0.25, 0.0, 1.0);
         BUILDER.pop();
@@ -71,6 +75,8 @@ public final class Config {
                 .defineInRange("driftNear", 0.003, 0.0, 0.05);
         ROD_DRIFT_FAR = BUILDER.comment("То же, когда рыба на расстоянии fullHeavyDistance и дальше.")
                 .defineInRange("driftFar", 0.009, 0.0, 0.1);
+        ROD_CAMERA_ZONE = BUILDER.comment("Камера в мини-игре: половина стороны «квадрата» вокруг поплавка (в градусах). Пока поплавок внутри, камера стоит; подошёл к краю — камера тянется за ним.")
+                .defineInRange("cameraZone", 12.0, 2.0, 45.0);
         ROD_MOUSE_SCALE = BUILDER.comment("Множитель чувствительности мыши при управлении удочкой в мини-игре (1 = как есть).")
                 .defineInRange("mouseScale", 1.0, 0.1, 3.0);
         BUILDER.pop();
@@ -140,6 +146,15 @@ public final class Config {
         }
     }
 
+    public static boolean miniGameEnabled() {
+        try {
+            return MINI_GAME_ENABLED.get();
+        } catch (IllegalStateException e) {
+            return true;
+        }
+    }
+
+    public static double rodCameraZone() { return value(ROD_CAMERA_ZONE, 12.0); }
     public static double seaUrchinChance() { return value(SEA_URCHIN_CHANCE, 0.25); }
     public static double rodHeavyMax() { return value(ROD_HEAVY_MAX, 0.8); }
     public static double rodHeavyBase() { return value(ROD_HEAVY_BASE, 0.12); }

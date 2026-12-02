@@ -43,7 +43,7 @@ public final class FishingFightClient {
     /** Чувствительность: сколько единиц экрана (−1…1) даёт один пиксель движения мыши. */
     private static final double MOUSE_SCALE = 0.0025;
     /** Насколько быстро камера доворачивает на поплавок за кадр (0…1). */
-    private static final float CAMERA_FOLLOW = 0.05F;
+    private static final float CAMERA_FOLLOW = 0.3F;
 
     private static boolean active;
     /** Положение удочки на экране: x −1 (слева) … 1 (справа), y −1 (низ) … 1 (верх). */
@@ -162,8 +162,13 @@ public final class FishingFightClient {
         double horizontal = Math.sqrt(to.x * to.x + to.z * to.z);
         float targetYaw = (float) (Mth.atan2(to.z, to.x) * (180.0 / Math.PI)) - 90.0F;
         float targetPitch = (float) -(Mth.atan2(to.y, horizontal) * (180.0 / Math.PI));
-        float dYaw = Mth.wrapDegrees(targetYaw - player.getYRot()) * CAMERA_FOLLOW;
-        float dPitch = (targetPitch - player.getXRot()) * CAMERA_FOLLOW;
+        // динамическая камера: вокруг поплавка «квадрат» (cameraZone градусов в каждую сторону); пока поплавок внутри,
+        // камера стоит, у края — тянется за поплавком (сдвигается на выступ за границу, сглаженно)
+        float zone = (float) Config.rodCameraZone();
+        float yawError = Mth.wrapDegrees(targetYaw - player.getYRot());
+        float pitchError = targetPitch - player.getXRot();
+        float dYaw = Math.abs(yawError) > zone ? (yawError - Math.signum(yawError) * zone) * CAMERA_FOLLOW : 0.0F;
+        float dPitch = Math.abs(pitchError) > zone ? (pitchError - Math.signum(pitchError) * zone) * CAMERA_FOLLOW : 0.0F;
         // как Entity.turn: двигаем и текущий, и прошлый угол, чтобы интерполяция не дёргалась
         player.setYRot(player.getYRot() + dYaw);
         player.yRotO += dYaw;
