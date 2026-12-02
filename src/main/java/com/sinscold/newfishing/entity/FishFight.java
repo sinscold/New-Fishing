@@ -68,6 +68,14 @@ public final class FishFight {
         this.maxDistance = maxDistance;
     }
 
+    /**
+     * Касание берега засчитывается как улов только когда рыбу тянет игрок: она выдохлась или в спокойной фазе зажата ЛКМ.
+     * Если рыба сама в рывок упёрлась в берег, это не улов.
+     */
+    boolean shoreCatchAllowed() {
+        return this.phase == Phase.EXHAUSTED || (this.phase == Phase.CALM && this.input == INPUT_PULL);
+    }
+
     /** Фаза для клиента: 0 спокойная, 1 рывок, 2 выдохлась (тогда на экране зелёная стрелка «тяни на берег»). */
     int phaseCode() {
         return this.phase.ordinal();

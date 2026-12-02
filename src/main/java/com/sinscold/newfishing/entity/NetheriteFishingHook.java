@@ -795,8 +795,8 @@ public class NetheriteFishingHook extends FishingHook {
         // расстояние до игрока считается каждый тик по его реальному положению (по горизонтали, до границы тела игрока)
         double dx = Math.max(0.0, Math.abs(this.getX() - player.getX()) - player.getBbWidth() * 0.5);
         double dz = Math.max(0.0, Math.abs(this.getZ() - player.getZ()) - player.getBbWidth() * 0.5);
-        // рыба коснулась берега (поплавок упёрся в блок сбоку) — выловлена в любой фазе
-        boolean shore = this.horizontalCollision && this.tickCount - this.fightStartTick > 10;
+        // рыба коснулась берега (поплавок упёрся в блок сбоку) — выловлена, но только если её тянет игрок (выдохлась или мотаем в спокойной фазе)
+        boolean shore = this.horizontalCollision && this.fight.shoreCatchAllowed() && this.tickCount - this.fightStartTick > 10;
         if (!shore && Math.hypot(dx, dz) > CATCH_DISTANCE) return;
         NewFishing.LOGGER.info("Мини-игра: рыба вытащена ({}, поплавок в {} блоках от игрока) через {} тиков", shore ? "коснулась берега" : "подтянута", Math.hypot(dx, dz), this.tickCount);
         this.landFish(player);
