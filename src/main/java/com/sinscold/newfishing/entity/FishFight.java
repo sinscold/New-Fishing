@@ -68,6 +68,11 @@ public final class FishFight {
         this.maxDistance = maxDistance;
     }
 
+    /** Фаза для клиента: 0 спокойная, 1 рывок, 2 выдохлась (тогда на экране зелёная стрелка «тяни на берег»). */
+    int phaseCode() {
+        return this.phase.ordinal();
+    }
+
     /** Рыба рвётся (рывок): поплавок притапливается и брызгает. */
     boolean thrashing() {
         return this.phase == Phase.STRUGGLE;

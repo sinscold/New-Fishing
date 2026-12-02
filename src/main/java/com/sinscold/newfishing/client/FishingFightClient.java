@@ -1,5 +1,6 @@
 package com.sinscold.newfishing.client;
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -48,9 +49,8 @@ public final class FishingFightClient {
     private static final int ROD_RANGE_Y = 45;
     /** Насколько быстро камера доворачивает на поплавок за кадр (0…1): камера всегда следит за поплавком. */
     private static final float CAMERA_FOLLOW = 0.25F;
-    /** Длина плеча и зазор перекрестий (пикселей). */
-    private static final int CROSS_ARM = 7;
-    private static final int CROSS_GAP = 2;
+    /** Ванильный спрайт перекрестья (из атласа GUI: подхватывает текстурпаки, меняющие прицел). */
+    private static final ResourceLocation CROSSHAIR_SPRITE = ResourceLocation.withDefaultNamespace("hud/crosshair");
     private static final RandomSource RANDOM = RandomSource.create();
     /** Скорость случайных колебаний прицела (единиц экрана за тик). */
     private static float jitterX;
@@ -265,8 +265,13 @@ public final class FishingFightClient {
         int cy = graphics.guiHeight() / 2;
         float rx = hook.fightReqX();
         float ry = hook.fightReqY();
+        if (hook.fightExhausted() && mc.level != null) {
+            // рыба выдохлась: можно тянуть на берег (зелёная стрелка вниз, покачивается)
+            int bob = Math.round(Mth.sin(mc.level.getGameTime() * 0.35F) * 3.0F);
+            arrowDown(graphics, cx, cy + 22 + bob);
+        }
         if (rx != 0.0F || ry != 0.0F) {
-            cross(graphics, cx + Math.round(rx * ROD_RANGE_X), cy - Math.round(ry * ROD_RANGE_Y), 0xFFE03020);
+            crosshair(graphics, cx + Math.round(rx * ROD_RANGE_X), cy - Math.round(ry * ROD_RANGE_Y), true);
             String[] arrows = {"\u2192", "\u2197", "\u2191", "\u2196", "\u2190", "\u2199", "\u2193", "\u2198"};
             int index = Math.floorMod(Math.round((float) (Mth.atan2(ry, rx) / (Math.PI / 4.0))), 8);
             graphics.pose().pushPose();
@@ -275,18 +280,36 @@ public final class FishingFightClient {
             graphics.drawString(mc.font, arrows[index], -mc.font.width(arrows[index]) / 2, -4, 0xFFE03020, true);
             graphics.pose().popPose();
         }
-        cross(graphics, cx + Math.round(rodX * ROD_RANGE_X), cy - Math.round(rodY * ROD_RANGE_Y), 0xFFFFFFFF);
+        crosshair(graphics, cx + Math.round(rodX * ROD_RANGE_X), cy - Math.round(rodY * ROD_RANGE_Y), false);
     }
 
-    /** Перекрестье: четыре луча с зазором в центре и чёрной обводкой. */
-    private static void cross(GuiGraphics g, int x, int y, int color) {
+    /**
+     * Перекрестье из ванильного спрайта {@code hud/crosshair} (15×15). Прицел удочки рисуется как ванильный (с инверсией цвета
+     * фона); красная цель — тем же спрайтом, окрашенным в красный обычным смешиванием.
+     */
+    private static void crosshair(GuiGraphics g, int x, int y, boolean red) {
+        RenderSystem.enableBlend();
+        if (red) {
+            RenderSystem.setShaderColor(1.0F, 0.15F, 0.1F, 1.0F);
+        } else {
+            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR,
+                    GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        }
+        g.blitSprite(CROSSHAIR_SPRITE, x - 7, y - 7, 15, 15);
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderSystem.defaultBlendFunc();
+    }
+
+    /** Зелёная стрелка вниз («тяни рыбу на берег»), рисуется пикселями, слегка покачивается; цвет с чёрной обводкой. */
+    private static void arrowDown(GuiGraphics g, int cx, int top) {
         for (int pass = 0; pass < 2; pass++) {
             int e = pass == 0 ? 1 : 0;
-            int c = pass == 0 ? 0xFF000000 : color;
-            g.fill(x - CROSS_ARM - e, y - 1 - e, x - CROSS_GAP + e, y + 1 + e, c);
-            g.fill(x + CROSS_GAP - e, y - 1 - e, x + CROSS_ARM + e, y + 1 + e, c);
-            g.fill(x - 1 - e, y - CROSS_ARM - e, x + 1 + e, y - CROSS_GAP + e, c);
-            g.fill(x - 1 - e, y + CROSS_GAP - e, x + 1 + e, y + CROSS_ARM + e, c);
+            int c = pass == 0 ? 0xFF000000 : 0xFF55E055;
+            g.fill(cx - 3 - e, top - e, cx + 3 + e, top + 10 + e, c);
+            for (int i = 0; i < 9; i++) {
+                int half = 8 - i;
+                g.fill(cx - half - e, top + 10 + i - (pass == 0 ? 1 : 0), cx + half + 1 + e, top + 11 + i + (pass == 0 ? 0 : 0), c);
+            }
         }
     }
 

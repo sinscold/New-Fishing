@@ -97,6 +97,9 @@ public class NetheriteFishingHook extends FishingHook {
     /** Сложность рыбы (вода 1, лава 1,4, пустота 1,6): клиент от неё зависит дрожание прицела. */
     private static final EntityDataAccessor<Float> FISH_DIFFICULTY =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
+    /** Фаза боя для интерфейса: 0 спокойная, 1 рывок, 2 выдохлась. */
+    private static final EntityDataAccessor<Integer> FISH_PHASE =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> FISH_REQ_X =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> FISH_REQ_Y =
@@ -122,6 +125,8 @@ public class NetheriteFishingHook extends FishingHook {
     private boolean flying = true;
     private ResourceKey<LootTable> biteTable;
     private boolean biteInVoid;
+    /** Тик начала боя: берег засчитывается не сразу, а через 10 тиков. */
+    private int fightStartTick;
     private Vec3 voidAnchor;
     private int jerkCooldown;
     private int dashTicks;
@@ -183,6 +188,7 @@ public class NetheriteFishingHook extends FishingHook {
         builder.define(FIGHTING, false);
         builder.define(TENSION, 0.0F);
         builder.define(FISH_DIFFICULTY, 1.0F);
+        builder.define(FISH_PHASE, 0);
         builder.define(FISH_REQ_X, 0.0F);
         builder.define(FISH_REQ_Y, 0.0F);
     }
@@ -205,6 +211,11 @@ public class NetheriteFishingHook extends FishingHook {
     /** Идёт мини-игра вытаскивания (клиент: камера на поплавке, мышь водит удочку, ЛКМ тянет, ПКМ отпускает). */
     public boolean isFighting() {
         return this.getEntityData().get(FIGHTING);
+    }
+
+    /** Рыба выдохлась: её можно тянуть на берег (подсказка в интерфейсе). */
+    public boolean fightExhausted() {
+        return this.getEntityData().get(FISH_PHASE) == 2;
     }
 
     public float fightDifficulty() {
@@ -723,6 +734,7 @@ public class NetheriteFishingHook extends FishingHook {
     private void startFight(ResourceKey<LootTable> table, boolean inVoid) {
         float difficulty = inVoid ? 1.6F : table == LAVA_FISHING ? 1.4F : 1.0F;
         this.fight = new FishFight(difficulty, inVoid ? FishFight.MAX_DISTANCE_VOID : FishFight.MAX_DISTANCE);
+        this.fightStartTick = this.tickCount;
         this.getEntityData().set(FISH_DIFFICULTY, difficulty);
         this.playSound(SoundEvents.FISHING_BOBBER_SPLASH, 0.5F, 0.8F);
         NewFishing.LOGGER.info("Мини-игра: рыба на крючке, бой начался (таблица {}, сложность {})", table.location(), difficulty);
@@ -783,8 +795,10 @@ public class NetheriteFishingHook extends FishingHook {
         // расстояние до игрока считается каждый тик по его реальному положению (по горизонтали, до границы тела игрока)
         double dx = Math.max(0.0, Math.abs(this.getX() - player.getX()) - player.getBbWidth() * 0.5);
         double dz = Math.max(0.0, Math.abs(this.getZ() - player.getZ()) - player.getBbWidth() * 0.5);
-        if (Math.hypot(dx, dz) > CATCH_DISTANCE) return;
-        NewFishing.LOGGER.info("Мини-игра: рыба вытащена (поплавок в {} блоках от игрока) через {} тиков", Math.hypot(dx, dz), this.tickCount);
+        // рыба коснулась берега (поплавок упёрся в блок сбоку) — выловлена в любой фазе
+        boolean shore = this.horizontalCollision && this.tickCount - this.fightStartTick > 10;
+        if (!shore && Math.hypot(dx, dz) > CATCH_DISTANCE) return;
+        NewFishing.LOGGER.info("Мини-игра: рыба вытащена ({}, поплавок в {} блоках от игрока) через {} тиков", shore ? "коснулась берега" : "подтянута", Math.hypot(dx, dz), this.tickCount);
         this.landFish(player);
     }
 
@@ -803,6 +817,9 @@ public class NetheriteFishingHook extends FishingHook {
 
     /** Синхронизирует натяжение с клиентом (для звука), только если значение заметно изменилось. */
     private void updateFightData(FishFight f) {
+        if (this.getEntityData().get(FISH_PHASE) != f.phaseCode()) {
+            this.getEntityData().set(FISH_PHASE, f.phaseCode());
+        }
         if (this.getEntityData().get(FISH_REQ_X) != f.reqX()) {
             this.getEntityData().set(FISH_REQ_X, f.reqX());
         }
