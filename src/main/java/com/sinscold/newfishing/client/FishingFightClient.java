@@ -42,7 +42,7 @@ public final class FishingFightClient {
     /** Чувствительность: сколько единиц экрана (−1…1) даёт один пиксель движения мыши. */
     private static final double MOUSE_SCALE = 0.0025;
     /** Насколько быстро камера доворачивает на поплавок за кадр (0…1). */
-    private static final float CAMERA_FOLLOW = 0.25F;
+    private static final float CAMERA_FOLLOW = 0.05F;
 
     private static boolean active;
     /** Положение удочки на экране: x −1 (слева) … 1 (справа), y −1 (низ) … 1 (верх). */
@@ -70,6 +70,12 @@ public final class FishingFightClient {
     /** Движение мыши во время боя двигает удочку вместо камеры (MouseHandlerMixin). */
     public static void moveRod(double dx, double dy) {
         if (Minecraft.getInstance().screen != null) return;
+        // чем сильнее натяжение, тем тяжелее вести удочку к стороне, противоположной рывку рыбы
+        NetheriteFishingHook hook = fightingHook();
+        if (hook != null && hook.fightSide() != 0 && dx * hook.fightSide() < 0.0) {
+            float heavy = Mth.clamp((hook.fightTension() - 0.25F) / 0.5F, 0.0F, 1.0F);
+            dx *= 1.0 - 0.85 * heavy;
+        }
         double sensitivity = Minecraft.getInstance().options.sensitivity().get() * 2.0;
         rodX = (float) Mth.clamp(rodX + dx * MOUSE_SCALE * sensitivity, -1.0, 1.0);
         rodY = (float) Mth.clamp(rodY - dy * MOUSE_SCALE * sensitivity, -1.0, 1.0);

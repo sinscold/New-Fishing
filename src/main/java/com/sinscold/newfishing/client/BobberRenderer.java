@@ -78,15 +78,28 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
     }
 
-    /** Палитра лески из трёх оттенков (чередуются по клеткам): цвета от Синса. */
+    /** Палитра лески: тёмный, полутон, светлый (цвета от Синса; для незеритовой и фантомной светлый подобран по их оттенку). */
     private int[] lineColor(T entity) {
         int kind = entity instanceof NetheriteFishingHook hook ? hook.lineColorKind() : 0;
         return switch (kind) {
-            case 1 -> new int[]{0xFF654740, 0xFF5A3D37, 0xFF5A3D37}; // незеритовая
-            case 2 -> new int[]{0xFFC3B9A1, 0xFFA99B87, 0xFFA99B87}; // фантомная
-            default -> new int[]{0xFF747474, 0xFF646464, 0xFF646464}; // обычная
+            case 1 -> new int[]{0xFF5A3D37, 0xFF654740, 0xFF7C5C52}; // незеритовая
+            case 2 -> new int[]{0xFFA99B87, 0xFFC3B9A1, 0xFFE4DDCB}; // фантомная
+            default -> new int[]{0xFF747474, 0xFFB4B4B4, 0xFFFFFFFF}; // обычная
         };
     }
+
+    /** Доли длины лески для рисунка: тёмный (по краям), полутон, светлый (длинная середина). Симметрично с обоих концов. */
+    private static final float DARK_END = 0.07F;
+    private static final float MID_END = 0.23F;
+
+    private static int shadeAt(float u, int[] palette) {
+        float edge = Math.min(u, 1.0F - u);
+        return edge < DARK_END ? palette[0] : edge < MID_END ? palette[1] : palette[2];
+    }
+
+    /** Клетки лески текущей отрисовки (рендер идёт в одном потоке, массивы переиспользуются). */
+    private static final int[] CELL_A = new int[1600];
+    private static final int[] CELL_B = new int[1600];
 
     /**
      * Леска из «пикселей» в 2D по сетке: вся леска лежит в одной плоскости, которая проходит через её концы (руку и поплавок)
@@ -123,11 +136,10 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         org.joml.Vector3f halfB = new org.joml.Vector3f(axisB).mul(PIXEL * 0.5F);
 
         int samples = Mth.clamp((int) (length / PIXEL) * 3, 24, 1500);
-        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(LINE));
-        PoseStack.Pose pose = poseStack.last();
+        // 1) клетки сетки вдоль кривой без повторов
+        int cells = 0;
         int lastA = Integer.MIN_VALUE;
         int lastB = Integer.MIN_VALUE;
-        int index = 0;
         for (int i = 0; i <= samples; i++) {
             float t = (float) i / (float) samples;
             float px = dx * t;
@@ -140,12 +152,21 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
             }
             lastA = ca;
             lastB = cb;
-            float a = ca * PIXEL;
-            float b = cb * PIXEL;
+            CELL_A[cells] = ca;
+            CELL_B[cells] = cb;
+            cells++;
+        }
+        // 2) рисунок растягивается на всю длину лески: тёмные концы, полутон, длинная светлая середина
+        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(LINE));
+        PoseStack.Pose pose = poseStack.last();
+        for (int k = 0; k < cells; k++) {
+            float a = CELL_A[k] * PIXEL;
+            float b = CELL_B[k] * PIXEL;
             float x = axisA.x * a + axisB.x * b;
             float y = axisA.y * a + axisB.y * b + originY;
             float z = axisA.z * a + axisB.z * b;
-            quad(consumer, pose, x, y, z, halfA, halfB, light, palette[index++ % 3]);
+            float u = cells > 1 ? (float) k / (float) (cells - 1) : 0.5F;
+            quad(consumer, pose, x, y, z, halfA, halfB, light, shadeAt(u, palette));
         }
     }
 

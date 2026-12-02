@@ -93,6 +93,9 @@ public class NetheriteFishingHook extends FishingHook {
     /** Мини-игра вытаскивания (FishFight): идёт ли бой и натяжение лески 0…1 — для управления и звука натяжения на клиенте. */
     private static final EntityDataAccessor<Boolean> FIGHTING =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.BOOLEAN);
+    /** Сторона бега рыбы на экране: −1 влево, +1 вправо, 0 отдыхает (для тяжёлого хода удочки в FishingFightClient). */
+    private static final EntityDataAccessor<Integer> FISH_SIDE =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> TENSION =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
 
@@ -174,6 +177,7 @@ public class NetheriteFishingHook extends FishingHook {
         builder.define(PARTS, 0);
         builder.define(FIGHTING, false);
         builder.define(TENSION, 0.0F);
+        builder.define(FISH_SIDE, 0);
     }
 
     /** Для рендерера: рисовать поплавок с текстурой незеритового крючка. */
@@ -194,6 +198,10 @@ public class NetheriteFishingHook extends FishingHook {
     /** Идёт мини-игра вытаскивания (клиент: камера на поплавке, мышь водит удочку, ЛКМ тянет, ПКМ отпускает). */
     public boolean isFighting() {
         return this.getEntityData().get(FIGHTING);
+    }
+
+    public int fightSide() {
+        return this.getEntityData().get(FISH_SIDE);
     }
 
     public float fightTension() {
@@ -581,11 +589,12 @@ public class NetheriteFishingHook extends FishingHook {
                 .withLuck(this.lootLuck)
                 .create(LootContextParamSets.FISHING);
         LootTable table = this.level().getServer().reloadableRegistries().getLootTable(this.biteTable);
-        List<ItemStack> items = table.getRandomItems(params);
+        List<ItemStack> items = new java.util.ArrayList<>(table.getRandomItems(params));
         // лавовый ящик: отдельный настраиваемый шанс (Config.LAVA_CRATE_CHANCE), заменяет обычный улов
         if (this.biteTable == LAVA_FISHING && this.random.nextDouble() < com.sinscold.newfishing.Config.lavaCrateChance()) {
             items = List.of(new ItemStack(com.sinscold.newfishing.registry.ModItems.LOCKED_LAVA_CRATE.get()));
         }
+        this.catchToBucket(player, rod, items); // вода в другой руке: рыба попадает прямо в ведро
         for (ItemStack stack : items) {
             ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), stack);
             itemEntity.setInvulnerable(true);
@@ -603,6 +612,43 @@ public class NetheriteFishingHook extends FishingHook {
         this.useBait(rod);
         com.sinscold.newfishing.item.BaitBag.refillRod(player, rod);
         return damage;
+    }
+
+    /**
+     * Если в руке, свободной от удочки, ведро с водой, первая подходящая рыба из улова не падает предметом, а оказывается
+     * в ведре (ведро с водой заменяется ведром с рыбой). Тропические рыбы получают случайные цвет и узор.
+     */
+    private void catchToBucket(Player player, ItemStack rod, List<ItemStack> items) {
+        net.minecraft.world.InteractionHand rodHand = rod == player.getMainHandItem()
+                ? net.minecraft.world.InteractionHand.MAIN_HAND : net.minecraft.world.InteractionHand.OFF_HAND;
+        net.minecraft.world.InteractionHand other = rodHand == net.minecraft.world.InteractionHand.MAIN_HAND
+                ? net.minecraft.world.InteractionHand.OFF_HAND : net.minecraft.world.InteractionHand.MAIN_HAND;
+        if (!player.getItemInHand(other).is(Items.WATER_BUCKET)) return;
+        for (int i = 0; i < items.size(); i++) {
+            ItemStack fish = items.get(i);
+            ItemStack bucket = null;
+            if (fish.is(Items.COD)) bucket = new ItemStack(Items.COD_BUCKET);
+            else if (fish.is(Items.SALMON)) bucket = new ItemStack(Items.SALMON_BUCKET);
+            else if (fish.is(Items.PUFFERFISH)) bucket = new ItemStack(Items.PUFFERFISH_BUCKET);
+            else if (fish.is(Items.TROPICAL_FISH)) {
+                bucket = new ItemStack(Items.TROPICAL_FISH_BUCKET);
+                // упакованный вариант: узор (форма + номер) | цвет тела << 16 | цвет узора << 24
+                int variant = this.random.nextInt(2) | (this.random.nextInt(6) << 8)
+                        | (this.random.nextInt(16) << 16) | (this.random.nextInt(16) << 24);
+                net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA,
+                        bucket, tag -> tag.putInt("BucketVariantTag", variant));
+            } else if (fish.is(Items.AXOLOTL_BUCKET)) {
+                bucket = fish.copyWithCount(1); // аксолотль из лута мода или другого мода: случайный окрас
+                int variant = this.random.nextInt(5);
+                net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA,
+                        bucket, tag -> tag.putInt("Variant", variant));
+            }
+            if (bucket == null) continue;
+            fish.shrink(1);
+            if (fish.isEmpty()) items.remove(i);
+            player.setItemInHand(other, bucket);
+            return;
+        }
     }
 
     /** После улова наживка тратится с шансом 1 к 3. */
@@ -722,6 +768,9 @@ public class NetheriteFishingHook extends FishingHook {
 
     /** Синхронизирует натяжение с клиентом (для звука), только если значение заметно изменилось. */
     private void updateFightData(FishFight f) {
+        if (this.getEntityData().get(FISH_SIDE) != f.side()) {
+            this.getEntityData().set(FISH_SIDE, f.side());
+        }
         if (Math.abs(this.getEntityData().get(TENSION) - f.tension) > 0.005F) {
             this.getEntityData().set(TENSION, f.tension);
         }
