@@ -116,11 +116,6 @@
   "newfishing.configuration.fishing": "Fishing",
   "newfishing.configuration.seaUrchinChance": "Sea urchin chance in warm oceans",
   "newfishing.configuration.rod_fight": "Rod in the mini-game",
-  "newfishing.configuration.heavyMax": "Maximum rod heaviness",
-  "newfishing.configuration.heavyBase": "Heaviness near the fish",
-  "newfishing.configuration.fullHeavyDistance": "Full heaviness distance",
-  "newfishing.configuration.driftNear": "Fish pull when near",
-  "newfishing.configuration.driftFar": "Fish pull when far",
   "newfishing.configuration.mouseScale": "Mouse sensitivity in the mini-game",
   "newfishing.configuration.miniGameEnabled": "Fish-fighting mini-game",
   "newfishing.configuration.cameraZone": "Camera: dead zone around the bobber (degrees)"

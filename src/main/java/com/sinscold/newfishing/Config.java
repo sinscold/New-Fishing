@@ -38,11 +38,6 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue SEA_URCHIN_CHANCE;
     public static final ModConfigSpec.BooleanValue MINI_GAME_ENABLED;
     public static final ModConfigSpec.DoubleValue ROD_CAMERA_ZONE;
-    public static final ModConfigSpec.DoubleValue ROD_HEAVY_MAX;
-    public static final ModConfigSpec.DoubleValue ROD_HEAVY_BASE;
-    public static final ModConfigSpec.DoubleValue ROD_FULL_HEAVY_DISTANCE;
-    public static final ModConfigSpec.DoubleValue ROD_DRIFT_NEAR;
-    public static final ModConfigSpec.DoubleValue ROD_DRIFT_FAR;
     public static final ModConfigSpec.DoubleValue ROD_MOUSE_SCALE;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_CRATE_ITEMS;
     public static final ModConfigSpec SPEC;
@@ -64,17 +59,7 @@ public final class Config {
                 .defineInRange("seaUrchinChance", 0.25, 0.0, 1.0);
         BUILDER.pop();
 
-        BUILDER.comment("Ощущение удочки в мини-игре вытаскивания (клиентские настройки: влияют на тяжесть хода мыши).").push("rod_fight");
-        ROD_HEAVY_MAX = BUILDER.comment("Насколько можно ослабить ход мыши против рывка рыбы (0 = удочка не тяжелеет, 1 = полностью замирает).")
-                .defineInRange("heavyMax", 0.8, 0.0, 1.0);
-        ROD_HEAVY_BASE = BUILDER.comment("Доля тяжести у самого игрока (рыба рядом); остальное добавляет расстояние до рыбы.")
-                .defineInRange("heavyBase", 0.12, 0.0, 1.0);
-        ROD_FULL_HEAVY_DISTANCE = BUILDER.comment("Расстояние до рыбы (блоков), на котором удочка тяжелее всего.")
-                .defineInRange("fullHeavyDistance", 40.0, 5.0, 100.0);
-        ROD_DRIFT_NEAR = BUILDER.comment("Насколько бегущая рыба тянет удочку на свою сторону за тик, когда рыба рядом (0 = не тянет).")
-                .defineInRange("driftNear", 0.003, 0.0, 0.05);
-        ROD_DRIFT_FAR = BUILDER.comment("То же, когда рыба на расстоянии fullHeavyDistance и дальше.")
-                .defineInRange("driftFar", 0.009, 0.0, 0.1);
+        BUILDER.comment("Управление в мини-игре вытаскивания (клиентские настройки).").push("rod_fight");
         ROD_CAMERA_ZONE = BUILDER.comment("Камера в мини-игре: половина стороны «квадрата» вокруг поплавка (в градусах). Пока поплавок внутри, камера стоит; подошёл к краю — камера тянется за ним.")
                 .defineInRange("cameraZone", 12.0, 2.0, 45.0);
         ROD_MOUSE_SCALE = BUILDER.comment("Множитель чувствительности мыши при управлении удочкой в мини-игре (1 = как есть).")
@@ -156,11 +141,6 @@ public final class Config {
 
     public static double rodCameraZone() { return value(ROD_CAMERA_ZONE, 12.0); }
     public static double seaUrchinChance() { return value(SEA_URCHIN_CHANCE, 0.25); }
-    public static double rodHeavyMax() { return value(ROD_HEAVY_MAX, 0.8); }
-    public static double rodHeavyBase() { return value(ROD_HEAVY_BASE, 0.12); }
-    public static double rodFullHeavyDistance() { return value(ROD_FULL_HEAVY_DISTANCE, 40.0); }
-    public static double rodDriftNear() { return value(ROD_DRIFT_NEAR, 0.003); }
-    public static double rodDriftFar() { return value(ROD_DRIFT_FAR, 0.009); }
     public static double rodMouseScale() { return value(ROD_MOUSE_SCALE, 1.0); }
 
     public static boolean requireLighter() {

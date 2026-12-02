@@ -5,62 +5,61 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Мини-игра вытаскивания рыбы (только сервер, живёт внутри NetheriteFishingHook с момента подсечки).
+ * Мини-игра вытаскивания рыбы в духе Far Cry 5 (только сервер, живёт внутри NetheriteFishingHook с момента подсечки).
  * <p>
- * <b>Бег.</b> Пока у рыбы есть силы, она уходит от игрока прочь, отклоняясь влево или вправо на угол 0…75°,
- * леска разматывается сама. Задача игрока — завести удочку мышью в противоположную сторону экрана («противоходом»):
- * рыба влево — удочку вправо, рыба вправо — влево, рыба прямо от игрока — удочку вверх; и подтягивать леску ЛКМ. Пока удочка стоит против рывка: натяжение копится медленно, а рыба теряет силы.
- * Чем выше натяжение, тем медленнее рыба, а при {@link #STALL_TENSION} она встаёт; клиент в это время делает
- * ход удочки в нужную сторону тяжёлым (FishingFightClient). Остановившаяся рыба пробует сменить сторону: сила рывка
- * сбрасывается, натяжение частично отпускает, и игроку нужно вовремя перевести удочку на другую сторону.
- * Удочка на той же стороне, что и рывок, дёргает леску: натяжение растёт быстро, обычная леска рвётся.
- * <b>Отдых.</b> Силы кончились — {@link #REST_TICKS} (7 секунд) рыба стоит и восстанавливается. Сейчас можно смело тянуть
- * ЛКМ: поплавок идёт к игроку. Улов — когда он ближе 1 блока (это проверяет NetheriteFishingHook). Не успел — рыба снова бежит.
- * Обычная леска рвётся при натяжении 1 или дальше MAX_DISTANCE; незеритовая и фантомная не рвутся, но на пределе рыба
- * набирается сил. Все числа подбираются на глаз.
+ * Игрок зажимает ЛКМ — мотает леску: рыба подтягивается, но натяжение растёт; отпустил — леска ослабевает.
+ * Натяжение 1 — обычная леска рвётся, поэтому мотать нужно «рывками». Рыба чередует фазы:
+ * <ul>
+ * <li><b>Спокойная</b> — рыба дрейфует. Мотать можно: поплавок идёт к игроку, натяжение растёт (при 1 леска рвётся), отпустил — спадает.</li>
+ * <li><b>Рывок</b> — рыба резко уходит в сторону (влево, вправо или прямо от игрока), леска разматывается сама. На экране
+ * стрелка и цель: удочку нужно вести <i>против</i> рывка (рыба влево — удочку вправо, рыба вправо — влево, прямо — вверх).
+ * Пока удочка против рывка, натяжение растёт медленно, а рыба теряет силы. Удочка на стороне рывка (или мотание ЛКМ в рывок)
+ * резко поднимает натяжение — леска рвётся.</li>
+ * <li><b>Выдохлась</b> — силы кончились: рывков больше нет, рыбу можно мотать до берега.</li>
+ * </ul>
+ * Улов — когда поплавок ближе 1 блока до игрока (проверяет NetheriteFishingHook). Обычная леска рвётся при натяжении 1 или
+ * дальше MAX_DISTANCE; незеритовая и фантомная не рвутся, но на пределе рыба набирается сил. Все числа подбираются на глаз.
  */
 public final class FishFight {
     public enum Result { CONTINUE, SNAPPED }
 
+    private enum Phase { CALM, STRUGGLE, EXHAUSTED }
+
     public static final int INPUT_NONE = 0;
     public static final int INPUT_PULL = 1;
 
-    /** Дальше этого (по горизонтали) обычная леска рвётся: леска разматывается сама, рыба может уйти далеко. */
+    /** Дальше этого (по горизонтали) обычная леска рвётся: рыба в рывке может уйти далеко. */
     public static final double MAX_DISTANCE = 60.0;
     public static final double MAX_DISTANCE_VOID = 80.0;
-    /** Сколько тиков игрок вытягивает выдохшуюся рыбу, прежде чем она снова побежит (7 секунд). */
-    public static final int REST_TICKS = 140;
-    /** Натяжение, при котором рыба встаёт (скорость доходит до нуля). */
-    public static final float STALL_TENSION = 0.75F;
 
-    /** Скорость бега свежей рыбы (блоков/тик). */
-    private static final double RUN_SPEED = 0.26;
-    /** Скорость подмотки выдохшейся рыбы и (малая) — бегущей. */
-    private static final double REEL_SPEED = 0.22;
-    private static final double REEL_SPEED_RUNNING = 0.06;
-    /** Тиков после смены стороны, пока удочка на старой стороне ещё не наказывается (время среагировать). */
+    /** Скорость рывка свежей рыбы и дрейфа в спокойной фазе (блоков/тик). */
+    private static final double STRUGGLE_SPEED = 0.22;
+    private static final double CALM_SPEED = 0.03;
+    /** Скорость подмотки: в спокойной фазе, в рывок и когда рыба выдохлась. */
+    private static final double REEL_CALM = 0.07;
+    private static final double REEL_STRUGGLE = 0.02;
+    private static final double REEL_EXHAUSTED = 0.2;
+    /** Тиков после начала рывка, пока удочка на стороне рывка ещё не наказывается (время среагировать). */
     private static final int GRACE_TICKS = 12;
 
     private final float difficulty;
     private final double maxDistance;
 
-    /** Ввод игрока (из пакета), положение удочки на экране −1 (слева) … 1 (справа). */
+    /** Ввод игрока (из пакета), положение удочки на экране −1 (слева) … 1 (справа), −1 (низ) … 1 (верх). */
     int input = INPUT_NONE;
     float rodX = 0.8F;
     float rodY;
 
     float tension;
     float stamina = 1.0F;
-    private int restTicks;
-    private int side;
-    /** Куда нужно вести удочку против рывка (единичный вектор на экране: x вправо, y вверх); (0, 0) пока рыба отдыхает. */
+    private Phase phase = Phase.CALM;
+    private int phaseTicks = 30;
+    private int graceTicks;
+    private int side = 1;
+    private double angle;
+    /** Куда нужно вести удочку против рывка (единичный вектор на экране: x вправо, y вверх), только в рывок. */
     private float reqX;
     private float reqY;
-    private int runTicks;
-    private int stallTicks;
-    private int flipAt;
-    private int graceTicks;
-    private double angle = Math.toRadians(60.0);
     private double speed;
     private Vec3 velocity = Vec3.ZERO;
 
@@ -69,29 +68,33 @@ public final class FishFight {
         this.maxDistance = maxDistance;
     }
 
-    /** Рыба бежит (не отдыхает). */
+    /** Рыба рвётся (рывок): поплавок притапливается и брызгает. */
     boolean thrashing() {
-        return this.restTicks <= 0;
+        return this.phase == Phase.STRUGGLE;
     }
 
-    /** Куда вести удочку против рывка: x −1…1 (вправо), y −1…1 (вверх). Рыба влево — удочку вправо, вправо — влево, от игрока прямо — вверх. */
+    /** Куда вести удочку: x −1…1 (вправо), y −1…1 (вверх); (0, 0) вне рывка. */
     float reqX() {
-        return this.restTicks > 0 ? 0.0F : this.reqX;
+        return this.phase == Phase.STRUGGLE ? this.reqX : 0.0F;
     }
 
     float reqY() {
-        return this.restTicks > 0 ? 0.0F : this.reqY;
-    }
-
-    /** Новое направление рывка: угол от «прямо от игрока» 0…75° в одну из сторон; считает и нужное положение удочки. */
-    private void pickDirection(RandomSource random) {
-        this.angle = Math.toRadians(Mth.nextDouble(random, 0.0, 75.0));
-        this.reqX = (float) (-this.side * Math.sin(this.angle));
-        this.reqY = (float) Math.cos(this.angle);
+        return this.phase == Phase.STRUGGLE ? this.reqY : 0.0F;
     }
 
     Vec3 velocity() {
         return this.velocity;
+    }
+
+    /** Новый рывок: угол от «прямо от игрока» 0…75° в одну из сторон; считает и нужное положение удочки. */
+    private void startStruggle(RandomSource random) {
+        this.phase = Phase.STRUGGLE;
+        this.phaseTicks = Mth.nextInt(random, 50, 90);
+        this.graceTicks = GRACE_TICKS;
+        this.side = random.nextBoolean() ? 1 : -1;
+        this.angle = Math.toRadians(Mth.nextDouble(random, 0.0, 75.0));
+        this.reqX = (float) (-this.side * Math.sin(this.angle));
+        this.reqY = (float) Math.cos(this.angle);
     }
 
     /**
@@ -99,71 +102,67 @@ public final class FishFight {
      * @param distance горизонтальное расстояние до игрока
      */
     Result tick(RandomSource random, Vec3 toPlayer, double distance, boolean unbreakableLine) {
-        if (this.side == 0) { // первый тик
-            this.side = random.nextBoolean() ? 1 : -1;
-            this.flipAt = Mth.nextInt(random, 150, 300);
-            this.pickDirection(random);
-        }
         Vec3 away = toPlayer.lengthSqr() < 1.0E-6 ? new Vec3(1.0, 0.0, 0.0) : toPlayer.scale(-1.0);
         Vec3 right = new Vec3(toPlayer.z, 0.0, -toPlayer.x); // правая сторона экрана, когда игрок смотрит на поплавок
         boolean pull = this.input == INPUT_PULL;
-        double reel = 0.0;
-        Vec3 fishDir = away.scale(Math.cos(this.angle)).add(right.scale(this.side * Math.sin(this.angle))).normalize();
         float staminaScale = 1.0F / (float) Math.sqrt(this.difficulty);
+        double reel = 0.0;
+        double target;
+        Vec3 fishDir = away;
 
-        if (this.restTicks > 0) {
-            // отдых: рыба стоит и понемногу восстанавливает силы, игрок тянет её к себе
-            this.restTicks--;
-            this.stamina = 1.0F - (float) this.restTicks / (float) REST_TICKS;
-            this.speed *= 0.8;
-            this.tension = pull ? Math.min(0.35F, this.tension + 0.004F) : Math.max(0.0F, this.tension - 0.02F);
-            if (pull) reel = REEL_SPEED;
-            if (this.restTicks == 0) {
-                this.runTicks = 0;
-                this.stallTicks = 0;
-                this.graceTicks = GRACE_TICKS;
-                this.flipAt = Mth.nextInt(random, 150, 300);
-                this.side = random.nextBoolean() ? 1 : -1;
-                this.pickDirection(random);
+        if (this.stamina <= 0.0F && this.phase != Phase.EXHAUSTED) {
+            this.phase = Phase.EXHAUSTED;
+        }
+        switch (this.phase) {
+            case CALM -> {
+                target = CALM_SPEED * Math.sqrt(this.difficulty);
+                if (pull) {
+                    // мотаем: рыба ближе, натяжение растёт; отпустить — спадёт
+                    this.tension += 0.009F * this.difficulty;
+                    this.stamina -= 0.0008F * staminaScale;
+                    reel = REEL_CALM;
+                } else {
+                    this.tension -= 0.02F;
+                }
+                if (--this.phaseTicks <= 0) {
+                    this.startStruggle(random);
+                }
             }
-        } else {
-            this.runTicks++;
-            // чем выше натяжение, тем медленнее рыба; у предела она встаёт
-            float slow = Mth.clamp(1.0F - this.tension / STALL_TENSION, 0.0F, 1.0F);
-            double target = RUN_SPEED * Math.sqrt(this.difficulty) * (0.3 + 0.7 * this.stamina) * slow;
-            this.speed += (target - this.speed) * (target > this.speed ? 0.3 : 0.1);
-
-            // противоход: удочка на стороне, противоположной рывку (рыба вправо — удочка влево)
-            float against = Mth.clamp(this.rodX * this.reqX + this.rodY * this.reqY, -1.0F, 1.0F);
-            if (this.graceTicks > 0) this.graceTicks--;
-            if (against > 0.25F) {
-                this.tension += (0.0035F + (pull ? 0.003F : 0.0F)) * against;
-                this.stamina -= (0.0045F + (pull ? 0.002F : 0.0F)) * against * staminaScale;
-            } else if (against < -0.25F && this.graceTicks <= 0) {
-                this.tension += 0.025F * -against; // удочка на стороне рывка: леску дёргает
-            } else {
-                this.tension += 0.004F; // удочка посередине: леска просто разматывается
+            case STRUGGLE -> {
+                target = STRUGGLE_SPEED * Math.sqrt(this.difficulty) * (0.35 + 0.65 * this.stamina);
+                fishDir = away.scale(Math.cos(this.angle)).add(right.scale(this.side * Math.sin(this.angle))).normalize();
+                // противоход: удочка против рывка; чем точнее, тем лучше
+                float against = Mth.clamp(this.rodX * this.reqX + this.rodY * this.reqY, -1.0F, 1.0F);
+                if (this.graceTicks > 0) this.graceTicks--;
+                if (against > 0.25F) {
+                    this.tension += 0.004F * against;
+                    this.stamina -= 0.006F * against * staminaScale;
+                } else if (against < -0.25F && this.graceTicks <= 0) {
+                    this.tension += 0.03F * -against; // удочка на стороне рывка: леску дёргает
+                } else {
+                    this.tension += 0.006F; // удочка посередине: леска просто разматывается
+                }
+                if (pull) {
+                    this.tension += 0.012F; // мотать в рывок опасно
+                    reel = REEL_STRUGGLE;
+                }
+                if (--this.phaseTicks <= 0) {
+                    this.phase = Phase.CALM;
+                    this.phaseTicks = Mth.nextInt(random, 40, 80);
+                }
             }
-            if (pull) {
-                reel = REEL_SPEED_RUNNING;
-            }
-
-            // рыба встала или бежит слишком долго — пробует сменить сторону
-            if (slow < 0.05F) this.stallTicks++; else this.stallTicks = 0;
-            if (this.stallTicks > 25 || this.runTicks > this.flipAt) {
-                this.side = -this.side;
-                this.pickDirection(random);
-                this.tension = Math.max(0.2F, this.tension - 0.45F);
-                this.runTicks = 0;
-                this.stallTicks = 0;
-                this.graceTicks = GRACE_TICKS;
-                this.flipAt = Mth.nextInt(random, 150, 300);
-            }
-            if (this.stamina <= 0.0F) {
-                this.stamina = 0.0F;
-                this.restTicks = REST_TICKS;
+            default -> {
+                // выдохлась: рывков нет, мотай до берега
+                target = 0.0;
+                if (pull) {
+                    this.tension = Math.min(0.4F, this.tension + 0.004F);
+                    reel = REEL_EXHAUSTED;
+                } else {
+                    this.tension -= 0.02F;
+                }
             }
         }
+        this.speed += (target - this.speed) * (target > this.speed ? 0.3 : 0.1);
 
         if (distance < 0.5) {
             reel = 0.0;
@@ -187,7 +186,7 @@ public final class FishFight {
                 return Result.SNAPPED;
             }
             this.tension = 1.0F;
-            if (this.restTicks <= 0) {
+            if (this.phase != Phase.EXHAUSTED) {
                 this.stamina = Math.min(1.0F, this.stamina + 0.003F); // леска на пределе: рыба набирается сил
             }
         }

@@ -766,11 +766,11 @@ public class NetheriteFishingHook extends FishingHook {
         }
     }
 
-    /** Улов: выдохшуюся рыбу подтянули ближе чем на CATCH_DISTANCE блок до игрока. Мечущаяся рыба не ловится. Вызывается после движения поплавка. */
+    /** Улов: рыбу подтянули ближе чем на CATCH_DISTANCE блок до игрока. Вызывается после движения поплавка. */
     private static final double CATCH_DISTANCE = 1.0;
 
     private void landFishIfAshore(Player player) {
-        if (this.fight == null || this.fight.thrashing()) return;
+        if (this.fight == null) return;
         // расстояние до игрока считается каждый тик по его реальному положению (по горизонтали, до границы тела игрока)
         double dx = Math.max(0.0, Math.abs(this.getX() - player.getX()) - player.getBbWidth() * 0.5);
         double dz = Math.max(0.0, Math.abs(this.getZ() - player.getZ()) - player.getBbWidth() * 0.5);

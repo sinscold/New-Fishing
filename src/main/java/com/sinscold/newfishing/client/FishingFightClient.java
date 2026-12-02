@@ -43,6 +43,9 @@ public final class FishingFightClient {
     /** Чувствительность: сколько единиц экрана (−1…1) даёт один пиксель движения мыши. */
     private static final double MOUSE_SCALE = 0.0025;
     /** Насколько быстро камера доворачивает на поплавок за кадр (0…1). */
+    /** Размах метки удочки и цели на экране (пикселей от центра при положении ±1). */
+    private static final int ROD_RANGE_X = 70;
+    private static final int ROD_RANGE_Y = 45;
     private static final float CAMERA_FOLLOW = 0.3F;
 
     private static boolean active;
@@ -73,30 +76,10 @@ public final class FishingFightClient {
     public static void moveRod(double dx, double dy) {
         if (Minecraft.getInstance().screen != null) return;
         double sensitivity = Minecraft.getInstance().options.sensitivity().get() * 2.0 * Config.rodMouseScale();
-        double mx = dx;
-        double my = -dy; // мышь вверх — удочка вверх
-        NetheriteFishingHook hook = fightingHook();
-        if (hook != null && (hook.fightReqX() != 0.0F || hook.fightReqY() != 0.0F)) {
-            // удочку тяжело вести против рывка (по направлению req): чем дальше рыба и чем выше натяжение, тем тяжелее
-            float heavy = Math.max((float) Config.rodHeavyBase() + (1.0F - (float) Config.rodHeavyBase()) * distanceFactor(hook),
-                    Mth.clamp((hook.fightTension() - 0.25F) / 0.5F, 0.0F, 1.0F));
-            double along = mx * hook.fightReqX() + my * hook.fightReqY();
-            if (along > 0.0) {
-                double k = Config.rodHeavyMax() * heavy;
-                mx -= hook.fightReqX() * along * k;
-                my -= hook.fightReqY() * along * k;
-            }
-        }
-        rodX = (float) Mth.clamp(rodX + mx * MOUSE_SCALE * sensitivity, -1.0, 1.0);
-        rodY = (float) Mth.clamp(rodY + my * MOUSE_SCALE * sensitivity, -1.0, 1.0);
+        rodX = (float) Mth.clamp(rodX + dx * MOUSE_SCALE * sensitivity, -1.0, 1.0);
+        rodY = (float) Mth.clamp(rodY - dy * MOUSE_SCALE * sensitivity, -1.0, 1.0); // мышь вверх — удочка вверх
     }
 
-    /** Расстояние от игрока до поплавка по горизонтали как доля настройки fullHeavyDistance (0…1). */
-    private static float distanceFactor(NetheriteFishingHook hook) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) return 0.0F;
-        return Mth.clamp((float) (Math.hypot(hook.getX() - player.getX(), hook.getZ() - player.getZ()) / Config.rodFullHeavyDistance()), 0.0F, 1.0F);
-    }
     private static NetheriteFishingHook fightingHook() {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null && player.fishing instanceof NetheriteFishingHook hook && hook.isFighting() ? hook : null;
@@ -119,11 +102,6 @@ public final class FishingFightClient {
         NetheriteFishingHook hook = fightingHook();
         if (hook != null) {
             playTensionSound(hook);
-            // бегущая рыба тянет удочку на свою сторону (против нужного направления); у остановившейся рыбы тяга слабеет
-            float runs = Mth.clamp(1.0F - hook.fightTension() / FishFight.STALL_TENSION, 0.0F, 1.0F);
-            float drift = (float) (Config.rodDriftNear() + (Config.rodDriftFar() - Config.rodDriftNear()) * distanceFactor(hook)) * runs;
-            rodX = Mth.clamp(rodX - hook.fightReqX() * drift, -1.0F, 1.0F);
-            rodY = Mth.clamp(rodY - hook.fightReqY() * drift, -1.0F, 1.0F);
         }
         Minecraft mc = Minecraft.getInstance();
         boolean pull = mc.screen == null && mc.options.keyAttack.isDown();
@@ -239,6 +217,40 @@ public final class FishingFightClient {
         RenderSystem.setShaderColor(1.9F, 0.05F, 0.05F, 1.0F);
         graphics.blitSprite(XP_BAR_PROGRESS, 182, 5, 0, 0, x, y, width, 5);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** Подсказки рывка (Far Cry 5): стрелка и красная цель, куда вести удочку, плюс белая метка самой удочки. */
+    @SubscribeEvent
+    static void onRenderGuiLayerPost(RenderGuiLayerEvent.Post event) {
+        if (!active || !event.getName().equals(VanillaGuiLayers.CROSSHAIR)) return;
+        NetheriteFishingHook hook = fightingHook();
+        Minecraft mc = Minecraft.getInstance();
+        if (hook == null || mc.options.hideGui) return;
+        GuiGraphics graphics = event.getGuiGraphics();
+        int cx = graphics.guiWidth() / 2;
+        int cy = graphics.guiHeight() / 2;
+        float rx = hook.fightReqX();
+        float ry = hook.fightReqY();
+        boolean struggle = rx != 0.0F || ry != 0.0F;
+        if (struggle) {
+            // красная цель (куда вести удочку) и стрелка под прицелом
+            int tx = cx + Math.round(rx * ROD_RANGE_X);
+            int ty = cy - Math.round(ry * ROD_RANGE_Y);
+            graphics.fill(tx - 4, ty - 4, tx + 5, ty + 5, 0xFF000000);
+            graphics.fill(tx - 3, ty - 3, tx + 4, ty + 4, 0xFFE03020);
+            String[] arrows = {"\u2192", "\u2197", "\u2191", "\u2196", "\u2190", "\u2199", "\u2193", "\u2198"};
+            int index = Math.floorMod(Math.round((float) (Mth.atan2(ry, rx) / (Math.PI / 4.0))), 8);
+            graphics.pose().pushPose();
+            graphics.pose().translate(cx, cy + 30, 0.0F);
+            graphics.pose().scale(3.0F, 3.0F, 1.0F);
+            graphics.drawString(mc.font, arrows[index], -mc.font.width(arrows[index]) / 2, -4, 0xFFE03020, true);
+            graphics.pose().popPose();
+        }
+        // белая метка удочки
+        int mx = cx + Math.round(rodX * ROD_RANGE_X);
+        int my = cy - Math.round(rodY * ROD_RANGE_Y);
+        graphics.fill(mx - 3, my - 3, mx + 4, my + 4, 0xFF000000);
+        graphics.fill(mx - 2, my - 2, mx + 3, my + 3, 0xFFFFFFFF);
     }
 
     /**
