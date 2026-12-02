@@ -205,10 +205,6 @@ public final class FishingFightClient {
         graphics.blitSprite(XP_BAR_PROGRESS, 182, 5, 0, 0, x, y, width, 5);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
-        int lighter = 0xFF000000 | Math.min(0xFF, ((color >> 16) & 0xFF) + 60) << 16 | Math.min(0xFF, ((color >> 8) & 0xFF) + 60) << 8 | Math.min(0xFF, (color & 0xFF) + 60);
-        graphics.fill(x, y, x + width, y + 5, color);
-        graphics.fill(x, y, x + width, y + 1, lighter);
-    }
 
     /**
      * Звук натяжения вместо шкал: от 0,15 натяжения леска скрипит, чем сильнее натяжение — тем чаще, громче и выше.
