@@ -10,6 +10,8 @@ import com.sinscold.newfishing.registry.ModSounds;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -23,13 +25,15 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Клиентская часть мини-игры вытаскивания (сервер — FishFight в NetheriteFishingHook).
  * Пока рыба на крючке: камера следит за поплавком, ходить можно (отошёл от места поклёвки дальше 5 блоков — бой отменяется на сервере), мышь водит удочку по экрану (правая половина —
- * удочка в правой руке, левая — как во второй руке), ЛКМ тянет (леска разматывается сама). Натяжение лески слышно (скрип), шкал нет.
+ * удочка в правой руке, левая — как во второй руке), ЛКМ тянет (леска разматывается сама). Натяжение лески слышно (скрип) и видно на месте шкалы опыта.
  * Активность проверяется раз в тик по полю player.fishing (дёшево); ввод шлётся на сервер только при изменении.
  */
 @EventBusSubscriber(modid = NewFishing.MODID, value = Dist.CLIENT)
@@ -166,6 +170,41 @@ public final class FishingFightClient {
                 right ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND : ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
                 !right, pose, event.getMultiBufferSource(), event.getPackedLight());
         pose.popPose();
+    }
+
+    private static final ResourceLocation XP_BAR_BACKGROUND = ResourceLocation.withDefaultNamespace("hud/experience_bar_background");
+
+    /**
+     * Натяжение лески показывается на месте шкалы опыта (как шкала прыжка лошади): пока идёт бой, ванильная шкала опыта
+     * и число уровня не рисуются, вместо них та же полоска, заполненная по натяжению. Зелёная, потом жёлтая, у предела красная;
+     * фиолетовая — неразрывная леска на пределе (тянуть бесполезно, рыба отдыхает).
+     */
+    @SubscribeEvent
+    static void onRenderGuiLayer(RenderGuiLayerEvent.Pre event) {
+        if (!active) return;
+        ResourceLocation layer = event.getName();
+        if (layer.equals(VanillaGuiLayers.EXPERIENCE_LEVEL)) {
+            event.setCanceled(true);
+            return;
+        }
+        if (!layer.equals(VanillaGuiLayers.EXPERIENCE_BAR)) return;
+        event.setCanceled(true);
+        NetheriteFishingHook hook = fightingHook();
+        if (hook == null) return;
+        GuiGraphics graphics = event.getGuiGraphics();
+        int x = graphics.guiWidth() / 2 - 91;
+        int y = graphics.guiHeight() - 32 + 3;
+        graphics.blitSprite(XP_BAR_BACKGROUND, x, y, 182, 5);
+        float tension = hook.fightTension();
+        int width = (int) (tension * 183.0F);
+        if (width <= 0) return;
+        int color = tension < 0.5F ? 0xFF55D030 : tension < 0.8F ? 0xFFF0C020 : 0xFFE03020;
+        if (tension >= 0.999F && hook.hasUnbreakableLine()) {
+            color = 0xFFB05AE0;
+        }
+        int lighter = 0xFF000000 | Math.min(0xFF, ((color >> 16) & 0xFF) + 60) << 16 | Math.min(0xFF, ((color >> 8) & 0xFF) + 60) << 8 | Math.min(0xFF, (color & 0xFF) + 60);
+        graphics.fill(x, y, x + width, y + 5, color);
+        graphics.fill(x, y, x + width, y + 1, lighter);
     }
 
     /**
