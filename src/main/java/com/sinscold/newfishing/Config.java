@@ -37,7 +37,9 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue REQUIRE_LIGHTER;
     public static final ModConfigSpec.DoubleValue SEA_URCHIN_CHANCE;
     public static final ModConfigSpec.BooleanValue MINI_GAME_ENABLED;
-    public static final ModConfigSpec.DoubleValue ROD_CAMERA_ZONE;
+    public static final ModConfigSpec.DoubleValue ROD_HEAVY_MAX;
+    public static final ModConfigSpec.DoubleValue ROD_HEAVY_RANGE;
+    public static final ModConfigSpec.DoubleValue ROD_JITTER;
     public static final ModConfigSpec.DoubleValue ROD_MOUSE_SCALE;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_CRATE_ITEMS;
     public static final ModConfigSpec SPEC;
@@ -60,8 +62,12 @@ public final class Config {
         BUILDER.pop();
 
         BUILDER.comment("Управление в мини-игре вытаскивания (клиентские настройки).").push("rod_fight");
-        ROD_CAMERA_ZONE = BUILDER.comment("Камера в мини-игре: половина стороны «квадрата» вокруг поплавка (в градусах). Пока поплавок внутри, камера стоит; подошёл к краю — камера тянется за ним.")
-                .defineInRange("cameraZone", 12.0, 2.0, 45.0);
+        ROD_HEAVY_MAX = BUILDER.comment("Тяжесть: насколько замедляется ход удочки к красной цели вплотную у неё (0 = не замедляется, 1 = почти стоит).")
+                .defineInRange("heavyMax", 0.8, 0.0, 1.0);
+        ROD_HEAVY_RANGE = BUILDER.comment("Тяжесть: расстояние до красной цели (в долях экрана), с которого удочка начинает тяжелеть.")
+                .defineInRange("heavyRange", 0.6, 0.05, 2.0);
+        ROD_JITTER = BUILDER.comment("Случайные колебания прицела удочки (за тик); умножаются на сложность рыбы (вода 1, лава 1,4, пустота 1,6). 0 = без колебаний.")
+                .defineInRange("jitter", 0.008, 0.0, 0.05);
         ROD_MOUSE_SCALE = BUILDER.comment("Множитель чувствительности мыши при управлении удочкой в мини-игре (1 = как есть).")
                 .defineInRange("mouseScale", 1.0, 0.1, 3.0);
         BUILDER.pop();
@@ -139,7 +145,9 @@ public final class Config {
         }
     }
 
-    public static double rodCameraZone() { return value(ROD_CAMERA_ZONE, 12.0); }
+    public static double rodHeavyMax() { return value(ROD_HEAVY_MAX, 0.8); }
+    public static double rodHeavyRange() { return value(ROD_HEAVY_RANGE, 0.6); }
+    public static double rodJitter() { return value(ROD_JITTER, 0.008); }
     public static double seaUrchinChance() { return value(SEA_URCHIN_CHANCE, 0.25); }
     public static double rodMouseScale() { return value(ROD_MOUSE_SCALE, 1.0); }
 

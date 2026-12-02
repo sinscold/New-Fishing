@@ -118,5 +118,7 @@
   "newfishing.configuration.rod_fight": "Rod in the mini-game",
   "newfishing.configuration.mouseScale": "Mouse sensitivity in the mini-game",
   "newfishing.configuration.miniGameEnabled": "Fish-fighting mini-game",
-  "newfishing.configuration.cameraZone": "Camera: dead zone around the bobber (degrees)"
+  "newfishing.configuration.heavyMax": "Rod heaviness near the target",
+  "newfishing.configuration.heavyRange": "Heaviness start distance",
+  "newfishing.configuration.jitter": "Aim jitter"
 }

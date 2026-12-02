@@ -118,5 +118,7 @@
   "newfishing.configuration.rod_fight": "Удочка в мини-игре",
   "newfishing.configuration.mouseScale": "Чувствительность мыши в мини-игре",
   "newfishing.configuration.miniGameEnabled": "Мини-игра вытаскивания рыбы",
-  "newfishing.configuration.cameraZone": "Камера: размер зоны вокруг поплавка (градусы)"
+  "newfishing.configuration.heavyMax": "Тяжесть удочки у цели",
+  "newfishing.configuration.heavyRange": "Расстояние начала тяжести",
+  "newfishing.configuration.jitter": "Колебания прицела"
 }

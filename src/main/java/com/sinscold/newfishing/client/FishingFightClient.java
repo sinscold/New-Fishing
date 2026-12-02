@@ -16,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -42,11 +43,18 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class FishingFightClient {
     /** Чувствительность: сколько единиц экрана (−1…1) даёт один пиксель движения мыши. */
     private static final double MOUSE_SCALE = 0.0025;
-    /** Насколько быстро камера доворачивает на поплавок за кадр (0…1). */
     /** Размах метки удочки и цели на экране (пикселей от центра при положении ±1). */
     private static final int ROD_RANGE_X = 70;
     private static final int ROD_RANGE_Y = 45;
-    private static final float CAMERA_FOLLOW = 0.3F;
+    /** Насколько быстро камера доворачивает на поплавок за кадр (0…1): камера всегда следит за поплавком. */
+    private static final float CAMERA_FOLLOW = 0.25F;
+    /** Длина плеча и зазор перекрестий (пикселей). */
+    private static final int CROSS_ARM = 7;
+    private static final int CROSS_GAP = 2;
+    private static final RandomSource RANDOM = RandomSource.create();
+    /** Скорость случайных колебаний прицела (единиц экрана за тик). */
+    private static float jitterX;
+    private static float jitterY;
 
     private static boolean active;
     /** Положение удочки на экране: x −1 (слева) … 1 (справа), y −1 (низ) … 1 (верх). */
@@ -76,8 +84,26 @@ public final class FishingFightClient {
     public static void moveRod(double dx, double dy) {
         if (Minecraft.getInstance().screen != null) return;
         double sensitivity = Minecraft.getInstance().options.sensitivity().get() * 2.0 * Config.rodMouseScale();
-        rodX = (float) Mth.clamp(rodX + dx * MOUSE_SCALE * sensitivity, -1.0, 1.0);
-        rodY = (float) Mth.clamp(rodY - dy * MOUSE_SCALE * sensitivity, -1.0, 1.0); // мышь вверх — удочка вверх
+        double mx = dx;
+        double my = -dy; // мышь вверх — удочка вверх
+        NetheriteFishingHook hook = fightingHook();
+        if (hook != null && (hook.fightReqX() != 0.0F || hook.fightReqY() != 0.0F)) {
+            // чем ближе прицел к красной цели, тем тяжелее вести его к ней (движение к цели замедляется)
+            double tx = hook.fightReqX() - rodX;
+            double ty = hook.fightReqY() - rodY;
+            double dist = Math.hypot(tx, ty);
+            double closeness = Mth.clamp(1.0 - dist / Config.rodHeavyRange(), 0.0, 1.0);
+            if (dist > 1.0E-4 && closeness > 0.0) {
+                double along = (mx * tx + my * ty) / dist; // составляющая движения в сторону цели
+                if (along > 0.0) {
+                    double k = Config.rodHeavyMax() * closeness;
+                    mx -= tx / dist * along * k;
+                    my -= ty / dist * along * k;
+                }
+            }
+        }
+        rodX = (float) Mth.clamp(rodX + mx * MOUSE_SCALE * sensitivity, -1.0, 1.0);
+        rodY = (float) Mth.clamp(rodY + my * MOUSE_SCALE * sensitivity, -1.0, 1.0);
     }
 
     private static NetheriteFishingHook fightingHook() {
@@ -96,12 +122,20 @@ public final class FishingFightClient {
             if (now) {
                 rodX = 0.8F;
                 rodY = 0.0F;
+                jitterX = 0.0F;
+                jitterY = 0.0F;
             }
         }
         if (!active) return;
         NetheriteFishingHook hook = fightingHook();
         if (hook != null) {
             playTensionSound(hook);
+            // случайные колебания прицела: чем сложнее рыба, тем сильнее
+            float strength = (float) Config.rodJitter() * hook.fightDifficulty();
+            jitterX = jitterX * 0.85F + (RANDOM.nextFloat() - 0.5F) * 2.0F * strength;
+            jitterY = jitterY * 0.85F + (RANDOM.nextFloat() - 0.5F) * 2.0F * strength;
+            rodX = Mth.clamp(rodX + jitterX, -1.0F, 1.0F);
+            rodY = Mth.clamp(rodY + jitterY, -1.0F, 1.0F);
         }
         Minecraft mc = Minecraft.getInstance();
         boolean pull = mc.screen == null && mc.options.keyAttack.isDown();
@@ -140,13 +174,9 @@ public final class FishingFightClient {
         double horizontal = Math.sqrt(to.x * to.x + to.z * to.z);
         float targetYaw = (float) (Mth.atan2(to.z, to.x) * (180.0 / Math.PI)) - 90.0F;
         float targetPitch = (float) -(Mth.atan2(to.y, horizontal) * (180.0 / Math.PI));
-        // динамическая камера: вокруг поплавка «квадрат» (cameraZone градусов в каждую сторону); пока поплавок внутри,
-        // камера стоит, у края — тянется за поплавком (сдвигается на выступ за границу, сглаженно)
-        float zone = (float) Config.rodCameraZone();
-        float yawError = Mth.wrapDegrees(targetYaw - player.getYRot());
-        float pitchError = targetPitch - player.getXRot();
-        float dYaw = Math.abs(yawError) > zone ? (yawError - Math.signum(yawError) * zone) * CAMERA_FOLLOW : 0.0F;
-        float dPitch = Math.abs(pitchError) > zone ? (pitchError - Math.signum(pitchError) * zone) * CAMERA_FOLLOW : 0.0F;
+        // камера всегда следит за поплавком (плавно доворачивает на него каждый кадр)
+        float dYaw = Mth.wrapDegrees(targetYaw - player.getYRot()) * CAMERA_FOLLOW;
+        float dPitch = (targetPitch - player.getXRot()) * CAMERA_FOLLOW;
         // как Entity.turn: двигаем и текущий, и прошлый угол, чтобы интерполяция не дёргалась
         player.setYRot(player.getYRot() + dYaw);
         player.yRotO += dYaw;
@@ -202,6 +232,15 @@ public final class FishingFightClient {
             event.setCanceled(true);
             return;
         }
+        if (layer.equals(VanillaGuiLayers.CROSSHAIR)) {
+            // ванильное перекрестье убрано на время боя; вместо него наши (Post после отмены Pre не вызывается, рисуем здесь)
+            NetheriteFishingHook crossHook = fightingHook();
+            if (crossHook != null && !Minecraft.getInstance().options.hideGui) {
+                drawFightCrosshairs(event.getGuiGraphics(), crossHook);
+            }
+            event.setCanceled(true);
+            return;
+        }
         if (!layer.equals(VanillaGuiLayers.EXPERIENCE_BAR)) return;
         event.setCanceled(true);
         NetheriteFishingHook hook = fightingHook();
@@ -219,25 +258,15 @@ public final class FishingFightClient {
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    /** Подсказки рывка (Far Cry 5): стрелка и красная цель, куда вести удочку, плюс белая метка самой удочки. */
-    @SubscribeEvent
-    static void onRenderGuiLayerPost(RenderGuiLayerEvent.Post event) {
-        if (!active || !event.getName().equals(VanillaGuiLayers.CROSSHAIR)) return;
-        NetheriteFishingHook hook = fightingHook();
+    /** Подсказки рывка (Far Cry 5): стрелка и красное перекрестье цели, плюс белое перекрестье самой удочки. */
+    private static void drawFightCrosshairs(GuiGraphics graphics, NetheriteFishingHook hook) {
         Minecraft mc = Minecraft.getInstance();
-        if (hook == null || mc.options.hideGui) return;
-        GuiGraphics graphics = event.getGuiGraphics();
         int cx = graphics.guiWidth() / 2;
         int cy = graphics.guiHeight() / 2;
         float rx = hook.fightReqX();
         float ry = hook.fightReqY();
-        boolean struggle = rx != 0.0F || ry != 0.0F;
-        if (struggle) {
-            // красная цель (куда вести удочку) и стрелка под прицелом
-            int tx = cx + Math.round(rx * ROD_RANGE_X);
-            int ty = cy - Math.round(ry * ROD_RANGE_Y);
-            graphics.fill(tx - 4, ty - 4, tx + 5, ty + 5, 0xFF000000);
-            graphics.fill(tx - 3, ty - 3, tx + 4, ty + 4, 0xFFE03020);
+        if (rx != 0.0F || ry != 0.0F) {
+            cross(graphics, cx + Math.round(rx * ROD_RANGE_X), cy - Math.round(ry * ROD_RANGE_Y), 0xFFE03020);
             String[] arrows = {"\u2192", "\u2197", "\u2191", "\u2196", "\u2190", "\u2199", "\u2193", "\u2198"};
             int index = Math.floorMod(Math.round((float) (Mth.atan2(ry, rx) / (Math.PI / 4.0))), 8);
             graphics.pose().pushPose();
@@ -246,11 +275,19 @@ public final class FishingFightClient {
             graphics.drawString(mc.font, arrows[index], -mc.font.width(arrows[index]) / 2, -4, 0xFFE03020, true);
             graphics.pose().popPose();
         }
-        // белая метка удочки
-        int mx = cx + Math.round(rodX * ROD_RANGE_X);
-        int my = cy - Math.round(rodY * ROD_RANGE_Y);
-        graphics.fill(mx - 3, my - 3, mx + 4, my + 4, 0xFF000000);
-        graphics.fill(mx - 2, my - 2, mx + 3, my + 3, 0xFFFFFFFF);
+        cross(graphics, cx + Math.round(rodX * ROD_RANGE_X), cy - Math.round(rodY * ROD_RANGE_Y), 0xFFFFFFFF);
+    }
+
+    /** Перекрестье: четыре луча с зазором в центре и чёрной обводкой. */
+    private static void cross(GuiGraphics g, int x, int y, int color) {
+        for (int pass = 0; pass < 2; pass++) {
+            int e = pass == 0 ? 1 : 0;
+            int c = pass == 0 ? 0xFF000000 : color;
+            g.fill(x - CROSS_ARM - e, y - 1 - e, x - CROSS_GAP + e, y + 1 + e, c);
+            g.fill(x + CROSS_GAP - e, y - 1 - e, x + CROSS_ARM + e, y + 1 + e, c);
+            g.fill(x - 1 - e, y - CROSS_ARM - e, x + 1 + e, y - CROSS_GAP + e, c);
+            g.fill(x - 1 - e, y + CROSS_GAP - e, x + 1 + e, y + CROSS_ARM + e, c);
+        }
     }
 
     /**

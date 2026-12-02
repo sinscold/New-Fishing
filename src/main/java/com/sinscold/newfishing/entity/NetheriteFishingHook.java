@@ -94,6 +94,9 @@ public class NetheriteFishingHook extends FishingHook {
     private static final EntityDataAccessor<Boolean> FIGHTING =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.BOOLEAN);
     /** Куда нужно вести удочку против рывка рыбы (единичный вектор на экране, (0, 0) — рыба отдыхает); для тяжёлого хода удочки в FishingFightClient. */
+    /** Сложность рыбы (вода 1, лава 1,4, пустота 1,6): клиент от неё зависит дрожание прицела. */
+    private static final EntityDataAccessor<Float> FISH_DIFFICULTY =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> FISH_REQ_X =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> FISH_REQ_Y =
@@ -179,6 +182,7 @@ public class NetheriteFishingHook extends FishingHook {
         builder.define(PARTS, 0);
         builder.define(FIGHTING, false);
         builder.define(TENSION, 0.0F);
+        builder.define(FISH_DIFFICULTY, 1.0F);
         builder.define(FISH_REQ_X, 0.0F);
         builder.define(FISH_REQ_Y, 0.0F);
     }
@@ -201,6 +205,10 @@ public class NetheriteFishingHook extends FishingHook {
     /** Идёт мини-игра вытаскивания (клиент: камера на поплавке, мышь водит удочку, ЛКМ тянет, ПКМ отпускает). */
     public boolean isFighting() {
         return this.getEntityData().get(FIGHTING);
+    }
+
+    public float fightDifficulty() {
+        return this.getEntityData().get(FISH_DIFFICULTY);
     }
 
     public float fightReqX() {
@@ -715,6 +723,7 @@ public class NetheriteFishingHook extends FishingHook {
     private void startFight(ResourceKey<LootTable> table, boolean inVoid) {
         float difficulty = inVoid ? 1.6F : table == LAVA_FISHING ? 1.4F : 1.0F;
         this.fight = new FishFight(difficulty, inVoid ? FishFight.MAX_DISTANCE_VOID : FishFight.MAX_DISTANCE);
+        this.getEntityData().set(FISH_DIFFICULTY, difficulty);
         this.playSound(SoundEvents.FISHING_BOBBER_SPLASH, 0.5F, 0.8F);
         NewFishing.LOGGER.info("Мини-игра: рыба на крючке, бой начался (таблица {}, сложность {})", table.location(), difficulty);
         this.getEntityData().set(FIGHTING, true);
