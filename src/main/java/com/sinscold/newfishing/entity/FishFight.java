@@ -62,6 +62,8 @@ public final class FishFight {
     private float reqY;
     private double speed;
     private Vec3 velocity = Vec3.ZERO;
+    /** Поплавок в этот тик движется в сторону игрока (а не от него). */
+    private boolean towardPlayer;
 
     FishFight(float difficulty, double maxDistance) {
         this.difficulty = difficulty;
@@ -70,10 +72,11 @@ public final class FishFight {
 
     /**
      * Касание берега засчитывается как улов только когда рыбу тянет игрок: она выдохлась или в спокойной фазе зажата ЛКМ.
-     * Если рыба сама в рывок упёрлась в берег, это не улов.
+     * Если рыба сама в рывок упёрлась в берег, это не улов. Кроме того, поплавок должен двигаться к игроку: упереться в
+     * дальний берег, пока рыба по инерции ещё уходит (скорость гаснет не сразу), — не улов.
      */
     boolean shoreCatchAllowed() {
-        return this.phase == Phase.EXHAUSTED || (this.phase == Phase.CALM && this.input == INPUT_PULL);
+        return this.towardPlayer && (this.phase == Phase.EXHAUSTED || (this.phase == Phase.CALM && this.input == INPUT_PULL));
     }
 
     /** Фаза для клиента: 0 спокойная, 1 рывок, 2 выдохлась (тогда на экране зелёная стрелка «тяни на берег»). */
@@ -181,6 +184,7 @@ public final class FishFight {
             reel = 0.0;
         }
         this.velocity = fishDir.scale(this.speed).add(toPlayer.scale(reel));
+        this.towardPlayer = this.velocity.dot(toPlayer) > 0.03;
 
         // предел расстояния: обычная леска рвётся, неразрывная не пускает рыбу дальше
         if (distance > this.maxDistance) {
