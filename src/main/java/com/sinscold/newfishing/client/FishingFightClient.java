@@ -3,6 +3,7 @@ package com.sinscold.newfishing.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.sinscold.newfishing.Config;
 import com.sinscold.newfishing.NewFishing;
 import com.sinscold.newfishing.entity.FishFight;
 import com.sinscold.newfishing.entity.NetheriteFishingHook;
@@ -42,14 +43,6 @@ public final class FishingFightClient {
     /** Чувствительность: сколько единиц экрана (−1…1) даёт один пиксель движения мыши. */
     private static final double MOUSE_SCALE = 0.0025;
     /** Насколько быстро камера доворачивает на поплавок за кадр (0…1). */
-    /** Тугая удочка: на этом расстоянии (блоков) до рыбы вести удочку против рывка тяжелее всего. */
-    private static final float FULL_HEAVY_DISTANCE = 40.0F;
-    /** Тяжесть на нулевом расстоянии (доля от максимума) и максимальное ослабление хода мыши против рывка (0…1). */
-    private static final float HEAVY_BASE = 0.12F;
-    private static final double HEAVY_MAX = 0.8;
-    /** Рыба тянет удочку на свою сторону за тик: вблизи и вдали (умножается на то, насколько рыба ещё бежит). */
-    private static final float DRIFT_NEAR = 0.003F;
-    private static final float DRIFT_FAR = 0.009F;
     private static final float CAMERA_FOLLOW = 0.05F;
 
     private static boolean active;
@@ -79,17 +72,17 @@ public final class FishingFightClient {
     /** Движение мыши во время боя двигает удочку вместо камеры (MouseHandlerMixin). */
     public static void moveRod(double dx, double dy) {
         if (Minecraft.getInstance().screen != null) return;
-        double sensitivity = Minecraft.getInstance().options.sensitivity().get() * 2.0;
+        double sensitivity = Minecraft.getInstance().options.sensitivity().get() * 2.0 * Config.rodMouseScale();
         double mx = dx;
         double my = -dy; // мышь вверх — удочка вверх
         NetheriteFishingHook hook = fightingHook();
         if (hook != null && (hook.fightReqX() != 0.0F || hook.fightReqY() != 0.0F)) {
             // удочку тяжело вести против рывка (по направлению req): чем дальше рыба и чем выше натяжение, тем тяжелее
-            float heavy = Math.max(HEAVY_BASE + (1.0F - HEAVY_BASE) * distanceFactor(hook),
+            float heavy = Math.max((float) Config.rodHeavyBase() + (1.0F - (float) Config.rodHeavyBase()) * distanceFactor(hook),
                     Mth.clamp((hook.fightTension() - 0.25F) / 0.5F, 0.0F, 1.0F));
             double along = mx * hook.fightReqX() + my * hook.fightReqY();
             if (along > 0.0) {
-                double k = HEAVY_MAX * heavy;
+                double k = Config.rodHeavyMax() * heavy;
                 mx -= hook.fightReqX() * along * k;
                 my -= hook.fightReqY() * along * k;
             }
@@ -98,11 +91,11 @@ public final class FishingFightClient {
         rodY = (float) Mth.clamp(rodY + my * MOUSE_SCALE * sensitivity, -1.0, 1.0);
     }
 
-    /** Расстояние от игрока до поплавка по горизонтали как доля FULL_HEAVY_DISTANCE (0…1). */
+    /** Расстояние от игрока до поплавка по горизонтали как доля настройки fullHeavyDistance (0…1). */
     private static float distanceFactor(NetheriteFishingHook hook) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return 0.0F;
-        return Mth.clamp((float) (Math.hypot(hook.getX() - player.getX(), hook.getZ() - player.getZ()) / FULL_HEAVY_DISTANCE), 0.0F, 1.0F);
+        return Mth.clamp((float) (Math.hypot(hook.getX() - player.getX(), hook.getZ() - player.getZ()) / Config.rodFullHeavyDistance()), 0.0F, 1.0F);
     }
     private static NetheriteFishingHook fightingHook() {
         LocalPlayer player = Minecraft.getInstance().player;
@@ -128,7 +121,7 @@ public final class FishingFightClient {
             playTensionSound(hook);
             // бегущая рыба тянет удочку на свою сторону (против нужного направления); у остановившейся рыбы тяга слабеет
             float runs = Mth.clamp(1.0F - hook.fightTension() / FishFight.STALL_TENSION, 0.0F, 1.0F);
-            float drift = (DRIFT_NEAR + (DRIFT_FAR - DRIFT_NEAR) * distanceFactor(hook)) * runs;
+            float drift = (float) (Config.rodDriftNear() + (Config.rodDriftFar() - Config.rodDriftNear()) * distanceFactor(hook)) * runs;
             rodX = Mth.clamp(rodX - hook.fightReqX() * drift, -1.0F, 1.0F);
             rodY = Mth.clamp(rodY - hook.fightReqY() * drift, -1.0F, 1.0F);
         }

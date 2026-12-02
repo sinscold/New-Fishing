@@ -34,6 +34,25 @@ public class FishingModifier extends LootModifier {
                 || (stack.is(Items.FISHING_ROD) && stack.isEnchanted());
     }
 
+    private static boolean isFish(ItemStack stack) {
+        return stack.is(Items.COD) || stack.is(Items.SALMON) || stack.is(Items.PUFFERFISH) || stack.is(Items.TROPICAL_FISH);
+    }
+
+    /** В тёплом океане (биом точки поплавка) первая выловленная рыба с шансом {@link Config#seaUrchinChance()} оказывается морским ежом. */
+    private void addSeaUrchin(ObjectArrayList<ItemStack> result, LootContext context) {
+        net.minecraft.world.phys.Vec3 origin = context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN);
+        if (origin == null) return;
+        if (!context.getLevel().getBiome(net.minecraft.core.BlockPos.containing(origin)).is(net.minecraft.world.level.biome.Biomes.WARM_OCEAN)) return;
+        for (int i = 0; i < result.size(); i++) {
+            if (isFish(result.get(i))) {
+                if (context.getRandom().nextDouble() < Config.seaUrchinChance()) {
+                    result.set(i, new ItemStack(ModItems.SEA_URCHIN.get()));
+                }
+                return;
+            }
+        }
+    }
+
     @Override
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
         ObjectArrayList<ItemStack> result = new ObjectArrayList<>();
@@ -44,6 +63,7 @@ public class FishingModifier extends LootModifier {
                 result.add(new ItemStack(ModItems.LOCKED_WATER_CRATE.get()));
             }
         }
+        this.addSeaUrchin(result, context);
         if (context.getRandom().nextDouble() < Config.beerCrateChance()) {
             result.add(new ItemStack(ModItems.BEER_CRATE.get()));
         }

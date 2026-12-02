@@ -110,5 +110,16 @@
   "tooltip.newfishing.part_when_in_rod": "When in rod:",
   "tooltip.newfishing.rod_power": " Fishing power: %s",
   "message.newfishing.fish_escaped": "The fish got away!",
-  "subtitles.newfishing.line_tension": "Fishing line creaks"
+  "subtitles.newfishing.line_tension": "Fishing line creaks",
+  "item.newfishing.sea_urchin": "Sea Urchin",
+  "item.newfishing.urchin_pulp": "Urchin Pulp",
+  "newfishing.configuration.fishing": "Fishing",
+  "newfishing.configuration.seaUrchinChance": "Sea urchin chance in warm oceans",
+  "newfishing.configuration.rod_fight": "Rod in the mini-game",
+  "newfishing.configuration.heavyMax": "Maximum rod heaviness",
+  "newfishing.configuration.heavyBase": "Heaviness near the fish",
+  "newfishing.configuration.fullHeavyDistance": "Full heaviness distance",
+  "newfishing.configuration.driftNear": "Fish pull when near",
+  "newfishing.configuration.driftFar": "Fish pull when far",
+  "newfishing.configuration.mouseScale": "Mouse sensitivity in the mini-game"
 }

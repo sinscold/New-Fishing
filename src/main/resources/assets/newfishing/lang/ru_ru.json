@@ -110,5 +110,16 @@
   "tooltip.newfishing.part_when_in_rod": "Когда в удочке:",
   "tooltip.newfishing.rod_power": " Сила рыбалки: %s",
   "message.newfishing.fish_escaped": "Рыба сорвалась!",
-  "subtitles.newfishing.line_tension": "Леска скрипит"
+  "subtitles.newfishing.line_tension": "Леска скрипит",
+  "item.newfishing.sea_urchin": "Морской ёж",
+  "item.newfishing.urchin_pulp": "Мякоть ежа",
+  "newfishing.configuration.fishing": "Рыбалка",
+  "newfishing.configuration.seaUrchinChance": "Шанс морского ежа в тёплом океане",
+  "newfishing.configuration.rod_fight": "Удочка в мини-игре",
+  "newfishing.configuration.heavyMax": "Максимальная тяжесть удочки",
+  "newfishing.configuration.heavyBase": "Тяжесть вблизи рыбы",
+  "newfishing.configuration.fullHeavyDistance": "Расстояние максимальной тяжести",
+  "newfishing.configuration.driftNear": "Тяга рыбы вблизи",
+  "newfishing.configuration.driftFar": "Тяга рыбы вдали",
+  "newfishing.configuration.mouseScale": "Чувствительность мыши в мини-игре"
 }

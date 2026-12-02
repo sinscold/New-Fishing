@@ -612,7 +612,7 @@ public class NetheriteFishingHook extends FishingHook {
             itemEntity.setDeltaMovement(dx * 0.1, dy * 0.1 + Math.sqrt(Math.sqrt(dx * dx + dy * dy + dz * dz)) * 0.08, dz * 0.1);
             this.level().addFreshEntity(itemEntity);
             this.level().addFreshEntity(new ExperienceOrb(this.level(), player.getX(), player.getY() + 0.5, player.getZ() + 0.5, this.random.nextInt(6) + 1));
-            if (stack.is(ItemTags.FISHES) || stack.is(ModTags.NETHER_FISH) || stack.is(ModTags.VOID_FISH)) {
+            if (stack.is(ItemTags.FISHES) || stack.is(ModTags.NETHER_FISH) || stack.is(ModTags.VOID_FISH) || stack.is(com.sinscold.newfishing.registry.ModItems.SEA_URCHIN.get())) {
                 player.awardStat(Stats.FISH_CAUGHT, 1);
             }
         }

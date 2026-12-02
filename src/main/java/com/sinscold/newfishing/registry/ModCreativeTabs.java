@@ -33,6 +33,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.WORM.get());
                         output.accept(ModItems.FAT_GRUB.get());
                         output.accept(ModItems.BEETLE.get());
+                        output.accept(ModItems.URCHIN_PULP.get());
                         output.accept(ModItems.ENDERMITE.get());
                         output.accept(ModItems.SUSPICIOUS_DIRT.get());
                         output.accept(ModItems.EATEN_OAK_LOG.get());
@@ -40,6 +41,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.EATEN_JUNGLE_LOG.get());
                         output.accept(ModItems.BLIND_EYE.get());
                         output.accept(ModItems.ENDER_HOOK.get());
+                        output.accept(ModItems.SEA_URCHIN.get());
                         output.accept(ModItems.PHANTOM_RAY.get());
                         output.accept(ModItems.VOID_PIKE.get());
                         output.accept(ModItems.VOID_PIKE_FILLET.get());
