@@ -118,7 +118,10 @@
   "newfishing.configuration.rod_fight": "Rod in the mini-game",
   "newfishing.configuration.mouseScale": "Mouse sensitivity in the mini-game",
   "newfishing.configuration.miniGameEnabled": "Fish-fighting mini-game",
-  "newfishing.configuration.heavyMax": "Rod heaviness near the target",
-  "newfishing.configuration.heavyRange": "Heaviness start distance",
-  "newfishing.configuration.jitter": "Aim jitter"
+  "newfishing.configuration.heavyMax": "Rod heaviness (against the run)",
+  "newfishing.configuration.jitter": "Rod jitter",
+  "newfishing.configuration.fullHeavyDistance": "Full heaviness distance",
+  "newfishing.configuration.driftNear": "Fish pull when near",
+  "newfishing.configuration.driftFar": "Fish pull when far",
+  "newfishing.configuration.straightPullDown": "Fish straight away: pull the rod down (toward you)"
 }

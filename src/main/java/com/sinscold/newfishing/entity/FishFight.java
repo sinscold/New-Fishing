@@ -110,7 +110,7 @@ public final class FishFight {
         this.side = random.nextBoolean() ? 1 : -1;
         this.angle = Math.toRadians(Mth.nextDouble(random, 0.0, 75.0));
         this.reqX = (float) (-this.side * Math.sin(this.angle));
-        this.reqY = (float) Math.cos(this.angle);
+        this.reqY = (float) Math.cos(this.angle) * (com.sinscold.newfishing.Config.pullStraightDown() ? -1.0F : 1.0F);
     }
 
     /**

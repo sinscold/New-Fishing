@@ -1,6 +1,5 @@
 package com.sinscold.newfishing.client;
 
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -36,23 +35,22 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Клиентская часть мини-игры вытаскивания (сервер — FishFight в NetheriteFishingHook).
- * Пока рыба на крючке: камера следит за поплавком, ходить можно (отошёл от места поклёвки дальше 5 блоков — бой отменяется на сервере), мышь водит удочку по экрану (правая половина —
- * удочка в правой руке, левая — как во второй руке), ЛКМ тянет (леска разматывается сама). Натяжение лески слышно (скрип) и видно на месте шкалы опыта.
+ * Пока рыба на крючке: камера следит за поплавком, ходить можно, мышь водит удочку по экрану (правая половина — удочка в правой руке,
+ * левая — как во второй руке), ЛКМ мотает. Никаких прицелов, стрелок и подсказок: направление рывка видно по уходу поплавка,
+ * по панорамированию мира и по тому, куда рыба тянет удочку; нужно вести удочку в обратную сторону. Натяжение лески слышно
+ * (скрип) и видно на месте шкалы опыта.
  * Активность проверяется раз в тик по полю player.fishing (дёшево); ввод шлётся на сервер только при изменении.
  */
 @EventBusSubscriber(modid = NewFishing.MODID, value = Dist.CLIENT)
 public final class FishingFightClient {
     /** Чувствительность: сколько единиц экрана (−1…1) даёт один пиксель движения мыши. */
     private static final double MOUSE_SCALE = 0.0025;
-    /** Размах метки удочки и цели на экране (пикселей от центра при положении ±1). */
-    private static final int ROD_RANGE_X = 70;
-    private static final int ROD_RANGE_Y = 45;
+    /** Тяжесть удочки у самого игрока (рыба рядом): доля от максимума, остальное добавляет расстояние до рыбы. */
+    private static final float HEAVY_BASE = 0.12F;
     /** Насколько быстро камера доворачивает на поплавок за кадр (0…1): камера всегда следит за поплавком. */
     private static final float CAMERA_FOLLOW = 0.25F;
-    /** Ванильный спрайт перекрестья (из атласа GUI: подхватывает текстурпаки, меняющие прицел). */
-    private static final ResourceLocation CROSSHAIR_SPRITE = ResourceLocation.withDefaultNamespace("hud/crosshair");
     private static final RandomSource RANDOM = RandomSource.create();
-    /** Скорость случайных колебаний прицела (единиц экрана за тик). */
+    /** Скорость случайных колебаний удочки (единиц экрана за тик). */
     private static float jitterX;
     private static float jitterY;
 
@@ -80,7 +78,11 @@ public final class FishingFightClient {
         return rodY;
     }
 
-    /** Движение мыши во время боя двигает удочку вместо камеры (MouseHandlerMixin). */
+    /**
+     * Движение мыши во время боя двигает удочку вместо камеры (MouseHandlerMixin). Вести удочку против рывка рыбы тяжело:
+     * чем дальше рыба и выше натяжение, тем сильнее ослабляется ход мыши в нужную сторону. Сторону рывка игрок определяет
+     * сам (по тому, куда тянет удочку и куда уходит рыба), подсказок на экране нет.
+     */
     public static void moveRod(double dx, double dy) {
         if (Minecraft.getInstance().screen != null) return;
         double sensitivity = Minecraft.getInstance().options.sensitivity().get() * 2.0 * Config.rodMouseScale();
@@ -88,22 +90,24 @@ public final class FishingFightClient {
         double my = -dy; // мышь вверх — удочка вверх
         NetheriteFishingHook hook = fightingHook();
         if (hook != null && (hook.fightReqX() != 0.0F || hook.fightReqY() != 0.0F)) {
-            // чем ближе прицел к красной цели, тем тяжелее вести его к ней (движение к цели замедляется)
-            double tx = hook.fightReqX() - rodX;
-            double ty = hook.fightReqY() - rodY;
-            double dist = Math.hypot(tx, ty);
-            double closeness = Mth.clamp(1.0 - dist / Config.rodHeavyRange(), 0.0, 1.0);
-            if (dist > 1.0E-4 && closeness > 0.0) {
-                double along = (mx * tx + my * ty) / dist; // составляющая движения в сторону цели
-                if (along > 0.0) {
-                    double k = Config.rodHeavyMax() * closeness;
-                    mx -= tx / dist * along * k;
-                    my -= ty / dist * along * k;
-                }
+            float heavy = Math.max(HEAVY_BASE + (1.0F - HEAVY_BASE) * distanceFactor(hook),
+                    Mth.clamp((hook.fightTension() - 0.25F) / 0.5F, 0.0F, 1.0F));
+            double along = mx * hook.fightReqX() + my * hook.fightReqY(); // составляющая движения «против рывка»
+            if (along > 0.0) {
+                double k = Config.rodHeavyMax() * heavy;
+                mx -= hook.fightReqX() * along * k;
+                my -= hook.fightReqY() * along * k;
             }
         }
         rodX = (float) Mth.clamp(rodX + mx * MOUSE_SCALE * sensitivity, -1.0, 1.0);
         rodY = (float) Mth.clamp(rodY + my * MOUSE_SCALE * sensitivity, -1.0, 1.0);
+    }
+
+    /** Расстояние от игрока до поплавка по горизонтали как доля настройки fullHeavyDistance (0…1). */
+    private static float distanceFactor(NetheriteFishingHook hook) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return 0.0F;
+        return Mth.clamp((float) (Math.hypot(hook.getX() - player.getX(), hook.getZ() - player.getZ()) / Config.rodFullHeavyDistance()), 0.0F, 1.0F);
     }
 
     private static NetheriteFishingHook fightingHook() {
@@ -130,7 +134,15 @@ public final class FishingFightClient {
         NetheriteFishingHook hook = fightingHook();
         if (hook != null) {
             playTensionSound(hook);
-            // случайные колебания прицела: чем сложнее рыба, тем сильнее
+            // бегущая рыба тянет удочку на свою сторону (против нужного направления); у встающей рыбы тяга слабеет
+            if (hook.fightReqX() != 0.0F || hook.fightReqY() != 0.0F) {
+                float runs = Mth.clamp(1.0F - hook.fightTension() / FishFight.STALL_TENSION, 0.0F, 1.0F);
+                float drift = (float) (Config.rodDriftNear() + (Config.rodDriftFar() - Config.rodDriftNear()) * distanceFactor(hook))
+                        * runs * hook.fightDifficulty();
+                rodX = Mth.clamp(rodX - hook.fightReqX() * drift, -1.0F, 1.0F);
+                rodY = Mth.clamp(rodY - hook.fightReqY() * drift, -1.0F, 1.0F);
+            }
+            // случайные колебания удочки: чем сложнее рыба, тем сильнее
             float strength = (float) Config.rodJitter() * hook.fightDifficulty();
             jitterX = jitterX * 0.85F + (RANDOM.nextFloat() - 0.5F) * 2.0F * strength;
             jitterY = jitterY * 0.85F + (RANDOM.nextFloat() - 0.5F) * 2.0F * strength;
@@ -232,15 +244,6 @@ public final class FishingFightClient {
             event.setCanceled(true);
             return;
         }
-        if (layer.equals(VanillaGuiLayers.CROSSHAIR)) {
-            // ванильное перекрестье убрано на время боя; вместо него наши (Post после отмены Pre не вызывается, рисуем здесь)
-            NetheriteFishingHook crossHook = fightingHook();
-            if (crossHook != null && !Minecraft.getInstance().options.hideGui) {
-                drawFightCrosshairs(event.getGuiGraphics(), crossHook);
-            }
-            event.setCanceled(true);
-            return;
-        }
         if (!layer.equals(VanillaGuiLayers.EXPERIENCE_BAR)) return;
         event.setCanceled(true);
         NetheriteFishingHook hook = fightingHook();
@@ -256,61 +259,6 @@ public final class FishingFightClient {
         RenderSystem.setShaderColor(1.9F, 0.05F, 0.05F, 1.0F);
         graphics.blitSprite(XP_BAR_PROGRESS, 182, 5, 0, 0, x, y, width, 5);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-    }
-
-    /** Подсказки рывка (Far Cry 5): стрелка и красное перекрестье цели, плюс белое перекрестье самой удочки. */
-    private static void drawFightCrosshairs(GuiGraphics graphics, NetheriteFishingHook hook) {
-        Minecraft mc = Minecraft.getInstance();
-        int cx = graphics.guiWidth() / 2;
-        int cy = graphics.guiHeight() / 2;
-        float rx = hook.fightReqX();
-        float ry = hook.fightReqY();
-        if (hook.fightExhausted() && mc.level != null) {
-            // рыба выдохлась: можно тянуть на берег (зелёная стрелка вниз, покачивается)
-            int bob = Math.round(Mth.sin(mc.level.getGameTime() * 0.35F) * 3.0F);
-            arrowDown(graphics, cx, cy + 22 + bob);
-        }
-        if (rx != 0.0F || ry != 0.0F) {
-            crosshair(graphics, cx + Math.round(rx * ROD_RANGE_X), cy - Math.round(ry * ROD_RANGE_Y), true);
-            String[] arrows = {"\u2192", "\u2197", "\u2191", "\u2196", "\u2190", "\u2199", "\u2193", "\u2198"};
-            int index = Math.floorMod(Math.round((float) (Mth.atan2(ry, rx) / (Math.PI / 4.0))), 8);
-            graphics.pose().pushPose();
-            graphics.pose().translate(cx, cy + 30, 0.0F);
-            graphics.pose().scale(3.0F, 3.0F, 1.0F);
-            graphics.drawString(mc.font, arrows[index], -mc.font.width(arrows[index]) / 2, -4, 0xFFE03020, true);
-            graphics.pose().popPose();
-        }
-        crosshair(graphics, cx + Math.round(rodX * ROD_RANGE_X), cy - Math.round(rodY * ROD_RANGE_Y), false);
-    }
-
-    /**
-     * Перекрестье из ванильного спрайта {@code hud/crosshair} (15×15). Прицел удочки рисуется как ванильный (с инверсией цвета
-     * фона); красная цель — тем же спрайтом, окрашенным в красный обычным смешиванием.
-     */
-    private static void crosshair(GuiGraphics g, int x, int y, boolean red) {
-        RenderSystem.enableBlend();
-        if (red) {
-            RenderSystem.setShaderColor(1.0F, 0.15F, 0.1F, 1.0F);
-        } else {
-            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR,
-                    GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
-        }
-        g.blitSprite(CROSSHAIR_SPRITE, x - 7, y - 7, 15, 15);
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.defaultBlendFunc();
-    }
-
-    /** Зелёная стрелка вниз («тяни рыбу на берег»), рисуется пикселями, слегка покачивается; цвет с чёрной обводкой. */
-    private static void arrowDown(GuiGraphics g, int cx, int top) {
-        for (int pass = 0; pass < 2; pass++) {
-            int e = pass == 0 ? 1 : 0;
-            int c = pass == 0 ? 0xFF000000 : 0xFF55E055;
-            g.fill(cx - 3 - e, top - e, cx + 3 + e, top + 10 + e, c);
-            for (int i = 0; i < 9; i++) {
-                int half = 8 - i;
-                g.fill(cx - half - e, top + 10 + i - (pass == 0 ? 1 : 0), cx + half + 1 + e, top + 11 + i + (pass == 0 ? 0 : 0), c);
-            }
-        }
     }
 
     /**
