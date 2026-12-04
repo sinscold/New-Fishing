@@ -35,8 +35,8 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
 
     private static final double THIRD_FORWARD = 0.5625; // 5 пикселей вперёд (пиксель 0,1125)
     private static final double THIRD_UP = 0.125; // на 1 пиксель ниже прежнего (было 0,2375)
-    private static final double FIRST_FORWARD = 0.11; // пиксель от первого лица ≈ 0,09
-    private static final double FIRST_UP = 0.01;
+    private static final double FIRST_FORWARD = 0.20; // пиксель от первого лица ≈ 0,09
+    private static final double FIRST_UP = 0.28;
 
     public BobberRenderer(EntityRendererProvider.Context context) {
         super(context);

@@ -245,6 +245,21 @@ public final class FishingFightClient {
         pose.popPose();
     }
 
+    /** Сколько пикселей правого края спрайта босс-бара (скруглённый конец) дорисовывается в конце укороченной полоски. */
+    private static final int BAR_END = 3;
+
+    /**
+     * Полоска вдвое короче босс-бара (91 из 182): левая часть спрайта, а последние {@link #BAR_END} пикселей берутся
+     * с правого края спрайта, чтобы у полоски был такой же конец, как слева.
+     */
+    private static void blitHalfBar(GuiGraphics graphics, ResourceLocation sprite, int x, int y, int width) {
+        int body = 91 - BAR_END;
+        graphics.blitSprite(sprite, 182, 5, 0, 0, x, y, Math.min(width, body), 5);
+        if (width > body) {
+            graphics.blitSprite(sprite, 182, 5, 182 - BAR_END, 0, x + body, y, width - body, 5);
+        }
+    }
+
     private static final ResourceLocation BOSS_BACKGROUND = ResourceLocation.withDefaultNamespace("boss_bar/green_background");
     private static final ResourceLocation BOSS_PROGRESS = ResourceLocation.withDefaultNamespace("boss_bar/green_progress");
     private static final ResourceLocation XP_BAR_BACKGROUND = ResourceLocation.withDefaultNamespace("hud/experience_bar_background");
@@ -272,9 +287,9 @@ public final class FishingFightClient {
         if (hook.fightDifficulty() > 0.0F) {
             int barX = graphics.guiWidth() / 2 - 45;
             int barY = 12;
-            graphics.blitSprite(BOSS_BACKGROUND, 182, 5, 0, 0, barX, barY, 91, 5);
             int fill = (int) (hook.fightStamina() * 91.0F);
-            if (fill > 0) graphics.blitSprite(BOSS_PROGRESS, 182, 5, 0, 0, barX, barY, fill, 5);
+            blitHalfBar(graphics, BOSS_BACKGROUND, barX, barY, 91);
+            if (fill > 0) blitHalfBar(graphics, BOSS_PROGRESS, barX, barY, fill);
             net.minecraft.network.chat.Component name = net.minecraft.network.chat.Component.translatable("gui.newfishing.fish_stamina");
             Minecraft mc = Minecraft.getInstance();
             graphics.drawString(mc.font, name, graphics.guiWidth() / 2 - mc.font.width(name) / 2, barY - 9, 0xFFFFFF);
