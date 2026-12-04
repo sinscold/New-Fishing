@@ -61,6 +61,9 @@ public final class FishFight {
     private int phaseTicks = 30;
     private int graceTicks;
     private int stallTicks;
+    /** Сколько тиков подряд игрок вёл удочку против рывка и сколько нужно, чтобы рыба «ответила» сменой направления. */
+    private int counterTicks;
+    private int turnAt;
     private int side = 1;
     private double angle;
     /** Куда нужно вести удочку против рывка (единичный вектор на экране: x вправо, y вверх), только в рывок. */
@@ -71,9 +74,18 @@ public final class FishFight {
     /** Поплавок в этот тик движется в сторону игрока (а не от него). */
     private boolean towardPlayer;
 
-    FishFight(float difficulty, double maxDistance) {
+    /**
+     * @param passive неживой улов (мусор, сокровище, ящик — см. предопределение дропа в NetheriteFishingHook): рыба «уже выдохлась»,
+     *                рывков и натяжения нет, предмет просто наматывается ЛКМ
+     */
+    FishFight(float difficulty, double maxDistance, boolean passive) {
         this.difficulty = difficulty;
         this.maxDistance = maxDistance;
+        this.turnAt = 60;
+        if (passive) {
+            this.phase = Phase.EXHAUSTED;
+            this.stamina = 0.0F;
+        }
     }
 
     /**
@@ -127,9 +139,29 @@ public final class FishFight {
         this.phaseTicks = Mth.nextInt(random, 50, 90);
         this.graceTicks = GRACE_TICKS;
         this.side = random.nextBoolean() ? 1 : -1;
+        this.counterTicks = 0;
+        this.setDirection(random);
+    }
+
+    /** Новый угол рывка (0…75° от «прямо от игрока») и нужное положение удочки против него. */
+    private void setDirection(RandomSource random) {
         this.angle = Math.toRadians(Mth.nextDouble(random, 0.0, 75.0));
         this.reqX = (float) (-this.side * Math.sin(this.angle));
         this.reqY = (float) Math.cos(this.angle) * (com.sinscold.newfishing.Config.pullStraightDown() ? -1.0F : 1.0F);
+    }
+
+    /**
+     * Рыба меняет направление, не заканчивая рывок (как в Far Cry 5: пока игрок тянет в сторону, рыба в ответ уходит в другую):
+     * сторона меняется на противоположную, новый угол, рывок на миг ускоряется, у игрока есть время среагировать.
+     */
+    private void redirect(RandomSource random) {
+        this.side = -this.side;
+        this.setDirection(random);
+        this.graceTicks = GRACE_TICKS;
+        this.counterTicks = 0;
+        this.turnAt = Mth.nextInt(random, 40, 80);
+        this.speed = Math.max(this.speed, STRUGGLE_SPEED * Math.sqrt(this.difficulty) * 0.6);
+        this.tension = Math.max(0.0F, this.tension - 0.1F);
     }
 
     /**
@@ -176,6 +208,11 @@ public final class FishFight {
                 // «усилие» рыбы 0…1: от него зависит, как быстро растёт натяжение (медленная усталая рыба почти не напрягает леску)
                 float effort = (float) Mth.clamp(this.speed / base, 0.0, 1.0);
                 if (this.graceTicks > 0) this.graceTicks--;
+                // игрок держит удочку против рывка достаточно долго — рыба отвечает сменой направления
+                this.counterTicks = against > 0.25F ? this.counterTicks + 1 : Math.max(0, this.counterTicks - 2);
+                if (this.counterTicks >= this.turnAt) {
+                    this.redirect(random);
+                }
                 if (against > 0.25F) {
                     this.tension += (0.002F + 0.004F * effort) * against;
                     this.stamina -= 0.006F * against * staminaScale;
@@ -193,7 +230,7 @@ public final class FishFight {
                 if (this.stallTicks > 20) {
                     this.stallTicks = 0;
                     this.tension = Math.max(0.2F, this.tension - 0.4F);
-                    this.startStruggle(random);
+                    this.redirect(random);
                 }
                 if (--this.phaseTicks <= 0) {
                     this.phase = Phase.CALM;
