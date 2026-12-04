@@ -99,8 +99,17 @@ public final class FishingFightClient {
                 my -= hook.fightReqY() * along * k;
             }
         }
+        // у края экрана удочка плавно замедляется (как натягиваемый лук): движение к краю гасится до 85%
+        if (mx * rodX > 0.0) mx *= 1.0 - 0.85 * edge(rodX);
+        if (my * rodY > 0.0) my *= 1.0 - 0.85 * edge(rodY);
         rodX = (float) Mth.clamp(rodX + mx * MOUSE_SCALE * sensitivity, -1.0, 1.0);
         rodY = (float) Mth.clamp(rodY + my * MOUSE_SCALE * sensitivity, -1.0, 1.0);
+    }
+
+    /** Близость к краю экрана: 0 до 0,5 от центра, плавно растёт до 1 у края. */
+    private static float edge(float v) {
+        float t = Mth.clamp((Math.abs(v) - 0.5F) / 0.5F, 0.0F, 1.0F);
+        return t * t * (3.0F - 2.0F * t);
     }
 
     /** Расстояние от игрока до поплавка по горизонтали как доля настройки fullHeavyDistance (0…1). */
@@ -219,9 +228,14 @@ public final class FishingFightClient {
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         // ванильная рука стоит на (±0,56; −0,52; −0,72); удочка ездит по экрану вслед за мышью
-        pose.translate(rodX * 0.7F, -0.52F + rodY * 0.25F, -0.72F);
-        pose.mulPose(Axis.ZP.rotationDegrees(-rodX * 8.0F));
-        pose.mulPose(Axis.XP.rotationDegrees(pullAnim * 12.0F));
+        // у края экрана удочка покачивается вверх-вниз, как натянутый лук
+        float strain = Math.max(edge(rodX), edge(rodY));
+        float time = (mc.level != null ? mc.level.getGameTime() : 0) + event.getPartialTick();
+        float bob = Mth.sin(time * 0.9F) * strain;
+        pose.translate(rodX * 0.7F, -0.52F + rodY * 0.25F + bob * 0.035F, -0.72F);
+        // поворот остаётся, но урезан (при переходе через центр удочка отзеркаливается, рывка нет)
+        pose.mulPose(Axis.ZP.rotationDegrees(-rodX * 3.0F));
+        pose.mulPose(Axis.XP.rotationDegrees(pullAnim * 12.0F + bob * 2.5F));
         mc.getEntityRenderDispatcher().getItemInHandRenderer().renderItem(player, stack,
                 right ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND : ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
                 !right, pose, event.getMultiBufferSource(), event.getPackedLight());

@@ -46,6 +46,10 @@ public final class FishFight {
     /** Поводок: сколько блоков сверх текущего расстояния у рыбы в запасе (отвоёванное не возвращается), и минимум. */
     private static final double LEASH_SLACK = 3.0;
     private static final double LEASH_MIN = 6.0;
+    /** Стартовый рывок: если рыба к началу боя ближе этого расстояния (закинули под ноги), она сразу уходит вперёд, от игрока. */
+    private static final double DASH_MIN_DISTANCE = 9.0;
+    private static final double DASH_SPEED = 0.25;
+    private static final int DASH_MAX_TICKS = 40;
     /** Тиков после смены направления, пока удочка на старой стороне ещё не наказывается (время среагировать). */
     private static final int GRACE_TICKS = 12;
 
@@ -72,6 +76,10 @@ public final class FishFight {
     private Vec3 velocity = Vec3.ZERO;
     /** Поплавок в этот тик движется в сторону игрока (а не от него). */
     private boolean towardPlayer;
+    private final boolean passive;
+    private boolean dashChecked;
+    private boolean openingDash;
+    private int dashTicks;
 
     /**
      * @param passive неживой улов (мусор, сокровище, ящик — см. предопределение дропа в NetheriteFishingHook): рыба «уже выдохлась»,
@@ -81,15 +89,24 @@ public final class FishFight {
         this.difficulty = difficulty;
         this.maxDistance = maxDistance;
         this.turnAt = 60;
+        this.passive = passive;
         if (passive) {
             this.phase = Phase.EXHAUSTED;
             this.stamina = 0.0F;
         }
     }
 
-    /** Выдохшуюся рыбу можно вытащить; живую нельзя (иначе закинутая под ноги рыба вылавливалась бы сразу, в том числе с обрыва). */
+    /**
+     * Рыбу можно вытащить (поплавок рядом с игроком или упёрся в берег), если она не в стартовом рывке. Закинутая под ноги рыба
+     * сразу уходит от игрока стартовым рывком, поэтому защита «вытащить можно только уставшую» не нужна.
+     */
     boolean canLand() {
-        return this.phase == Phase.EXHAUSTED;
+        return !this.openingDash;
+    }
+
+    /** Идёт стартовый рывок рыбы от игрока (улов в это время не засчитывается). */
+    boolean isOpeningDash() {
+        return this.openingDash;
     }
 
     /** Касание берега ловит рыбу, только когда выдохшийся поплавок движется к игроку (а не по инерции в дальний берег). */
@@ -155,6 +172,27 @@ public final class FishFight {
         Vec3 away = toPlayer.lengthSqr() < 1.0E-6 ? new Vec3(1.0, 0.0, 0.0) : toPlayer.scale(-1.0);
         Vec3 right = new Vec3(toPlayer.z, 0.0, -toPlayer.x); // правая сторона экрана, когда игрок смотрит на поплавок
         boolean pull = this.input == INPUT_PULL;
+
+        // стартовый рывок: поплавок слишком близко к игроку (закинули под себя) — рыба сразу уходит вперёд, от игрока
+        if (!this.dashChecked) {
+            this.dashChecked = true;
+            if (!this.passive && distance < DASH_MIN_DISTANCE) {
+                this.openingDash = true;
+                this.dashTicks = DASH_MAX_TICKS;
+            }
+        }
+        if (this.openingDash) {
+            this.velocity = away.scale(DASH_SPEED);
+            this.towardPlayer = false;
+            this.tension = 0.0F;
+            if (distance >= DASH_MIN_DISTANCE + 1.0 || --this.dashTicks <= 0) {
+                this.openingDash = false;
+                this.leash = Math.max(LEASH_MIN, distance + LEASH_SLACK);
+                this.phase = Phase.CALM;
+                this.phaseTicks = 20;
+            }
+            return Result.CONTINUE;
+        }
         float staminaScale = 1.0F / (float) Math.sqrt(this.difficulty);
         double reel = 0.0;
         double radial = 0.0; // собственное движение рыбы от игрока (+) или к нему (−)

@@ -801,20 +801,22 @@ public class NetheriteFishingHook extends FishingHook {
             NewFishing.LOGGER.info("Мини-игра: {}, до игрока {} блоков (по горизонтали), ЛКМ {}", f.debug(), String.format("%.1f", distance), f.input == FishFight.INPUT_PULL);
         }
 
-        // рыба мечется — поплавок притапливается и брызгает; выдохлась — успокаивается
+        // рыба мечется — поплавок притапливается; выдохлась — успокаивается
         this.setBiting(f.thrashing());
-        if (f.thrashing() && this.tickCount % 3 == 0) {
-            ServerLevel level = (ServerLevel) this.level();
-            if (inVoid) {
-                level.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY(), this.getZ(), 2, 0.1, 0.1, 0.1, 0.2);
-            } else if (inFluid && fluid.is(FluidTags.LAVA)) {
-                level.sendParticles(ParticleTypes.LAVA, this.getX(), this.getY() + 0.2, this.getZ(), 1, 0.1, 0.0, 0.1, 0.0);
-            } else if (inFluid) {
-                level.sendParticles(ParticleTypes.FISHING, this.getX(), this.getY() + 0.2, this.getZ(), 2, 0.15, 0.0, 0.15, 0.02);
-            }
-        }
 
         Vec3 move = f.velocity();
+        // след за поплавком: пока он движется, на воде остаются частицы, как у рыбы, подплывающей к поплавку (ParticleTypes.FISHING,
+        // та же анимация); в лаве — частицы лавы, в пустоте — частицы портала
+        if ((inFluid || inVoid) && Math.hypot(move.x, move.z) > 0.02) {
+            ServerLevel level = (ServerLevel) this.level();
+            if (inVoid) {
+                level.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY(), this.getZ(), 2, 0.08, 0.08, 0.08, 0.1);
+            } else if (fluid.is(FluidTags.LAVA)) {
+                level.sendParticles(ParticleTypes.LAVA, this.getX(), this.getY() + 0.1, this.getZ(), 1, 0.08, 0.0, 0.08, 0.0);
+            } else {
+                level.sendParticles(ParticleTypes.FISHING, this.getX(), this.getY() + 0.1, this.getZ(), 2, 0.06, 0.0, 0.06, 0.0);
+            }
+        }
         Vec3 motion = this.getDeltaMovement();
         this.setDeltaMovement(move.x, motion.y, move.z);
         this.updateFightData(f);
@@ -842,9 +844,8 @@ public class NetheriteFishingHook extends FishingHook {
         // расстояние до игрока считается каждый тик по его реальному положению (по горизонтали, до границы тела игрока)
         double dx = Math.max(0.0, Math.abs(this.getX() - player.getX()) - player.getBbWidth() * 0.5);
         double dz = Math.max(0.0, Math.abs(this.getZ() - player.getZ()) - player.getBbWidth() * 0.5);
-        // вытащить можно только выдохшуюся рыбу (иначе, закинув удочку себе под ноги, в том числе с возвышенности, где по X/Z
-        // поплавок совпадает с игроком, рыба вылавливалась бы сразу)
-        if (!this.fight.canLand()) return;
+        // закинутая под ноги рыба сразу уходит стартовым рывком (FishFight.isOpeningDash), поэтому улов проверяется в любой фазе
+        if (!this.fight.canLand()) return; // идёт стартовый рывок
         // выдохшаяся рыба подтянута к игроку (по горизонтали, высота не важна: поплавок может быть далеко внизу под обрывом)
         // или упёрлась в берег (поплавок уткнулся в блок сбоку, двигаясь к игроку)
         boolean shore = this.horizontalCollision && this.fight.shoreCatchAllowed() && this.tickCount - this.fightStartTick > 10;

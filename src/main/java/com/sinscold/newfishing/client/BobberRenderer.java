@@ -73,7 +73,8 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         float dy = (float) (hand.y - hook.y);
         float dz = (float) (hand.z - hook.z);
         Vec3 cameraRel = this.entityRenderDispatcher.camera.getPosition().subtract(entity.getPosition(partialTicks));
-        this.renderPixelLine(poseStack, buffer, dx, dy, dz, cameraRel, packedLight, this.lineColor(entity));
+        this.renderPixelLine(poseStack, buffer, dx, dy, dz, cameraRel, packedLight, this.lineColor(entity),
+                entity instanceof NetheriteFishingHook fightHook && fightHook.isFighting());
         poseStack.popPose();
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
     }
@@ -107,7 +108,7 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
      * провисания растеризуется по клеткам, получается ступенчатая лесенка. Все квадратики копланарны, поэтому нет
      * разрывов от разной глубины. Оттенок слегка меняется от клетки к клетке.
      */
-    private void renderPixelLine(PoseStack poseStack, MultiBufferSource buffer, float dx, float dy, float dz, Vec3 camRel, int light, int[] palette) {
+    private void renderPixelLine(PoseStack poseStack, MultiBufferSource buffer, float dx, float dy, float dz, Vec3 camRel, int light, int[] palette, boolean straight) {
         org.joml.Vector3f chord = new org.joml.Vector3f(dx, dy, dz);
         float length = chord.length();
         if (length < 1.0E-3F) {
@@ -143,7 +144,7 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         for (int i = 0; i <= samples; i++) {
             float t = (float) i / (float) samples;
             float px = dx * t;
-            float py = dy * (t * t + t) * 0.5F;
+            float py = straight ? dy * t : dy * (t * t + t) * 0.5F; // в бою леска натянута в прямую
             float pz = dz * t;
             int ca = Math.round((px * axisA.x + py * axisA.y + pz * axisA.z) / PIXEL);
             int cb = Math.round((px * axisB.x + py * axisB.y + pz * axisB.z) / PIXEL);
