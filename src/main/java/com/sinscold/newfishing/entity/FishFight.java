@@ -17,7 +17,10 @@ import net.minecraft.world.phys.Vec3;
  * резко поднимает натяжение — леска рвётся.</li>
  * <li><b>Выдохлась</b> — силы кончились: рывков больше нет, рыбу можно мотать до берега.</li>
  * </ul>
- * Улов — когда поплавок ближе 1 блока до игрока (проверяет NetheriteFishingHook). Обычная леска рвётся при натяжении 1 или
+ * Рыба реагирует на удочку: идёт медленнее, пока игрок ведёт удочку против рывка, и быстрее, если удочка на стороне рывка;
+ * чем выше натяжение, тем она медленнее, а остановившаяся рыба пробует сменить направление. Натяжение растёт тем сильнее,
+ * чем быстрее рыба; у выдохшейся рыбы оно не растёт совсем (только спадает).
+ * Улов — только выдохшейся рыбы: когда поплавок рядом с игроком или упёрся в берег (проверяет NetheriteFishingHook). Обычная леска рвётся при натяжении 1 или
  * дальше MAX_DISTANCE; незеритовая и фантомная не рвутся, но на пределе рыба набирается сил. Все числа подбираются на глаз.
  */
 public final class FishFight {
@@ -57,6 +60,7 @@ public final class FishFight {
     private Phase phase = Phase.CALM;
     private int phaseTicks = 30;
     private int graceTicks;
+    private int stallTicks;
     private int side = 1;
     private double angle;
     /** Куда нужно вести удочку против рывка (единичный вектор на экране: x вправо, y вверх), только в рывок. */
@@ -78,7 +82,20 @@ public final class FishFight {
      * дальний берег, пока рыба по инерции ещё уходит (скорость гаснет не сразу), — не улов.
      */
     boolean shoreCatchAllowed() {
-        return this.towardPlayer && (this.phase == Phase.EXHAUSTED || (this.phase == Phase.CALM && this.input == INPUT_PULL));
+        return this.towardPlayer && this.canLand();
+    }
+
+    /**
+     * Рыбу можно вытащить (поплавок рядом с игроком или у берега) только когда она выдохлась. Так нельзя поймать рыбу сразу,
+     * закинув удочку себе под ноги (в том числе с возвышенности, где по X/Z поплавок совпадает с игроком).
+     */
+    boolean canLand() {
+        return this.phase == Phase.EXHAUSTED;
+    }
+
+    /** Строка состояния для лога. */
+    String debug() {
+        return String.format("фаза=%s натяжение=%.2f силы=%.2f скорость=%.3f", this.phase, this.tension, this.stamina, this.speed);
     }
 
     /** Фаза для клиента: 0 спокойная, 1 рывок, 2 выдохлась (тогда на экране зелёная стрелка «тяни на берег»). */
@@ -135,8 +152,8 @@ public final class FishFight {
             case CALM -> {
                 target = CALM_SPEED * Math.sqrt(this.difficulty);
                 if (pull) {
-                    // мотаем: рыба ближе, натяжение растёт; отпустить — спадёт
-                    this.tension += 0.009F * this.difficulty;
+                    // мотаем: рыба ближе, натяжение растёт (у уставшей рыбы слабее); отпустить — спадёт
+                    this.tension += 0.009F * this.difficulty * (0.4F + 0.6F * this.stamina);
                     this.stamina -= 0.0008F * staminaScale;
                     reel = REEL_CALM;
                 } else {
@@ -147,22 +164,36 @@ public final class FishFight {
                 }
             }
             case STRUGGLE -> {
-                target = STRUGGLE_SPEED * Math.sqrt(this.difficulty) * (0.35 + 0.65 * this.stamina);
+                double base = STRUGGLE_SPEED * Math.sqrt(this.difficulty);
                 fishDir = away.scale(Math.cos(this.angle)).add(right.scale(this.side * Math.sin(this.angle))).normalize();
                 // противоход: удочка против рывка; чем точнее, тем лучше
                 float against = Mth.clamp(this.rodX * this.reqX + this.rodY * this.reqY, -1.0F, 1.0F);
+                // рыба реагирует на удочку: против рывка она замедляется, на стороне рывка (рывок удался) ускоряется;
+                // чем выше натяжение, тем медленнее; у встающей рыбы скорость почти нулевая
+                float resist = against > 0.25F ? 1.0F - 0.6F * against : against < -0.25F ? 1.0F + 0.25F * -against : 1.0F;
+                float slow = Mth.clamp(1.0F - this.tension / STALL_TENSION, 0.08F, 1.0F);
+                target = base * (0.35 + 0.65 * this.stamina) * resist * slow;
+                // «усилие» рыбы 0…1: от него зависит, как быстро растёт натяжение (медленная усталая рыба почти не напрягает леску)
+                float effort = (float) Mth.clamp(this.speed / base, 0.0, 1.0);
                 if (this.graceTicks > 0) this.graceTicks--;
                 if (against > 0.25F) {
-                    this.tension += 0.004F * against;
+                    this.tension += (0.002F + 0.004F * effort) * against;
                     this.stamina -= 0.006F * against * staminaScale;
                 } else if (against < -0.25F && this.graceTicks <= 0) {
-                    this.tension += 0.03F * -against; // удочка на стороне рывка: леску дёргает
+                    this.tension += 0.03F * -against * (0.4F + 0.6F * effort); // удочка на стороне рывка: леску дёргает
                 } else {
-                    this.tension += 0.006F; // удочка посередине: леска просто разматывается
+                    this.tension += 0.002F + 0.006F * effort; // удочка посередине: леска просто разматывается
                 }
                 if (pull) {
-                    this.tension += 0.012F; // мотать в рывок опасно
+                    this.tension += 0.012F * effort; // мотать в рывок опасно
                     reel = REEL_STRUGGLE;
+                }
+                // рыба встала от натяжения — пробует сменить направление, натяжение частично отпускает
+                this.stallTicks = slow <= 0.1F ? this.stallTicks + 1 : 0;
+                if (this.stallTicks > 20) {
+                    this.stallTicks = 0;
+                    this.tension = Math.max(0.2F, this.tension - 0.4F);
+                    this.startStruggle(random);
                 }
                 if (--this.phaseTicks <= 0) {
                     this.phase = Phase.CALM;
@@ -171,12 +202,11 @@ public final class FishFight {
             }
             default -> {
                 // выдохлась: рывков нет, мотай до берега
+                // у выдохшейся рыбы натяжение не растёт совсем: оно только спадает, мотать можно смело
                 target = 0.0;
+                this.tension -= 0.03F;
                 if (pull) {
-                    this.tension = Math.min(0.4F, this.tension + 0.004F);
                     reel = REEL_EXHAUSTED;
-                } else {
-                    this.tension -= 0.02F;
                 }
             }
         }

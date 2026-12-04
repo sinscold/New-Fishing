@@ -753,6 +753,9 @@ public class NetheriteFishingHook extends FishingHook {
         double distance = toPlayer.length();
         Vec3 toPlayerDir = distance < 1.0E-3 ? Vec3.ZERO : toPlayer.scale(1.0 / distance);
         FishFight.Result result = f.tick(this.random, toPlayerDir, distance, this.hasUnbreakableLine());
+        if (this.tickCount % 40 == 0) {
+            NewFishing.LOGGER.info("Мини-игра: {}, до игрока {} блоков (по горизонтали), ЛКМ {}", f.debug(), String.format("%.1f", distance), f.input == FishFight.INPUT_PULL);
+        }
 
         // рыба мечется — поплавок притапливается и брызгает; выдохлась — успокаивается
         this.setBiting(f.thrashing());
@@ -788,14 +791,18 @@ public class NetheriteFishingHook extends FishingHook {
     }
 
     /** Улов: рыбу подтянули ближе чем на CATCH_DISTANCE блок до игрока. Вызывается после движения поплавка. */
-    private static final double CATCH_DISTANCE = 1.0;
+    private static final double CATCH_DISTANCE = 1.5;
 
     private void landFishIfAshore(Player player) {
         if (this.fight == null) return;
         // расстояние до игрока считается каждый тик по его реальному положению (по горизонтали, до границы тела игрока)
         double dx = Math.max(0.0, Math.abs(this.getX() - player.getX()) - player.getBbWidth() * 0.5);
         double dz = Math.max(0.0, Math.abs(this.getZ() - player.getZ()) - player.getBbWidth() * 0.5);
-        // рыба коснулась берега (поплавок упёрся в блок сбоку) — выловлена, но только если её тянет игрок (выдохлась или мотаем в спокойной фазе)
+        // вытащить можно только выдохшуюся рыбу (иначе, закинув удочку себе под ноги, в том числе с возвышенности, где по X/Z
+        // поплавок совпадает с игроком, рыба вылавливалась бы сразу)
+        if (!this.fight.canLand()) return;
+        // выдохшаяся рыба подтянута к игроку (по горизонтали, высота не важна: поплавок может быть далеко внизу под обрывом)
+        // или упёрлась в берег (поплавок уткнулся в блок сбоку, двигаясь к игроку)
         boolean shore = this.horizontalCollision && this.fight.shoreCatchAllowed() && this.tickCount - this.fightStartTick > 10;
         if (!shore && Math.hypot(dx, dz) > CATCH_DISTANCE) return;
         NewFishing.LOGGER.info("Мини-игра: рыба вытащена ({}, фаза {}, поплавок в {} блоках от игрока) через {} тиков", shore ? "коснулась берега" : "подтянута", this.fight.phaseCode(), Math.hypot(dx, dz), this.tickCount);
