@@ -60,6 +60,8 @@ public final class FishingFightClient {
     private static float rodY;
     /** Плавный наклон удочки от ввода (тянешь — удочка задирается). */
     private static float pullAnim;
+    /** Время для покачивания удочки (тики, не идёт на паузе). */
+    private static float bobTime;
     private static int sentAction = -1;
     private static int soundCooldown;
     private static float sentRodX = Float.NaN;
@@ -140,6 +142,7 @@ public final class FishingFightClient {
             }
         }
         if (!active) return;
+        if (Minecraft.getInstance().isPaused()) return; // пауза в одиночной игре (в сетевой её нет)
         NetheriteFishingHook hook = fightingHook();
         if (hook != null) {
             playTensionSound(hook);
@@ -184,7 +187,7 @@ public final class FishingFightClient {
     /** Камера (взгляд игрока) плавно доворачивает на поплавок каждый кадр. */
     @SubscribeEvent
     static void onRenderFrame(RenderFrameEvent.Pre event) {
-        if (!active) return;
+        if (!active || Minecraft.getInstance().isPaused()) return;
         NetheriteFishingHook hook = fightingHook();
         LocalPlayer player = Minecraft.getInstance().player;
         if (hook == null || player == null) return;
@@ -206,6 +209,7 @@ public final class FishingFightClient {
 
         float target = Minecraft.getInstance().options.keyAttack.isDown() ? 1.0F : 0.0F;
         pullAnim += (target - pullAnim) * 0.2F;
+        bobTime += delta.getRealtimeDeltaTicks();
     }
 
     /**
@@ -230,8 +234,7 @@ public final class FishingFightClient {
         // ванильная рука стоит на (±0,56; −0,52; −0,72); удочка ездит по экрану вслед за мышью
         // у края экрана удочка покачивается вверх-вниз, как натянутый лук
         float strain = Math.max(edge(rodX), edge(rodY));
-        float time = (mc.level != null ? mc.level.getGameTime() : 0) + event.getPartialTick();
-        float bob = Mth.sin(time * 0.9F) * strain;
+        float bob = Mth.sin(bobTime * 0.9F) * strain;
         pose.translate(rodX * 0.7F, -0.52F + rodY * 0.25F + bob * 0.035F, -0.72F);
         // поворот остаётся, но урезан (при переходе через центр удочка отзеркаливается, рывка нет)
         pose.mulPose(Axis.ZP.rotationDegrees(-rodX * 3.0F));

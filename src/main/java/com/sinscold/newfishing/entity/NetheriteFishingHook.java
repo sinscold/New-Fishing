@@ -349,6 +349,19 @@ public class NetheriteFishingHook extends FishingHook {
         boolean inFluid = !fluid.isEmpty();
                 // в пустоте парит только эндер-поплавок; остальные поплавки тонут (падают в бездну)
         boolean inVoid = this.hasEnderHook() && !inFluid && this.level().dimension() == Level.END && this.getY() <= VOID_MAX_Y;
+        // след за поплавком в бою: частицы создаются на клиенте по его реальному (отрисованному) положению, а не по серверному,
+        // иначе из-за интерполяции они не совпадают с поплавком; пока он движется, на жидкости остаются частицы ParticleTypes.FISHING
+        // (та же анимация, что у подплывающей рыбы), в лаве — LAVA, в пустоте — PORTAL
+        if (this.level().isClientSide && this.isFighting() && (inFluid || inVoid)
+                && Math.hypot(this.getX() - this.xo, this.getZ() - this.zo) > 0.02) {
+            if (inVoid) {
+                this.level().addParticle(ParticleTypes.PORTAL, this.getX(), this.getY(), this.getZ(), 0.0, 0.0, 0.0);
+            } else if (fluid.is(FluidTags.LAVA)) {
+                this.level().addParticle(ParticleTypes.LAVA, this.getX(), this.getY() + 0.1, this.getZ(), 0.0, 0.0, 0.0);
+            } else {
+                this.level().addParticle(ParticleTypes.FISHING, this.getX(), this.getY() + 0.1, this.getZ(), 0.0, 0.0, 0.0);
+            }
+        }
         boolean floating = inFluid || inVoid;
         float height = inFluid ? fluid.getHeight(this.level(), pos) : 0.0F;
 
@@ -805,18 +818,6 @@ public class NetheriteFishingHook extends FishingHook {
         this.setBiting(f.thrashing());
 
         Vec3 move = f.velocity();
-        // след за поплавком: пока он движется, на воде остаются частицы, как у рыбы, подплывающей к поплавку (ParticleTypes.FISHING,
-        // та же анимация); в лаве — частицы лавы, в пустоте — частицы портала
-        if ((inFluid || inVoid) && Math.hypot(move.x, move.z) > 0.02) {
-            ServerLevel level = (ServerLevel) this.level();
-            if (inVoid) {
-                level.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY(), this.getZ(), 2, 0.08, 0.08, 0.08, 0.1);
-            } else if (fluid.is(FluidTags.LAVA)) {
-                level.sendParticles(ParticleTypes.LAVA, this.getX(), this.getY() + 0.1, this.getZ(), 1, 0.08, 0.0, 0.08, 0.0);
-            } else {
-                level.sendParticles(ParticleTypes.FISHING, this.getX(), this.getY() + 0.1, this.getZ(), 2, 0.06, 0.0, 0.06, 0.0);
-            }
-        }
         Vec3 motion = this.getDeltaMovement();
         this.setDeltaMovement(move.x, motion.y, move.z);
         this.updateFightData(f);
