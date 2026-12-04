@@ -33,10 +33,10 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
     private static final float PIXEL = 1.0F / 16.0F;
     private static final ResourceLocation LINE = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/line.png");
 
-    private static final double THIRD_FORWARD = 0.675; // +6 пикселей вперёд
-    private static final double THIRD_UP = 0.2375; // −5 пикселей вниз
-    private static final double FIRST_FORWARD = 0.20;
-    private static final double FIRST_UP = 0.37; // +4 пикселя вверх
+    private static final double THIRD_FORWARD = 0.5625; // 5 пикселей вперёд (пиксель 0,1125)
+    private static final double THIRD_UP = 0.125; // на 1 пиксель ниже прежнего (было 0,2375)
+    private static final double FIRST_FORWARD = 0.11; // пиксель от первого лица ≈ 0,09
+    private static final double FIRST_UP = 0.01;
 
     public BobberRenderer(EntityRendererProvider.Context context) {
         super(context);

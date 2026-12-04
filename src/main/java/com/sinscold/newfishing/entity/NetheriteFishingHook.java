@@ -97,6 +97,9 @@ public class NetheriteFishingHook extends FishingHook {
     /** Сложность рыбы (вода 1, лава 1,4, пустота 1,6): клиент от неё зависит дрожание прицела. */
     private static final EntityDataAccessor<Float> FISH_DIFFICULTY =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
+    /** Силы рыбы (0…1) для полоски «Сила рыбы». */
+    private static final EntityDataAccessor<Float> FISH_STAMINA =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
     /** Фаза боя для интерфейса: 0 спокойная, 1 рывок, 2 выдохлась. */
     private static final EntityDataAccessor<Integer> FISH_PHASE =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.INT);
@@ -196,6 +199,7 @@ public class NetheriteFishingHook extends FishingHook {
         builder.define(TENSION, 0.0F);
         builder.define(FISH_DIFFICULTY, 1.0F);
         builder.define(FISH_PHASE, 0);
+        builder.define(FISH_STAMINA, 1.0F);
         builder.define(FISH_REQ_X, 0.0F);
         builder.define(FISH_REQ_Y, 0.0F);
     }
@@ -235,6 +239,10 @@ public class NetheriteFishingHook extends FishingHook {
 
     public float fightReqY() {
         return this.getEntityData().get(FISH_REQ_Y);
+    }
+
+    public float fightStamina() {
+        return this.getEntityData().get(FISH_STAMINA);
     }
 
     public float fightTension() {
@@ -878,6 +886,9 @@ public class NetheriteFishingHook extends FishingHook {
         }
         if (this.getEntityData().get(FISH_REQ_Y) != f.reqY()) {
             this.getEntityData().set(FISH_REQ_Y, f.reqY());
+        }
+        if (Math.abs(this.getEntityData().get(FISH_STAMINA) - f.stamina) > 0.01F) {
+            this.getEntityData().set(FISH_STAMINA, f.stamina);
         }
         if (Math.abs(this.getEntityData().get(TENSION) - f.tension) > 0.005F) {
             this.getEntityData().set(TENSION, f.tension);

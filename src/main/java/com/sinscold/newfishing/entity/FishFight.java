@@ -43,6 +43,8 @@ public final class FishFight {
     private static final double REEL_CALM = 0.06;
     private static final double REEL_STRUGGLE = 0.07;
     private static final double REEL_EXHAUSTED = 0.2;
+    /** Мусор и сокровище (нет рыбы): поплавок наматывается быстрее. */
+    private static final double REEL_PASSIVE = 0.5;
     /** Поводок: сколько блоков сверх текущего расстояния у рыбы в запасе (отвоёванное не возвращается), и минимум. */
     private static final double LEASH_SLACK = 3.0;
     private static final double LEASH_MIN = 6.0;
@@ -272,7 +274,7 @@ public final class FishFight {
                 target = 0.0;
                 this.tension -= 0.03F;
                 if (pull) {
-                    reel = REEL_EXHAUSTED;
+                    reel = this.passive ? REEL_PASSIVE : REEL_EXHAUSTED;
                 }
             }
         }

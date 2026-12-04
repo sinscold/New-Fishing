@@ -245,6 +245,8 @@ public final class FishingFightClient {
         pose.popPose();
     }
 
+    private static final ResourceLocation BOSS_BACKGROUND = ResourceLocation.withDefaultNamespace("boss_bar/green_background");
+    private static final ResourceLocation BOSS_PROGRESS = ResourceLocation.withDefaultNamespace("boss_bar/green_progress");
     private static final ResourceLocation XP_BAR_BACKGROUND = ResourceLocation.withDefaultNamespace("hud/experience_bar_background");
     private static final ResourceLocation XP_BAR_PROGRESS = ResourceLocation.withDefaultNamespace("hud/experience_bar_progress");
 
@@ -266,6 +268,17 @@ public final class FishingFightClient {
         NetheriteFishingHook hook = fightingHook();
         if (hook == null) return;
         GuiGraphics graphics = event.getGuiGraphics();
+        // полоска «Сила рыбы»: босс-бар вполовину короче и зелёный (у мусора и сокровища рыбы нет, полоски тоже)
+        if (hook.fightDifficulty() > 0.0F) {
+            int barX = graphics.guiWidth() / 2 - 45;
+            int barY = 12;
+            graphics.blitSprite(BOSS_BACKGROUND, 182, 5, 0, 0, barX, barY, 91, 5);
+            int fill = (int) (hook.fightStamina() * 91.0F);
+            if (fill > 0) graphics.blitSprite(BOSS_PROGRESS, 182, 5, 0, 0, barX, barY, fill, 5);
+            net.minecraft.network.chat.Component name = net.minecraft.network.chat.Component.translatable("gui.newfishing.fish_stamina");
+            Minecraft mc = Minecraft.getInstance();
+            graphics.drawString(mc.font, name, graphics.guiWidth() / 2 - mc.font.width(name) / 2, barY - 9, 0xFFFFFF);
+        }
         int x = graphics.guiWidth() / 2 - 91;
         int y = graphics.guiHeight() - 32 + 3;
         graphics.blitSprite(XP_BAR_BACKGROUND, x, y, 182, 5);
