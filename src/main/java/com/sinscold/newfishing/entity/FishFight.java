@@ -31,6 +31,8 @@ public final class FishFight {
     /** Дальше этого (по горизонтали) обычная леска рвётся: рыба в рывке может уйти далеко. */
     public static final double MAX_DISTANCE = 60.0;
     public static final double MAX_DISTANCE_VOID = 80.0;
+    /** Натяжение, при котором тяга рыбы на удочку клиента пропадает (рыба «встала»); используется только для ощущения удочки. */
+    public static final float STALL_TENSION = 0.75F;
 
     /** Скорость рывка свежей рыбы и дрейфа в спокойной фазе (блоков/тик). */
     private static final double STRUGGLE_SPEED = 0.22;
