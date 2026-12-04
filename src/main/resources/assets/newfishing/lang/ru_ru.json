@@ -122,6 +122,5 @@
   "newfishing.configuration.jitter": "Колебания удочки",
   "newfishing.configuration.fullHeavyDistance": "Расстояние максимальной тяжести",
   "newfishing.configuration.driftNear": "Тяга рыбы вблизи",
-  "newfishing.configuration.driftFar": "Тяга рыбы вдали",
-  "newfishing.configuration.straightPullDown": "Рыба прямо от игрока: вести удочку вниз (на себя)"
+  "newfishing.configuration.driftFar": "Тяга рыбы вдали"
 }

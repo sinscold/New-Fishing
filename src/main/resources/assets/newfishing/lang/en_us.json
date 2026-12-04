@@ -122,6 +122,5 @@
   "newfishing.configuration.jitter": "Rod jitter",
   "newfishing.configuration.fullHeavyDistance": "Full heaviness distance",
   "newfishing.configuration.driftNear": "Fish pull when near",
-  "newfishing.configuration.driftFar": "Fish pull when far",
-  "newfishing.configuration.straightPullDown": "Fish straight away: pull the rod down (toward you)"
+  "newfishing.configuration.driftFar": "Fish pull when far"
 }

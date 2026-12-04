@@ -41,7 +41,6 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue ROD_FULL_HEAVY_DISTANCE;
     public static final ModConfigSpec.DoubleValue ROD_DRIFT_NEAR;
     public static final ModConfigSpec.DoubleValue ROD_DRIFT_FAR;
-    public static final ModConfigSpec.BooleanValue PULL_STRAIGHT_DOWN;
     public static final ModConfigSpec.DoubleValue ROD_JITTER;
     public static final ModConfigSpec.DoubleValue ROD_MOUSE_SCALE;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_CRATE_ITEMS;
@@ -68,13 +67,11 @@ public final class Config {
         ROD_HEAVY_MAX = BUILDER.comment("Тяжесть: насколько можно ослабить ход мыши против рывка рыбы (0 = удочка не тяжелеет, 1 = полностью замирает). Чем дальше рыба и выше натяжение, тем сильнее.")
                 .defineInRange("heavyMax", 0.8, 0.0, 1.0);
         ROD_FULL_HEAVY_DISTANCE = BUILDER.comment("Расстояние до рыбы (блоков), на котором удочка тяжелее всего.")
-                .defineInRange("fullHeavyDistance", 40.0, 5.0, 100.0);
+                .defineInRange("fullHeavyDistance", 15.0, 5.0, 100.0);
         ROD_DRIFT_NEAR = BUILDER.comment("Насколько бегущая рыба тянет удочку на свою сторону за тик, когда рыба рядом (0 = не тянет).")
-                .defineInRange("driftNear", 0.005, 0.0, 0.05);
+                .defineInRange("driftNear", 0.006, 0.0, 0.05);
         ROD_DRIFT_FAR = BUILDER.comment("То же, когда рыба на расстоянии fullHeavyDistance и дальше.")
-                .defineInRange("driftFar", 0.010, 0.0, 0.1);
-        PULL_STRAIGHT_DOWN = BUILDER.comment("Куда вести удочку, когда рыба уходит прямо от вас: false = вверх, true = вниз (на себя). Проверяется на сервере.")
-                .define("straightPullDown", false);
+                .defineInRange("driftFar", 0.012, 0.0, 0.1);
         ROD_JITTER = BUILDER.comment("Случайные колебания удочки (за тик); умножаются на сложность рыбы (вода 1, лава 1,4, пустота 1,6). 0 = без колебаний.")
                 .defineInRange("jitter", 0.008, 0.0, 0.05);
         ROD_MOUSE_SCALE = BUILDER.comment("Множитель чувствительности мыши при управлении удочкой в мини-игре (1 = как есть).")
@@ -155,16 +152,9 @@ public final class Config {
     }
 
     public static double rodHeavyMax() { return value(ROD_HEAVY_MAX, 0.8); }
-    public static double rodFullHeavyDistance() { return value(ROD_FULL_HEAVY_DISTANCE, 40.0); }
-    public static double rodDriftNear() { return value(ROD_DRIFT_NEAR, 0.005); }
-    public static double rodDriftFar() { return value(ROD_DRIFT_FAR, 0.010); }
-    public static boolean pullStraightDown() {
-        try {
-            return PULL_STRAIGHT_DOWN.get();
-        } catch (IllegalStateException e) {
-            return false;
-        }
-    }
+    public static double rodFullHeavyDistance() { return value(ROD_FULL_HEAVY_DISTANCE, 15.0); }
+    public static double rodDriftNear() { return value(ROD_DRIFT_NEAR, 0.006); }
+    public static double rodDriftFar() { return value(ROD_DRIFT_FAR, 0.012); }
     public static double rodJitter() { return value(ROD_JITTER, 0.008); }
     public static double seaUrchinChance() { return value(SEA_URCHIN_CHANCE, 0.25); }
     public static double rodMouseScale() { return value(ROD_MOUSE_SCALE, 1.0); }
