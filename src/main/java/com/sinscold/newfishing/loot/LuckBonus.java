@@ -32,7 +32,7 @@ import com.sinscold.newfishing.registry.ModTags;
 public final class LuckBonus {
     /**
      * Шанс получить больше рыбы: уровень I — 30% на 2 рыбы; уровень II и выше — 25% на 3 рыбы, иначе 35% на 2.
-     * Перламутровый крючок умножает каждый шанс на 1,5 (I: 45%; II: 37,5% на 3 и 52,5% на 2).
+     * Перламутровый крючок умножает каждый шанс: белый ×1,15, чёрный ×1,3, розовый ×1,5 (розовый: I 45%; II 37,5% на 3 и 52,5% на 2).
      */
     private static final double DOUBLE_FISH_CHANCE_1 = 0.30;
     private static final double TRIPLE_FISH_CHANCE_2 = 0.25;
@@ -64,13 +64,22 @@ public final class LuckBonus {
                 || stack.is(com.sinscold.newfishing.registry.ModItems.OYSTER.get());
     }
 
-    /** Перламутровый крючок в удочке: «Удача» на рыбалке в 1,5 раза сильнее (шанс больше рыбы и шанс ящика). */
-    private static final double PEARL_HOOK_MULTIPLIER = 1.5;
+    /** Перламутровые крючки: «Удача» на рыбалке сильнее (шанс больше рыбы и шанс ящика): белый +15%, чёрный +30%, розовый +50%. */
+    private static final double WHITE_PEARL_HOOK_MULTIPLIER = 1.15;
+    private static final double BLACK_PEARL_HOOK_MULTIPLIER = 1.30;
+    private static final double PINK_PEARL_HOOK_MULTIPLIER = 1.50;
+
+    /** Множитель «Удачи» для крючка (1, если крючок не перламутровый). */
+    public static double hookMultiplier(ItemStack hook) {
+        if (hook.is(com.sinscold.newfishing.registry.ModItems.PINK_PEARL_HOOK.get())) return PINK_PEARL_HOOK_MULTIPLIER;
+        if (hook.is(com.sinscold.newfishing.registry.ModItems.BLACK_PEARL_HOOK.get())) return BLACK_PEARL_HOOK_MULTIPLIER;
+        if (hook.is(com.sinscold.newfishing.registry.ModItems.WHITE_PEARL_HOOK.get())) return WHITE_PEARL_HOOK_MULTIPLIER;
+        return 1.0;
+    }
 
     public static double fishingMultiplier(Player player) {
         if (player == null) return 1.0;
-        ItemStack hook = com.sinscold.newfishing.item.RodMods.get(com.sinscold.newfishing.item.RodMods.heldRod(player)).hook();
-        return hook.is(com.sinscold.newfishing.registry.ModItems.PEARL_HOOK.get()) ? PEARL_HOOK_MULTIPLIER : 1.0;
+        return hookMultiplier(com.sinscold.newfishing.item.RodMods.get(com.sinscold.newfishing.item.RodMods.heldRod(player)).hook());
     }
 
     /** Улов-рыба приходит по 2–3 штуки (меняет стопки в списке); multiplier — перламутровый крючок. */

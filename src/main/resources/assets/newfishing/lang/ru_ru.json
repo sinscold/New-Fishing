@@ -133,9 +133,13 @@
   "newfishing.configuration.driftFar": "Тяга рыбы вдали",
   "item.newfishing.oyster": "Устрица",
   "item.newfishing.mussel_meat": "Мясо мидии",
-  "item.newfishing.pearl": "Жемчуг",
-  "item.newfishing.pearl_hook": "Перламутровый крючок",
-  "tooltip.newfishing.pearl_hook": "Удача на рыбалке в 1,5 раза сильнее",
+  "item.newfishing.white_pearl": "Белый жемчуг",
+  "item.newfishing.black_pearl": "Чёрный жемчуг",
+  "item.newfishing.pink_pearl": "Розовый жемчуг",
+  "item.newfishing.white_pearl_hook": "Белый перламутровый крючок",
+  "item.newfishing.black_pearl_hook": "Чёрный перламутровый крючок",
+  "item.newfishing.pink_pearl_hook": "Розовый перламутровый крючок",
+  "tooltip.newfishing.pearl_hook": "+%s%% к «Удаче» на рыбалке",
   "death.attack.newfishing.inferno_burn": "%1$s сгорел(а) в Инферно",
   "death.attack.newfishing.inferno_burn.player": "%1$s сгорел(а) в Инферно игрока %2$s"
 }

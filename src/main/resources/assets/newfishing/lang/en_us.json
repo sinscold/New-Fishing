@@ -133,9 +133,13 @@
   "newfishing.configuration.driftFar": "Fish pull when far",
   "item.newfishing.oyster": "Oyster",
   "item.newfishing.mussel_meat": "Mussel Meat",
-  "item.newfishing.pearl": "Pearl",
-  "item.newfishing.pearl_hook": "Pearl Hook",
-  "tooltip.newfishing.pearl_hook": "Luck while fishing is 1.5 times stronger",
+  "item.newfishing.white_pearl": "White Pearl",
+  "item.newfishing.black_pearl": "Black Pearl",
+  "item.newfishing.pink_pearl": "Pink Pearl",
+  "item.newfishing.white_pearl_hook": "White Pearl Hook",
+  "item.newfishing.black_pearl_hook": "Black Pearl Hook",
+  "item.newfishing.pink_pearl_hook": "Pink Pearl Hook",
+  "tooltip.newfishing.pearl_hook": "+%s%% Luck while fishing",
   "death.attack.newfishing.inferno_burn": "%1$s was burned by Inferno",
   "death.attack.newfishing.inferno_burn.player": "%1$s was burned by %2$s's Inferno"
 }

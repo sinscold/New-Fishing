@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "minecraft:rabbit_foot" },
+    { "item": "newfishing:black_pearl" },
+    { "item": "newfishing:fishing_hook" }
+  ],
+  "result": {
+    "count": 1,
+    "id": "newfishing:black_pearl_hook"
+  }
+}

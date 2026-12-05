@@ -47,9 +47,9 @@ public final class ModPotions {
                 INFERNO, st -> st.is(net.minecraft.world.item.Items.REDSTONE), LONG_INFERNO));
         event.getBuilder().addRecipe(new com.sinscold.newfishing.item.PotionMixRecipe(
                 INFERNO, st -> st.is(net.minecraft.world.item.Items.GLOWSTONE_DUST), STRONG_INFERNO));
-        // неловкое зелье + жемчуг = зелье удачи
+        // неловкое зелье + любой жемчуг (тег newfishing:pearls) = зелье удачи
         event.getBuilder().addRecipe(new com.sinscold.newfishing.item.PotionMixRecipe(
-                net.minecraft.world.item.alchemy.Potions.AWKWARD, st -> st.is(ModItems.PEARL.get()), net.minecraft.world.item.alchemy.Potions.LUCK));
+                net.minecraft.world.item.alchemy.Potions.AWKWARD, st -> st.is(com.sinscold.newfishing.registry.ModTags.PEARLS), net.minecraft.world.item.alchemy.Potions.LUCK));
         // зелье удачи + светокаменная пыль = зелье удачи II
         event.getBuilder().addRecipe(new com.sinscold.newfishing.item.PotionMixRecipe(
                 net.minecraft.world.item.alchemy.Potions.LUCK, st -> st.is(net.minecraft.world.item.Items.GLOWSTONE_DUST), STRONG_LUCK));

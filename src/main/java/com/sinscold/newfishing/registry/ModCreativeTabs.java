@@ -25,7 +25,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.FISHING_LINE.get());
                         output.accept(ModItems.FISHING_HOOK.get());
                         output.accept(ModItems.NETHERITE_HOOK.get());
-                        output.accept(ModItems.PEARL_HOOK.get());
+                        output.accept(ModItems.WHITE_PEARL_HOOK.get());
+                        output.accept(ModItems.BLACK_PEARL_HOOK.get());
+                        output.accept(ModItems.PINK_PEARL_HOOK.get());
                         output.accept(ModItems.NETHERITE_LINE.get());
                         output.accept(ModItems.PHANTOM_LINE.get());
                         output.accept(ModItems.BEGINNER_BAIT.get());
@@ -45,7 +47,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.SEA_URCHIN.get());
                         output.accept(ModItems.OYSTER.get());
                         output.accept(ModItems.MUSSEL_MEAT.get());
-                        output.accept(ModItems.PEARL.get());
+                        output.accept(ModItems.WHITE_PEARL.get());
+                        output.accept(ModItems.BLACK_PEARL.get());
+                        output.accept(ModItems.PINK_PEARL.get());
                         output.accept(ModItems.PHANTOM_RAY.get());
                         output.accept(ModItems.VOID_PIKE.get());
                         output.accept(ModItems.VOID_PIKE_FILLET.get());

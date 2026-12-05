@@ -8,7 +8,9 @@
   ],
   "result": [
     { "item": { "id": "newfishing:mussel_meat", "count": 1 } },
-    { "item": { "id": "newfishing:pearl", "count": 1 }, "chance": 0.1 }
+    { "item": { "id": "newfishing:white_pearl", "count": 1 }, "chance": 0.1 },
+    { "item": { "id": "newfishing:black_pearl", "count": 1 }, "chance": 0.05 },
+    { "item": { "id": "newfishing:pink_pearl", "count": 1 }, "chance": 0.01 }
   ],
   "tool": { "tag": "c:tools/knife" }
 }

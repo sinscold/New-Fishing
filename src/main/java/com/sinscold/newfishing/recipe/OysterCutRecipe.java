@@ -10,11 +10,14 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 
 /**
- * Устрица + нож = мясо мидии; с шансом 10% в слоте устрицы остаётся жемчуг (как на разделочной доске Farmer's Delight,
+ * Устрица + нож = мясо мидии; в слоте устрицы может остаться жемчуг: розовый 1%, чёрный 5%, белый 10% (на верстаке
+ * слот один, поэтому выпадает не больше одной жемчужины; на разделочной доске Farmer's Delight шансы независимые,
  * `recipe/compat/oyster_cutting_board.json`).
  */
 public class OysterCutRecipe extends AbstractKnifeCutRecipe {
-    public static final float PEARL_CHANCE = 0.1F;
+    public static final float PINK_PEARL_CHANCE = 0.01F;
+    public static final float BLACK_PEARL_CHANCE = 0.05F;
+    public static final float WHITE_PEARL_CHANCE = 0.10F;
 
     public OysterCutRecipe(CraftingBookCategory category) {
         super(category);
@@ -27,8 +30,11 @@ public class OysterCutRecipe extends AbstractKnifeCutRecipe {
 
     @Override
     protected ItemStack leftover() {
-        return java.util.concurrent.ThreadLocalRandom.current().nextFloat() < PEARL_CHANCE
-                ? new ItemStack(ModItems.PEARL.get()) : ItemStack.EMPTY;
+        float roll = java.util.concurrent.ThreadLocalRandom.current().nextFloat();
+        if (roll < PINK_PEARL_CHANCE) return new ItemStack(ModItems.PINK_PEARL.get());
+        if (roll < PINK_PEARL_CHANCE + BLACK_PEARL_CHANCE) return new ItemStack(ModItems.BLACK_PEARL.get());
+        if (roll < PINK_PEARL_CHANCE + BLACK_PEARL_CHANCE + WHITE_PEARL_CHANCE) return new ItemStack(ModItems.WHITE_PEARL.get());
+        return ItemStack.EMPTY;
     }
 
     @Override

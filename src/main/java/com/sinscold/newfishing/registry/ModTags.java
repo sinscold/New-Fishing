@@ -32,6 +32,7 @@ public final class ModTags {
 
     /** Рыба из Незера (для статистики улова и будущей торговли). */
     public static final TagKey<Item> NETHER_FISH = item("nether_fish");
+    public static final TagKey<Item> PEARLS = item("pearls");
 
     /** Рыба из пустоты Края. */
     public static final TagKey<Item> VOID_FISH = item("void_fish");

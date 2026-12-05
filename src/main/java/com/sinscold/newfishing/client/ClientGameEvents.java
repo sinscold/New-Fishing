@@ -45,9 +45,10 @@ public final class ClientGameEvents {
         tooltip.add(net.minecraft.network.chat.Component.translatable(header).withStyle(net.minecraft.ChatFormatting.GRAY));
         tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.newfishing.bait_points",
                 com.sinscold.newfishing.item.FishingScore.format(points)).withStyle(net.minecraft.ChatFormatting.DARK_GREEN));
-        if (stack.is(com.sinscold.newfishing.registry.ModItems.PEARL_HOOK.get())) {
+        double luck = com.sinscold.newfishing.loot.LuckBonus.hookMultiplier(stack);
+        if (luck > 1.0) {
             tooltip.add(net.minecraft.network.chat.Component.literal(" ").append(net.minecraft.network.chat.Component.translatable(
-                    "tooltip.newfishing.pearl_hook")).withStyle(net.minecraft.ChatFormatting.DARK_GREEN));
+                    "tooltip.newfishing.pearl_hook", Math.round((luck - 1.0) * 100))).withStyle(net.minecraft.ChatFormatting.DARK_GREEN));
         }
     }
 
