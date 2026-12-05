@@ -20,7 +20,7 @@ import com.sinscold.newfishing.registry.ModTags;
 /**
  * Эффект «Удача» (в ванили почти ничего не делает) переработан:
  * <ul>
- * <li>рыбалка: с шансом 46,7% улов-рыба приходит по 2 (уровень I) или по 3 (уровень II) за раз, шанс ящика вместо
+ * <li>рыбалка: улов-рыба приходит по 2 (уровень I: 30%) или по 2–3 (уровень II: 25% на 3, 35% на 2) за раз, шанс ящика вместо
  * улова выше ({@link #crateBonus}, +2,5% за уровень);</li>
  * <li>блоки и мобы: больше дропа ({@link #moreDrops}) и +2,5% за уровень к редкому дропу ({@link #luckyChance});</li>
  * <li>сундуки и ящики мода: при раскрытии лута редкие записи таблицы выпадают чаще (веса записей «сглаживаются»,
@@ -30,8 +30,13 @@ import com.sinscold.newfishing.registry.ModTags;
  * Уровень эффекта = amplifier + 1. Зелье удачи даёт уровень I, уровень II только командой.
  */
 public final class LuckBonus {
-    /** Шанс получить больше рыбы: 46,7%; уровень I — 2 рыбы, уровень II и выше — 3 рыбы. */
-    private static final double MORE_FISH_CHANCE = 0.467;
+    /**
+     * Шанс получить больше рыбы: уровень I — 30% на 2 рыбы; уровень II и выше — 25% на 3 рыбы, иначе 35% на 2.
+     * Перламутровый крючок умножает каждый шанс на 1,5 (I: 45%; II: 37,5% на 3 и 52,5% на 2).
+     */
+    private static final double DOUBLE_FISH_CHANCE_1 = 0.30;
+    private static final double TRIPLE_FISH_CHANCE_2 = 0.25;
+    private static final double DOUBLE_FISH_CHANCE_2 = 0.35;
     /** Блоки и мобы: шанс, что стопка дропа станет на 1 больше, за уровень (I 25%, II 50%). */
     private static final double MORE_DROPS_PER_LEVEL = 0.25;
     /** Прибавка к шансу ящика (рыбалка) и редкого предмета (сундуки) за уровень. */
@@ -73,8 +78,16 @@ public final class LuckBonus {
         if (level <= 0) return;
         for (ItemStack stack : items) {
             if (!isFish(stack)) continue;
-            if (random.nextDouble() < MORE_FISH_CHANCE * multiplier) {
-                int count = Math.min(3, level + 1);
+            double roll = random.nextDouble();
+            int count = 1;
+            if (level == 1) {
+                if (roll < DOUBLE_FISH_CHANCE_1 * multiplier) count = 2;
+            } else if (roll < TRIPLE_FISH_CHANCE_2 * multiplier) {
+                count = 3;
+            } else if (roll < (TRIPLE_FISH_CHANCE_2 + DOUBLE_FISH_CHANCE_2) * multiplier) {
+                count = 2;
+            }
+            if (count > 1) {
                 stack.setCount(Math.min(stack.getMaxStackSize(), stack.getCount() * count));
             }
         }
