@@ -42,11 +42,10 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         super(context);
     }
 
-    /** Зелье сонара: над своим поплавком игрок видит название улова, только 3 секунды после поклёвки. */
+    /** Зелье сонара (или эндер-крючок): над своим поплавком игрок видит название улова, только 3 секунды после поклёвки. */
     private void renderSonar(T entity, Player owner, PoseStack poseStack, MultiBufferSource buffer) {
         Minecraft mc = Minecraft.getInstance();
-        if (!(entity instanceof NetheriteFishingHook hook) || owner != mc.player
-                || !mc.player.hasEffect(com.sinscold.newfishing.registry.ModEffects.SONAR)) {
+        if (!(entity instanceof NetheriteFishingHook hook) || owner != mc.player || !hook.hasSonar(mc.player)) {
             return;
         }
         ItemStack stack = hook.sonarCatch();

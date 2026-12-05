@@ -21,7 +21,7 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
 /**
  * `newfishing:limit_enchantments`: ставится после `enchant_with_levels`. Починка остаётся только с шансом
- * `mending_chance`, лишние чары сверх `max` убираются случайно (работает и для книг).
+ * `mending_chance`, лишние чары сверх `max` убираются случайно, уровни обрезаются до максимальных (работает и для книг).
  */
 public class LimitEnchantmentsFunction extends LootItemConditionalFunction {
     public static final MapCodec<LimitEnchantmentsFunction> CODEC = RecordCodecBuilder.mapCodec(i -> commonFields(i).and(i.group(
@@ -49,6 +49,11 @@ public class LimitEnchantmentsFunction extends LootItemConditionalFunction {
         EnchantmentHelper.updateEnchantments(stack, enchantments -> {
             if (random.nextFloat() >= this.mendingChance) {
                 enchantments.removeIf(holder -> holder.is(Enchantments.MENDING));
+            }
+            // уровень любых чар не выше максимального (никакой «Починки II»)
+            for (Holder<Enchantment> holder : new ArrayList<>(enchantments.keySet())) {
+                int maxLevel = holder.value().getMaxLevel();
+                if (enchantments.getLevel(holder) > maxLevel) enchantments.set(holder, maxLevel);
             }
             List<Holder<Enchantment>> present = new ArrayList<>(enchantments.keySet());
             while (present.size() > this.max) {

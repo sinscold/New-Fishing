@@ -55,15 +55,25 @@ public final class LuckBonus {
     }
 
     public static boolean isFish(ItemStack stack) {
-        return stack.is(ItemTags.FISHES) || stack.is(ModTags.NETHER_FISH) || stack.is(ModTags.VOID_FISH);
+        return stack.is(ItemTags.FISHES) || stack.is(ModTags.NETHER_FISH) || stack.is(ModTags.VOID_FISH)
+                || stack.is(com.sinscold.newfishing.registry.ModItems.OYSTER.get());
     }
 
-    /** Улов-рыба приходит по 2–3 штуки (меняет стопки в списке). */
-    public static void multiplyFish(List<ItemStack> items, int level, RandomSource random) {
+    /** Перламутровый крючок в удочке: «Удача» на рыбалке в 1,5 раза сильнее (шанс больше рыбы и шанс ящика). */
+    private static final double PEARL_HOOK_MULTIPLIER = 1.5;
+
+    public static double fishingMultiplier(Player player) {
+        if (player == null) return 1.0;
+        ItemStack hook = com.sinscold.newfishing.item.RodMods.get(com.sinscold.newfishing.item.RodMods.heldRod(player)).hook();
+        return hook.is(com.sinscold.newfishing.registry.ModItems.PEARL_HOOK.get()) ? PEARL_HOOK_MULTIPLIER : 1.0;
+    }
+
+    /** Улов-рыба приходит по 2–3 штуки (меняет стопки в списке); multiplier — перламутровый крючок. */
+    public static void multiplyFish(List<ItemStack> items, int level, double multiplier, RandomSource random) {
         if (level <= 0) return;
         for (ItemStack stack : items) {
             if (!isFish(stack)) continue;
-            if (random.nextDouble() < MORE_FISH_CHANCE) {
+            if (random.nextDouble() < MORE_FISH_CHANCE * multiplier) {
                 int count = Math.min(3, level + 1);
                 stack.setCount(Math.min(stack.getMaxStackSize(), stack.getCount() * count));
             }

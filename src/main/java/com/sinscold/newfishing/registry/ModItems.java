@@ -38,6 +38,14 @@ public final class ModItems {
     public static final DeferredItem<Item> SEA_URCHIN = ITEMS.registerSimpleItem("sea_urchin");
     public static final DeferredItem<Item> URCHIN_PULP = ITEMS.registerSimpleItem("urchin_pulp");
 
+    // --- Устрица (коралловый риф, пляж, пустыня): разделывается на мясо мидии, иногда с жемчугом ---
+    public static final DeferredItem<Item> OYSTER = ITEMS.registerSimpleItem("oyster");
+    public static final DeferredItem<Item> MUSSEL_MEAT = ITEMS.registerSimpleItem("mussel_meat",
+            new Item.Properties().food(new FoodProperties.Builder().nutrition(2).saturationModifier(0.2f).build()));
+    /** Жемчуг: для зелья удачи и перламутрового крючка. */
+    public static final DeferredItem<Item> PEARL = ITEMS.registerSimpleItem("pearl",
+            new Item.Properties().rarity(Rarity.UNCOMMON));
+
     // --- Рыба пустоты Края (ловится на фантомную леску) ---
     public static final DeferredItem<Item> PHANTOM_RAY = ITEMS.registerSimpleItem("phantom_ray");
     public static final DeferredItem<Item> VOID_PIKE = ITEMS.registerSimpleItem("void_pike");
@@ -55,6 +63,9 @@ public final class ModItems {
     public static final DeferredItem<Item> FISHING_HOOK = ITEMS.registerSimpleItem("fishing_hook");
     public static final DeferredItem<Item> NETHERITE_HOOK = ITEMS.registerSimpleItem("netherite_hook",
             new Item.Properties().fireResistant().rarity(Rarity.UNCOMMON));
+    /** Перламутровый крючок: сила рыбалки 2, эффект «Удача» на рыбалке в 1,5 раза сильнее. */
+    public static final DeferredItem<Item> PEARL_HOOK = ITEMS.registerSimpleItem("pearl_hook",
+            new Item.Properties().rarity(Rarity.UNCOMMON));
     public static final DeferredItem<Item> PHANTOM_LINE = ITEMS.registerSimpleItem("phantom_line");
     public static final DeferredItem<Item> NETHERITE_LINE = ITEMS.registerSimpleItem("netherite_line",
             new Item.Properties().fireResistant().rarity(Rarity.UNCOMMON));

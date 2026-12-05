@@ -25,6 +25,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.FISHING_LINE.get());
                         output.accept(ModItems.FISHING_HOOK.get());
                         output.accept(ModItems.NETHERITE_HOOK.get());
+                        output.accept(ModItems.PEARL_HOOK.get());
                         output.accept(ModItems.NETHERITE_LINE.get());
                         output.accept(ModItems.PHANTOM_LINE.get());
                         output.accept(ModItems.BEGINNER_BAIT.get());
@@ -42,6 +43,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.BLIND_EYE.get());
                         output.accept(ModItems.ENDER_HOOK.get());
                         output.accept(ModItems.SEA_URCHIN.get());
+                        output.accept(ModItems.OYSTER.get());
+                        output.accept(ModItems.MUSSEL_MEAT.get());
+                        output.accept(ModItems.PEARL.get());
                         output.accept(ModItems.PHANTOM_RAY.get());
                         output.accept(ModItems.VOID_PIKE.get());
                         output.accept(ModItems.VOID_PIKE_FILLET.get());
@@ -63,6 +67,7 @@ public final class ModCreativeTabs {
                         output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.RETURN));
                         output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.INFERNO));
                         output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.LONG_INFERNO));
+                        output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.STRONG_INFERNO));
                         output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.SONAR));
                         output.accept(PotionContents.createItemStack(Items.POTION, net.minecraft.world.item.alchemy.Potions.LUCK));
                         output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.STRONG_LUCK));

@@ -769,7 +769,8 @@ public class NetheriteFishingHook extends FishingHook {
     /** Живой улов: рыба (в том числе рыбы мода и морской ёж). Всё остальное (мусор, сокровище, ящики) — неживой улов. */
     private static boolean isFishItem(ItemStack stack) {
         return stack.is(ItemTags.FISHES) || stack.is(ModTags.NETHER_FISH) || stack.is(ModTags.VOID_FISH)
-                || stack.is(com.sinscold.newfishing.registry.ModItems.SEA_URCHIN.get());
+                || stack.is(com.sinscold.newfishing.registry.ModItems.SEA_URCHIN.get())
+                || stack.is(com.sinscold.newfishing.registry.ModItems.OYSTER.get());
     }
 
     /** Предопределённый улов (копия) или пустой список, если поклёвки ещё не было. */
@@ -794,11 +795,16 @@ public class NetheriteFishingHook extends FishingHook {
     private void showPrediction(Player owner, List<ItemStack> items) {
         List<ItemStack> shown = items.stream().filter(st -> !st.isEmpty()).toList();
         this.getEntityData().set(CATCH, shown.isEmpty() ? ItemStack.EMPTY : shown.get(0).copy());
-        if (owner != null && owner.hasEffect(com.sinscold.newfishing.registry.ModEffects.SONAR)) {
+        if (owner != null && this.hasSonar(owner)) {
             owner.displayClientMessage(shown.isEmpty()
                     ? net.minecraft.network.chat.Component.translatable("message.newfishing.sonar_nothing")
                     : net.minecraft.network.chat.Component.translatable("message.newfishing.sonar", describe(shown)), true);
         }
+    }
+
+    /** Сонар: зелье сонара или эндер-крючок в удочке (с ним зелье не нужно). Для рендерера тоже. */
+    public boolean hasSonar(Player owner) {
+        return this.hasEnderHook() || owner.hasEffect(com.sinscold.newfishing.registry.ModEffects.SONAR);
     }
 
     /** «Треска, Лосось» (без количества). */
@@ -837,13 +843,14 @@ public class NetheriteFishingHook extends FishingHook {
         LootTable table = this.level().getServer().reloadableRegistries().getLootTable(this.biteTable);
         List<ItemStack> items = new java.util.ArrayList<>(table.getRandomItems(params));
         int luck = com.sinscold.newfishing.loot.LuckBonus.level(owner);
+        double luckMultiplier = com.sinscold.newfishing.loot.LuckBonus.fishingMultiplier(owner); // перламутровый крючок
         // лавовый ящик: отдельный настраиваемый шанс (Config.LAVA_CRATE_CHANCE) плюс бонус «Удачи», заменяет обычный улов
-        if (this.biteTable == LAVA_FISHING && this.random.nextDouble()
-                < com.sinscold.newfishing.Config.lavaCrateChance() + com.sinscold.newfishing.loot.LuckBonus.crateBonus(luck)) {
+        if (this.biteTable == LAVA_FISHING && this.random.nextDouble() < com.sinscold.newfishing.Config.lavaCrateChance()
+                + com.sinscold.newfishing.loot.LuckBonus.crateBonus(luck) * luckMultiplier) {
             items = new java.util.ArrayList<>(List.of(new ItemStack(com.sinscold.newfishing.registry.ModItems.LOCKED_LAVA_CRATE.get())));
         }
         // эффект «Удача»: рыба по 2–3 за раз
-        com.sinscold.newfishing.loot.LuckBonus.multiplyFish(items, luck, this.random);
+        com.sinscold.newfishing.loot.LuckBonus.multiplyFish(items, luck, luckMultiplier, this.random);
         this.predictedLoot = items;
         this.predictedFish = items.stream().anyMatch(NetheriteFishingHook::isFishItem);
         this.showPrediction(owner, items);

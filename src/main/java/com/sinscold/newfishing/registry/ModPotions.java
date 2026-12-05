@@ -20,11 +20,13 @@ public final class ModPotions {
     public static final DeferredHolder<Potion, Potion> RETURN =
             POTIONS.register("return", () -> new Potion("return", new MobEffectInstance(ModEffects.RETURN, 1)));
 
-    /** Зелье Инферно: огнестойкость + поджог ударами. Длительность вдвое меньше обычных зелий: 2:00 и 4:00. */
+    /** Зелье Инферно (огнестойкость, сила и поджог — всё внутри эффекта): 2:00, с красной пылью 4:00, Инферно II со светокаменной пылью 1:00. */
     public static final DeferredHolder<Potion, Potion> INFERNO = POTIONS.register("inferno",
-            () -> new Potion("inferno", new MobEffectInstance(ModEffects.INFERNO, 2400), new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 2400)));
+            () -> new Potion("inferno", new MobEffectInstance(ModEffects.INFERNO, 2400)));
     public static final DeferredHolder<Potion, Potion> LONG_INFERNO = POTIONS.register("long_inferno",
-            () -> new Potion("inferno", new MobEffectInstance(ModEffects.INFERNO, 4800), new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 4800)));
+            () -> new Potion("inferno", new MobEffectInstance(ModEffects.INFERNO, 4800)));
+    public static final DeferredHolder<Potion, Potion> STRONG_INFERNO = POTIONS.register("strong_inferno",
+            () -> new Potion("inferno", new MobEffectInstance(ModEffects.INFERNO, 1200, 1)));
 
     /** Зелье сонара (3:00): пока только в творческом, без варки, взрывного и туманного (PotionBrewingMixin). */
     public static final DeferredHolder<Potion, Potion> SONAR =
@@ -43,6 +45,11 @@ public final class ModPotions {
                 net.minecraft.world.item.alchemy.Potions.AWKWARD, st -> st.is(ModItems.LAVACARP.get()), INFERNO));
         event.getBuilder().addRecipe(new com.sinscold.newfishing.item.PotionMixRecipe(
                 INFERNO, st -> st.is(net.minecraft.world.item.Items.REDSTONE), LONG_INFERNO));
+        event.getBuilder().addRecipe(new com.sinscold.newfishing.item.PotionMixRecipe(
+                INFERNO, st -> st.is(net.minecraft.world.item.Items.GLOWSTONE_DUST), STRONG_INFERNO));
+        // неловкое зелье + жемчуг = зелье удачи
+        event.getBuilder().addRecipe(new com.sinscold.newfishing.item.PotionMixRecipe(
+                net.minecraft.world.item.alchemy.Potions.AWKWARD, st -> st.is(ModItems.PEARL.get()), net.minecraft.world.item.alchemy.Potions.LUCK));
         // зелье удачи + светокаменная пыль = зелье удачи II
         event.getBuilder().addRecipe(new com.sinscold.newfishing.item.PotionMixRecipe(
                 net.minecraft.world.item.alchemy.Potions.LUCK, st -> st.is(net.minecraft.world.item.Items.GLOWSTONE_DUST), STRONG_LUCK));

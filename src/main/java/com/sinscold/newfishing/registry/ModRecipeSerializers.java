@@ -31,5 +31,8 @@ public final class ModRecipeSerializers {
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<VoidPikeCutRecipe>> VOID_PIKE_CUT =
             SERIALIZERS.register("void_pike_cut", () -> new SimpleCraftingRecipeSerializer<>(VoidPikeCutRecipe::new));
 
+    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<com.sinscold.newfishing.recipe.OysterCutRecipe>> OYSTER_CUT =
+            SERIALIZERS.register("oyster_cut", () -> new SimpleCraftingRecipeSerializer<>(com.sinscold.newfishing.recipe.OysterCutRecipe::new));
+
     private ModRecipeSerializers() {}
 }

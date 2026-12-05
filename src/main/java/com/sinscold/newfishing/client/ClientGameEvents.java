@@ -45,6 +45,10 @@ public final class ClientGameEvents {
         tooltip.add(net.minecraft.network.chat.Component.translatable(header).withStyle(net.minecraft.ChatFormatting.GRAY));
         tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.newfishing.bait_points",
                 com.sinscold.newfishing.item.FishingScore.format(points)).withStyle(net.minecraft.ChatFormatting.DARK_GREEN));
+        if (stack.is(com.sinscold.newfishing.registry.ModItems.PEARL_HOOK.get())) {
+            tooltip.add(net.minecraft.network.chat.Component.literal(" ").append(net.minecraft.network.chat.Component.translatable(
+                    "tooltip.newfishing.pearl_hook")).withStyle(net.minecraft.ChatFormatting.DARK_GREEN));
+        }
     }
 
     /** Индекс сразу после строк блока «Когда в ведущей руке:» (или конец подсказки, если блока нет). */

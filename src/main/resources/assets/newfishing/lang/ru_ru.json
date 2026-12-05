@@ -130,5 +130,12 @@
   "newfishing.configuration.jitter": "Колебания удочки",
   "newfishing.configuration.fullHeavyDistance": "Расстояние максимальной тяжести",
   "newfishing.configuration.driftNear": "Тяга рыбы вблизи",
-  "newfishing.configuration.driftFar": "Тяга рыбы вдали"
+  "newfishing.configuration.driftFar": "Тяга рыбы вдали",
+  "item.newfishing.oyster": "Устрица",
+  "item.newfishing.mussel_meat": "Мясо мидии",
+  "item.newfishing.pearl": "Жемчуг",
+  "item.newfishing.pearl_hook": "Перламутровый крючок",
+  "tooltip.newfishing.pearl_hook": "Удача на рыбалке в 1,5 раза сильнее",
+  "death.attack.newfishing.inferno_burn": "%1$s сгорел(а) в Инферно",
+  "death.attack.newfishing.inferno_burn.player": "%1$s сгорел(а) в Инферно игрока %2$s"
 }

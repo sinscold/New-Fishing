@@ -59,9 +59,10 @@ public class FishingModifier extends LootModifier {
         ObjectArrayList<ItemStack> result = new ObjectArrayList<>();
         // эффект «Удача»: +2,5% за уровень, что вместо обычного улова попадётся водяной ящик
         net.minecraft.world.entity.Entity entity = context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY);
-        int luck = entity instanceof net.minecraft.world.entity.projectile.FishingHook hook ? LuckBonus.level(hook.getPlayerOwner()) : 0;
+        net.minecraft.world.entity.player.Player owner = entity instanceof net.minecraft.world.entity.projectile.FishingHook hook ? hook.getPlayerOwner() : null;
+        int luck = LuckBonus.level(owner);
         if (luck > 0 && generatedLoot.stream().noneMatch(FishingModifier::isTreasure)
-                && context.getRandom().nextDouble() < LuckBonus.crateBonus(luck)) {
+                && context.getRandom().nextDouble() < LuckBonus.crateBonus(luck) * LuckBonus.fishingMultiplier(owner)) {
             result.add(new ItemStack(ModItems.LOCKED_WATER_CRATE.get()));
             return result;
         }

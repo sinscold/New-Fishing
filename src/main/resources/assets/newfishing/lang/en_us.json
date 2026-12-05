@@ -130,5 +130,12 @@
   "newfishing.configuration.jitter": "Rod jitter",
   "newfishing.configuration.fullHeavyDistance": "Full heaviness distance",
   "newfishing.configuration.driftNear": "Fish pull when near",
-  "newfishing.configuration.driftFar": "Fish pull when far"
+  "newfishing.configuration.driftFar": "Fish pull when far",
+  "item.newfishing.oyster": "Oyster",
+  "item.newfishing.mussel_meat": "Mussel Meat",
+  "item.newfishing.pearl": "Pearl",
+  "item.newfishing.pearl_hook": "Pearl Hook",
+  "tooltip.newfishing.pearl_hook": "Luck while fishing is 1.5 times stronger",
+  "death.attack.newfishing.inferno_burn": "%1$s was burned by Inferno",
+  "death.attack.newfishing.inferno_burn.player": "%1$s was burned by %2$s's Inferno"
 }

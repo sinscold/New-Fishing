@@ -1,0 +1,14 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:mod_loaded", "modid": "farmersdelight" }
+  ],
+  "type": "farmersdelight:cutting",
+  "ingredients": [
+    { "item": "newfishing:oyster" }
+  ],
+  "result": [
+    { "item": { "id": "newfishing:mussel_meat", "count": 1 } },
+    { "item": { "id": "newfishing:pearl", "count": 1 }, "chance": 0.1 }
+  ],
+  "tool": { "tag": "c:tools/knife" }
+}

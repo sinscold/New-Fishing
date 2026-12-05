@@ -879,7 +879,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -913,7 +913,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -947,7 +947,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -981,7 +981,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1043,7 +1043,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1085,7 +1085,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1127,7 +1127,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1169,7 +1169,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1236,7 +1236,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1270,7 +1270,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1304,7 +1304,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1343,7 +1343,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1377,7 +1377,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1458,7 +1458,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1492,7 +1492,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1526,7 +1526,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1560,7 +1560,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1622,7 +1622,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1664,7 +1664,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1706,7 +1706,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
@@ -1748,7 +1748,7 @@
                         "enchantments": {
                           "minecraft:mending": 1
                         },
-                        "add": true,
+                        "add": false,
                         "conditions": [
                           {
                             "condition": "minecraft:random_chance",
