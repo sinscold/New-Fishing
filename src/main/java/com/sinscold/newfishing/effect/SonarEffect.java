@@ -4,8 +4,8 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 
 /**
- * «Сонар»: пока действует, игрок видит, что сейчас подплывает к его поплавку и сидит на крючке (предмет и название над
- * поплавком, сообщение над хотбаром). Сам эффект без тика: улов заранее выбирает поплавок (NetheriteFishingHook.predictCatch),
+ * «Сонар»: пока действует, игрок видит, что сидит на крючке (предмет и название над
+ * поплавком, сообщение над хотбаром). Сам эффект без тика: улов предопределяет поплавок при поклёвке (NetheriteFishingHook.rollLoot),
  * а показывает его рендерер поплавка.
  */
 public class SonarEffect extends MobEffect {

@@ -58,6 +58,7 @@ public final class FishingScore {
                     Map.entry(ModItems.WORM.get(), 2.0),
                     Map.entry(ModItems.FAT_GRUB.get(), 2.0),
                     Map.entry(ModItems.BEETLE.get(), 2.0),
+                    Map.entry(ModItems.URCHIN_PULP.get(), 1.5),
                     Map.entry(Items.WARPED_FUNGUS, 2.0),
                     Map.entry(Items.CHORUS_FRUIT, 3.0),
                     Map.entry(Items.POPPED_CHORUS_FRUIT, 3.5),

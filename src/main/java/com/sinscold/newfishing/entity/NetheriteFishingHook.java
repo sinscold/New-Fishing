@@ -54,7 +54,8 @@ import net.minecraft.world.phys.Vec3;
  * вода — ванильная {@code gameplay/fishing}; лава — {@code newfishing:gameplay/lava_fishing} (только в Незере и только на
  * незеритовой леске); другая жидкость {@code ns:path} — {@code ns:gameplay/fishing/path} (если такая таблица есть).
  * Для пустоты (Край, Y от 10 до 50) нужны фантомная леска и эндер-поплавок (остальные поплавки тонут): ловит по таблице {@code newfishing:gameplay/void_fishing}.
- * Обычная леска рвётся 1 к 7 при вытаскивании поклёвки (LineBreak), незеритовая нет. Добыча держится втрое дольше.
+ * После поклёвки начинается мини-игра вытаскивания (FishFight, клиент — FishingFightClient): выдохшуюся рыбу подтягивают
+ * до твёрдого блока; обычная леска рвётся от натяжения или расстояния, незеритовая и фантомная нет. На незеритовом крючке рыба втрое дольше не срывается с ослабленной лески.
  * Наследует FishingHook, чтобы игрок (player.fishing) и рендерер работали как с обычным.
  */
 public class NetheriteFishingHook extends FishingHook {
@@ -89,7 +90,26 @@ public class NetheriteFishingHook extends FishingHook {
     private static final int PART_ENDER_HOOK = 8;
     private static final EntityDataAccessor<Boolean> BITING =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.BOOLEAN);
-    /** Заранее выбранный улов для зелья сонара: первый предмет и сколько ещё стопок (видно только владельцу с эффектом). */
+    /** Мини-игра вытаскивания (FishFight): идёт ли бой и натяжение лески 0…1 — для управления и звука натяжения на клиенте. */
+    private static final EntityDataAccessor<Boolean> FIGHTING =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.BOOLEAN);
+    /** Куда нужно вести удочку против рывка рыбы (единичный вектор на экране, (0, 0) — рыба отдыхает); для тяжёлого хода удочки в FishingFightClient. */
+    /** Сложность рыбы (вода 1, лава 1,4, пустота 1,6): клиент от неё зависит дрожание прицела. */
+    private static final EntityDataAccessor<Float> FISH_DIFFICULTY =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
+    /** Силы рыбы (0…1) для полоски «Сила рыбы». */
+    private static final EntityDataAccessor<Float> FISH_STAMINA =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
+    /** Фаза боя для интерфейса: 0 спокойная, 1 рывок, 2 выдохлась. */
+    private static final EntityDataAccessor<Integer> FISH_PHASE =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> FISH_REQ_X =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> FISH_REQ_Y =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> TENSION =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
+    /** Предопределённый улов для зелья сонара: первый предмет и сколько ещё стопок (рисуется только владельцу с эффектом). */
     private static final EntityDataAccessor<ItemStack> CATCH =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Integer> CATCH_MORE =
@@ -112,12 +132,16 @@ public class NetheriteFishingHook extends FishingHook {
     private static final float BAIT_USE_CHANCE = 1.0F / 3.0F;
     private boolean flying = true;
     private ResourceKey<LootTable> biteTable;
+    private boolean biteInVoid;
     /**
-     * Улов выбирается заранее, когда рыба начинает подплывать к поплавку (predictCatch), и именно он достаётся при
-     * подсечке; если рыба сорвалась, выбирается заново со следующей. Это и показывает зелье сонара.
+     * Предопределённый дроп: улов тянется из таблицы в момент поклёвки (rollLoot), а не в момент вытаскивания. По нему решается,
+     * какая будет мини-игра (рыба — бой, мусор и сокровище — просто намотать), и его же получит игрок. Пригодится и дальше
+     * (подсказки по улову, сонар и т.п.).
      */
-    private List<ItemStack> predictedCatch;
-    private ResourceKey<LootTable> predictedTable;
+    private List<ItemStack> predictedLoot;
+    private boolean predictedFish;
+    /** Тик начала боя: берег засчитывается не сразу, а через 10 тиков. */
+    private int fightStartTick;
     private Vec3 voidAnchor;
     private int jerkCooldown;
     private int dashTicks;
@@ -125,6 +149,8 @@ public class NetheriteFishingHook extends FishingHook {
     private double dashDistance;
     private Vec3 dashDir = Vec3.ZERO;
     private boolean dashFast;
+    /** Состояние боя с рыбой (только на сервере); null — боя нет. */
+    private FishFight fight;
 
     public NetheriteFishingHook(EntityType<NetheriteFishingHook> type, Level level) {
         super(type, level);
@@ -174,6 +200,13 @@ public class NetheriteFishingHook extends FishingHook {
         super.defineSynchedData(builder);
         builder.define(BITING, false);
         builder.define(PARTS, 0);
+        builder.define(FIGHTING, false);
+        builder.define(TENSION, 0.0F);
+        builder.define(FISH_DIFFICULTY, 1.0F);
+        builder.define(FISH_PHASE, 0);
+        builder.define(FISH_STAMINA, 1.0F);
+        builder.define(FISH_REQ_X, 0.0F);
+        builder.define(FISH_REQ_Y, 0.0F);
         builder.define(CATCH, ItemStack.EMPTY);
         builder.define(CATCH_MORE, 0);
     }
@@ -193,14 +226,48 @@ public class NetheriteFishingHook extends FishingHook {
         return this.hasPhantomLine() ? 2 : this.hasNetheriteLine() ? 1 : 0;
     }
 
-    /** Для рендерера (сонар): первый предмет заранее выбранного улова или пустой, если рыба ещё не подплывает. */
-    public ItemStack predictedCatch() {
-        return this.getEntityData().get(CATCH);
+    /** Идёт мини-игра вытаскивания (клиент: камера на поплавке, мышь водит удочку, ЛКМ тянет, ПКМ отпускает). */
+    public boolean isFighting() {
+        return this.getEntityData().get(FIGHTING);
     }
 
-    /** Для рендерера (сонар): сколько ещё стопок в улове кроме первой. */
-    public int predictedCatchMore() {
-        return this.getEntityData().get(CATCH_MORE);
+    /** Рыба выдохлась: её можно тянуть на берег (подсказка в интерфейсе). */
+    public boolean fightExhausted() {
+        return this.getEntityData().get(FISH_PHASE) == 2;
+    }
+
+    public float fightDifficulty() {
+        return this.getEntityData().get(FISH_DIFFICULTY);
+    }
+
+    public float fightReqX() {
+        return this.getEntityData().get(FISH_REQ_X);
+    }
+
+    public float fightReqY() {
+        return this.getEntityData().get(FISH_REQ_Y);
+    }
+
+    public float fightStamina() {
+        return this.getEntityData().get(FISH_STAMINA);
+    }
+
+    public float fightTension() {
+        return this.getEntityData().get(TENSION);
+    }
+
+    /** Леска не рвётся от натяжения (незеритовая и фантомная): на пределе бой просто затягивается. */
+    public boolean hasUnbreakableLine() {
+        return this.hasNetheriteLine() || this.hasPhantomLine();
+    }
+
+    /** Ввод игрока из пакета FightInputPayload (сервер): action 0 ничего, 1 тянуть; rodX, rodY −1…1 — положение удочки на экране. */
+    public void setFightInput(int action, float rodX, float rodY) {
+        if (this.fight != null) {
+            this.fight.input = Mth.clamp(action, 0, 2);
+            this.fight.rodX = Mth.clamp(rodX, -1.0F, 1.0F);
+            this.fight.rodY = Mth.clamp(rodY, -1.0F, 1.0F);
+        }
     }
 
     private boolean hasNetheriteLine() {
@@ -297,6 +364,19 @@ public class NetheriteFishingHook extends FishingHook {
         boolean inFluid = !fluid.isEmpty();
                 // в пустоте парит только эндер-поплавок; остальные поплавки тонут (падают в бездну)
         boolean inVoid = this.hasEnderHook() && !inFluid && this.level().dimension() == Level.END && this.getY() <= VOID_MAX_Y;
+        // след за поплавком в бою: частицы создаются на клиенте по его реальному (отрисованному) положению, а не по серверному,
+        // иначе из-за интерполяции они не совпадают с поплавком; пока он движется, на жидкости остаются частицы ParticleTypes.FISHING
+        // (та же анимация, что у подплывающей рыбы), в лаве — LAVA, в пустоте — PORTAL
+        if (this.level().isClientSide && this.isFighting() && (inFluid || inVoid)
+                && Math.hypot(this.getX() - this.xo, this.getZ() - this.zo) > 0.02) {
+            if (inVoid) {
+                this.level().addParticle(ParticleTypes.PORTAL, this.getX(), this.getY(), this.getZ(), 0.0, 0.0, 0.0);
+            } else if (fluid.is(FluidTags.LAVA)) {
+                this.level().addParticle(ParticleTypes.LAVA, this.getX(), this.getY() + 0.1, this.getZ(), 0.0, 0.0, 0.0);
+            } else {
+                this.level().addParticle(ParticleTypes.FISHING, this.getX(), this.getY() + 0.1, this.getZ(), 0.0, 0.0, 0.0);
+            }
+        }
         boolean floating = inFluid || inVoid;
         float height = inFluid ? fluid.getHeight(this.level(), pos) : 0.0F;
 
@@ -328,7 +408,7 @@ public class NetheriteFishingHook extends FishingHook {
             if (inVoid) {
                 // в пустоте нет поверхности: поплавок повисает и дёргается рывками на небольшое расстояние
                 this.setDeltaMovement(motion.x * 0.9, motion.y * 0.6, motion.z * 0.9);
-                if (!this.level().isClientSide) {
+                if (!this.level().isClientSide && this.fight == null) {
                     this.voidTick();
                 }
             } else if (!inFluid) {
@@ -353,7 +433,15 @@ public class NetheriteFishingHook extends FishingHook {
                 }
                 this.setDeltaMovement(motion.x * 0.9, vy, motion.z * 0.9);
             }
-            if (floating) {
+            if (this.fight != null && !this.level().isClientSide) {
+                // идёт бой: рыба водит поплавок, игрок тянет или отпускает (FishFight)
+                if (this.isBiting()) {
+                    this.setDeltaMovement(this.getDeltaMovement().add(0.0, -0.1 * this.random.nextFloat() * this.random.nextFloat(), 0.0));
+                }
+                if (!this.fightTick(player, inFluid, inVoid, fluid)) {
+                    return;
+                }
+            } else if (floating) {
                 this.outOfFluidTime = Math.max(0, this.outOfFluidTime - 1);
                 if (this.isBiting()) {
                     this.setDeltaMovement(this.getDeltaMovement().add(0.0, -0.1 * this.random.nextFloat() * this.random.nextFloat(), 0.0));
@@ -373,6 +461,10 @@ public class NetheriteFishingHook extends FishingHook {
             this.setDeltaMovement(this.getDeltaMovement().add(0.0, -0.03, 0.0));
         }
         this.move(MoverType.SELF, this.getDeltaMovement());
+        if (this.fight != null && !this.level().isClientSide) {
+            this.landFishIfAshore(player);
+            if (this.isRemoved()) return;
+        }
         this.updateRotation();
         if (this.flying && (this.onGround() || this.horizontalCollision)) {
             this.setDeltaMovement(Vec3.ZERO);
@@ -454,7 +546,7 @@ public class NetheriteFishingHook extends FishingHook {
                 this.timeUntilLured = 0;
                 this.timeUntilHooked = 0;
                 this.setBiting(false);
-                this.clearPrediction(); // рыба сорвалась: следующая будет другой
+                this.clearPrediction(); // не подсекли: рыба ушла, со следующей поклёвкой будет другой улов
             }
         } else if (this.timeUntilHooked > 0) {
             this.timeUntilHooked--;
@@ -500,8 +592,15 @@ public class NetheriteFishingHook extends FishingHook {
                     serverLevel.sendParticles(ParticleTypes.BUBBLE, this.getX(), y, this.getZ(), count, this.getBbWidth(), 0.0, this.getBbWidth(), 0.2);
                     serverLevel.sendParticles(ParticleTypes.FISHING, this.getX(), y, this.getZ(), count, this.getBbWidth(), 0.0, this.getBbWidth(), 0.2);
                 }
-                this.nibble = Mth.nextInt(this.random, BITE_MIN, BITE_MAX) * BITE_MULTIPLIER;
+                // поклёвка: окно, в которое нужно нажать ПКМ (подсечка, hookFish), иначе рыба уйдёт
                 this.biteTable = table;
+                this.biteInVoid = inVoid;
+                if (table != LAVA_FISHING || this.level().dimension() == Level.NETHER) {
+                    this.rollLoot();
+                } else {
+                    this.showPrediction(this.getPlayerOwner(), List.of()); // в лаве вне Незера улова нет: сонар так и скажет
+                }
+                this.nibble = Mth.nextInt(this.random, BITE_MIN, BITE_MAX) * BITE_MULTIPLIER;
                 this.setBiting(true);
             }
         } else if (this.timeUntilLured > 0) {
@@ -509,7 +608,6 @@ public class NetheriteFishingHook extends FishingHook {
             if (this.timeUntilLured <= 0) {
                 this.fishAngle = Mth.nextFloat(this.random, 0.0F, 360.0F);
                 this.timeUntilHooked = Mth.nextInt(this.random, HOOKED_MIN, HOOKED_MAX);
-                this.predictCatch(table); // рыба поплыла к поплавку: уже известно, что это за рыба
             }
         } else if (this.baitState != 0) {
             // без подходящей наживки рыба к поплавку не плывёт; через 5 секунд подсказка (один раз за заброс)
@@ -539,94 +637,77 @@ public class NetheriteFishingHook extends FishingHook {
             damage = 5;
         } else if (this.nibble > 0 && this.biteTable == LAVA_FISHING && this.level().dimension() != Level.NETHER) {
             // в лаве вне Незера рыба клюёт, но улова нет
+        } else if (this.fight != null) {
+            return 0; // во время боя вытащить рыбу можно только вымотав её (ПКМ заблокирован)
         } else if (this.nibble > 0 && this.biteTable != null) {
-            if (LineBreak.shouldSnap(player)) {
-                // обычная леска порвалась: добыча потеряна, рыбалка окончена, удочка цела
-                LineBreak.announce(player, this);
-                this.discard();
-                return 0;
-            }
-            List<ItemStack> items = this.predictedCatch != null && this.predictedTable == this.biteTable
-                    ? this.predictedCatch : this.rollCatch(this.biteTable, rod);
-            this.clearPrediction();
-            for (ItemStack stack : items) {
-                ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), stack);
-                itemEntity.setInvulnerable(true);
-                double dx = player.getX() - this.getX();
-                double dy = player.getY() - this.getY();
-                double dz = player.getZ() - this.getZ();
-                itemEntity.setDeltaMovement(dx * 0.1, dy * 0.1 + Math.sqrt(Math.sqrt(dx * dx + dy * dy + dz * dz)) * 0.08, dz * 0.1);
-                this.level().addFreshEntity(itemEntity);
-                this.level().addFreshEntity(new ExperienceOrb(this.level(), player.getX(), player.getY() + 0.5, player.getZ() + 0.5, this.random.nextInt(6) + 1));
-                if (stack.is(ItemTags.FISHES) || stack.is(ModTags.NETHER_FISH) || stack.is(ModTags.VOID_FISH)) {
-                    player.awardStat(Stats.FISH_CAUGHT, 1);
-                }
-            }
-            damage = this.onGround() ? 2 : 1;
-            this.useBait(rod);
-            com.sinscold.newfishing.item.BaitBag.refillRod(player, rod);
+            this.hookFish(); // запасной путь: обычно подсечку делает RodModsEvents через hookFish
+            return 0;
         }
         this.discard();
         return damage;
     }
 
-    /** Бросает таблицу лута улова (с бонусами эффекта «Удача», см. LuckBonus). */
-    private List<ItemStack> rollCatch(ResourceKey<LootTable> key, ItemStack rod) {
-        if (key == LAVA_FISHING && this.level().dimension() != Level.NETHER) {
-            return List.of(); // в лаве вне Незера клюёт, но улова нет
+    /** Выдаёт улов по таблице поклёвки (летит к игроку), тратит наживку. Возвращает урон удочке. */
+    private int giveCatch(Player player, ItemStack rod) {
+        if (this.predictedLoot == null) {
+            this.rollLoot(); // запасной путь: поклёвка не успела предопределить дроп
         }
-        LootParams params = new LootParams.Builder((ServerLevel) this.level())
-                .withParameter(LootContextParams.ORIGIN, this.position())
-                .withParameter(LootContextParams.TOOL, rod)
-                .withParameter(LootContextParams.THIS_ENTITY, this)
-                .withParameter(LootContextParams.ATTACKING_ENTITY, this.getOwner())
-                .withLuck(this.lootLuck)
-                .create(LootContextParamSets.FISHING);
-        LootTable table = this.level().getServer().reloadableRegistries().getLootTable(key);
-        List<ItemStack> items = new java.util.ArrayList<>(table.getRandomItems(params));
-        int luck = com.sinscold.newfishing.loot.LuckBonus.level(this.getPlayerOwner());
-        // лавовый ящик: отдельный настраиваемый шанс (Config.LAVA_CRATE_CHANCE) плюс бонус «Удачи», заменяет обычный улов
-        if (key == LAVA_FISHING && this.random.nextDouble()
-                < com.sinscold.newfishing.Config.lavaCrateChance() + com.sinscold.newfishing.loot.LuckBonus.crateBonus(luck)) {
-            return List.of(new ItemStack(com.sinscold.newfishing.registry.ModItems.LOCKED_LAVA_CRATE.get()));
+        List<ItemStack> items = new java.util.ArrayList<>(this.predictedLoot);
+        this.catchToBucket(player, rod, items); // вода в другой руке: рыба попадает прямо в ведро
+        for (ItemStack stack : items) {
+            ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), stack);
+            itemEntity.setInvulnerable(true);
+            double dx = player.getX() - this.getX();
+            double dy = player.getY() - this.getY();
+            double dz = player.getZ() - this.getZ();
+            itemEntity.setDeltaMovement(dx * 0.1, dy * 0.1 + Math.sqrt(Math.sqrt(dx * dx + dy * dy + dz * dz)) * 0.08, dz * 0.1);
+            this.level().addFreshEntity(itemEntity);
+            this.level().addFreshEntity(new ExperienceOrb(this.level(), player.getX(), player.getY() + 0.5, player.getZ() + 0.5, this.random.nextInt(6) + 1));
+            if (isFishItem(stack)) {
+                player.awardStat(Stats.FISH_CAUGHT, 1);
+            }
         }
-        com.sinscold.newfishing.loot.LuckBonus.multiplyFish(items, luck, this.random);
-        return items;
+        int damage = this.onGround() ? 2 : 1;
+        this.useBait(rod);
+        com.sinscold.newfishing.item.BaitBag.refillRod(player, rod);
+        return damage;
     }
 
-    /** Заранее выбирает улов (рыба поплыла к поплавку) и сообщает его клиенту и, если есть сонар, владельцу. */
-    private void predictCatch(ResourceKey<LootTable> key) {
-        Player player = this.getPlayerOwner();
-        if (player == null) return;
-        this.predictedCatch = this.rollCatch(key, RodMods.heldRod(player));
-        this.predictedTable = key;
-        List<ItemStack> shown = this.predictedCatch.stream().filter(st -> !st.isEmpty()).toList();
-        this.getEntityData().set(CATCH, shown.isEmpty() ? ItemStack.EMPTY : shown.get(0).copy());
-        this.getEntityData().set(CATCH_MORE, Math.max(0, shown.size() - 1));
-        if (player.hasEffect(com.sinscold.newfishing.registry.ModEffects.SONAR)) {
-            player.displayClientMessage(shown.isEmpty()
-                    ? net.minecraft.network.chat.Component.translatable("message.newfishing.sonar_nothing")
-                    : net.minecraft.network.chat.Component.translatable("message.newfishing.sonar", describe(shown)), true);
+    /**
+     * Если в руке, свободной от удочки, ведро с водой, первая подходящая рыба из улова не падает предметом, а оказывается
+     * в ведре (ведро с водой заменяется ведром с рыбой). Тропические рыбы получают случайные цвет и узор.
+     */
+    private void catchToBucket(Player player, ItemStack rod, List<ItemStack> items) {
+        net.minecraft.world.InteractionHand rodHand = rod == player.getMainHandItem()
+                ? net.minecraft.world.InteractionHand.MAIN_HAND : net.minecraft.world.InteractionHand.OFF_HAND;
+        net.minecraft.world.InteractionHand other = rodHand == net.minecraft.world.InteractionHand.MAIN_HAND
+                ? net.minecraft.world.InteractionHand.OFF_HAND : net.minecraft.world.InteractionHand.MAIN_HAND;
+        if (!player.getItemInHand(other).is(Items.WATER_BUCKET)) return;
+        for (int i = 0; i < items.size(); i++) {
+            ItemStack fish = items.get(i);
+            ItemStack bucket = null;
+            if (fish.is(Items.COD)) bucket = new ItemStack(Items.COD_BUCKET);
+            else if (fish.is(Items.SALMON)) bucket = new ItemStack(Items.SALMON_BUCKET);
+            else if (fish.is(Items.PUFFERFISH)) bucket = new ItemStack(Items.PUFFERFISH_BUCKET);
+            else if (fish.is(Items.TROPICAL_FISH)) {
+                bucket = new ItemStack(Items.TROPICAL_FISH_BUCKET);
+                // упакованный вариант: узор (форма + номер) | цвет тела << 16 | цвет узора << 24
+                int variant = this.random.nextInt(2) | (this.random.nextInt(6) << 8)
+                        | (this.random.nextInt(16) << 16) | (this.random.nextInt(16) << 24);
+                net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA,
+                        bucket, tag -> tag.putInt("BucketVariantTag", variant));
+            } else if (fish.is(Items.AXOLOTL_BUCKET)) {
+                bucket = fish.copyWithCount(1); // аксолотль из лута мода или другого мода: случайный окрас
+                int variant = this.random.nextInt(5);
+                net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA,
+                        bucket, tag -> tag.putInt("Variant", variant));
+            }
+            if (bucket == null) continue;
+            fish.shrink(1);
+            if (fish.isEmpty()) items.remove(i);
+            player.setItemInHand(other, bucket);
+            return;
         }
-    }
-
-    /** «Треска ×2, Лосось». */
-    public static net.minecraft.network.chat.Component describe(List<ItemStack> stacks) {
-        net.minecraft.network.chat.MutableComponent text = net.minecraft.network.chat.Component.empty();
-        for (int i = 0; i < stacks.size(); i++) {
-            if (i > 0) text.append(", ");
-            ItemStack stack = stacks.get(i);
-            text.append(stack.getHoverName());
-            if (stack.getCount() > 1) text.append(" ×" + stack.getCount());
-        }
-        return text;
-    }
-
-    private void clearPrediction() {
-        this.predictedCatch = null;
-        this.predictedTable = null;
-        this.getEntityData().set(CATCH, ItemStack.EMPTY);
-        this.getEntityData().set(CATCH_MORE, 0);
     }
 
     /** После улова наживка тратится с шансом 1 к 3. */
@@ -645,5 +726,228 @@ public class NetheriteFishingHook extends FishingHook {
             player.fishing = null;
         }
         super.remove(reason);
+    }
+
+    // ---------- мини-игра вытаскивания ----------
+
+    /** Идёт ли окно поклёвки, в которое можно подсечь (синхронизируется с клиентом через BITING). */
+    public boolean canSetHook() {
+        return this.isBiting() && !this.isFighting();
+    }
+
+    /**
+     * Подсечка: игрок нажал ПКМ во время поклёвки — рыба на крючке, начинается бой (сервер).
+     * В лаве вне Незера улова нет: поплавок просто убирается.
+     */
+    public void hookFish() {
+        if (this.level().isClientSide || this.fight != null || this.nibble <= 0 || this.biteTable == null) return;
+        if (this.biteTable == LAVA_FISHING && this.level().dimension() != Level.NETHER) {
+            this.discard();
+            return;
+        }
+        this.nibble = 0;
+        if (!com.sinscold.newfishing.Config.miniGameEnabled()) {
+            // мини-игра выключена в настройках: рыба вытаскивается сразу, обычная леска рвётся 1 к 7
+            Player owner = this.getPlayerOwner();
+            if (owner == null) {
+                this.discard();
+            } else if (LineBreak.shouldSnap(owner)) {
+                LineBreak.announce(owner, this);
+                this.discard();
+            } else {
+                this.landFish(owner);
+            }
+            return;
+        }
+        if (this.predictedLoot == null) {
+            this.rollLoot();
+        }
+        this.startFight(this.biteTable, this.biteInVoid);
+    }
+
+    /** Живой улов: рыба (в том числе рыбы мода и морской ёж). Всё остальное (мусор, сокровище, ящики) — неживой улов. */
+    private static boolean isFishItem(ItemStack stack) {
+        return stack.is(ItemTags.FISHES) || stack.is(ModTags.NETHER_FISH) || stack.is(ModTags.VOID_FISH)
+                || stack.is(com.sinscold.newfishing.registry.ModItems.SEA_URCHIN.get());
+    }
+
+    /** Предопределённый улов (копия) или пустой список, если поклёвки ещё не было. */
+    public List<ItemStack> predictedLoot() {
+        return this.predictedLoot == null ? List.of() : this.predictedLoot.stream().map(ItemStack::copy).toList();
+    }
+
+    /** Для рендерера (сонар): первый предмет предопределённого улова или пустой, если поклёвки нет. */
+    public ItemStack predictedCatch() {
+        return this.getEntityData().get(CATCH);
+    }
+
+    /** Для рендерера (сонар): сколько ещё стопок в улове кроме первой. */
+    public int predictedCatchMore() {
+        return this.getEntityData().get(CATCH_MORE);
+    }
+
+    /** Сообщает предопределённый улов клиенту (для сонара) и, если у владельца сонар, пишет его над хотбаром. */
+    private void showPrediction(Player owner, List<ItemStack> items) {
+        List<ItemStack> shown = items.stream().filter(st -> !st.isEmpty()).toList();
+        this.getEntityData().set(CATCH, shown.isEmpty() ? ItemStack.EMPTY : shown.get(0).copy());
+        this.getEntityData().set(CATCH_MORE, Math.max(0, shown.size() - 1));
+        if (owner != null && owner.hasEffect(com.sinscold.newfishing.registry.ModEffects.SONAR)) {
+            owner.displayClientMessage(shown.isEmpty()
+                    ? net.minecraft.network.chat.Component.translatable("message.newfishing.sonar_nothing")
+                    : net.minecraft.network.chat.Component.translatable("message.newfishing.sonar", describe(shown)), true);
+        }
+    }
+
+    /** «Треска ×2, Лосось». */
+    public static net.minecraft.network.chat.Component describe(List<ItemStack> stacks) {
+        net.minecraft.network.chat.MutableComponent text = net.minecraft.network.chat.Component.empty();
+        for (int i = 0; i < stacks.size(); i++) {
+            if (i > 0) text.append(", ");
+            ItemStack stack = stacks.get(i);
+            text.append(stack.getHoverName());
+            if (stack.getCount() > 1) text.append(" ×" + stack.getCount());
+        }
+        return text;
+    }
+
+    private void clearPrediction() {
+        this.predictedLoot = null;
+        this.predictedFish = false;
+        this.getEntityData().set(CATCH, ItemStack.EMPTY);
+        this.getEntityData().set(CATCH_MORE, 0);
+    }
+
+    /** Будет ли это рыба (то есть полноценный бой), по предопределённому дропу. */
+    public boolean predictsFish() {
+        return this.predictedFish;
+    }
+
+    /** Предопределение дропа: тянет улов из таблицы поклёвки (с лавовым ящиком) и запоминает, рыба это или нет. */
+    private void rollLoot() {
+        Player owner = this.getPlayerOwner();
+        ItemStack rod = owner == null ? ItemStack.EMPTY : RodMods.heldRod(owner);
+        LootParams params = new LootParams.Builder((ServerLevel) this.level())
+                .withParameter(LootContextParams.ORIGIN, this.position())
+                .withParameter(LootContextParams.TOOL, rod)
+                .withParameter(LootContextParams.THIS_ENTITY, this)
+                .withParameter(LootContextParams.ATTACKING_ENTITY, this.getOwner())
+                .withLuck(this.lootLuck)
+                .create(LootContextParamSets.FISHING);
+        LootTable table = this.level().getServer().reloadableRegistries().getLootTable(this.biteTable);
+        List<ItemStack> items = new java.util.ArrayList<>(table.getRandomItems(params));
+        int luck = com.sinscold.newfishing.loot.LuckBonus.level(owner);
+        // лавовый ящик: отдельный настраиваемый шанс (Config.LAVA_CRATE_CHANCE) плюс бонус «Удачи», заменяет обычный улов
+        if (this.biteTable == LAVA_FISHING && this.random.nextDouble()
+                < com.sinscold.newfishing.Config.lavaCrateChance() + com.sinscold.newfishing.loot.LuckBonus.crateBonus(luck)) {
+            items = new java.util.ArrayList<>(List.of(new ItemStack(com.sinscold.newfishing.registry.ModItems.LOCKED_LAVA_CRATE.get())));
+        }
+        // эффект «Удача»: рыба по 2–3 за раз
+        com.sinscold.newfishing.loot.LuckBonus.multiplyFish(items, luck, this.random);
+        this.predictedLoot = items;
+        this.predictedFish = items.stream().anyMatch(NetheriteFishingHook::isFishItem);
+        this.showPrediction(owner, items);
+        NewFishing.LOGGER.info("Предопределён улов: {} ({})", items, this.predictedFish ? "рыба — будет бой" : "не рыба — просто намотать");
+    }
+
+    /** Бой: рыба на крючке. Сложность зависит от того, где ловим. */
+    private void startFight(ResourceKey<LootTable> table, boolean inVoid) {
+        float difficulty = inVoid ? 1.6F : table == LAVA_FISHING ? 1.4F : 1.0F;
+        // не рыба (мусор, сокровище, ящик): без рывков и напряжения, предмет просто наматывается ЛКМ (сложность 0 — удочка не дрожит)
+        boolean fish = this.predictedFish;
+        this.fight = new FishFight(difficulty, inVoid ? FishFight.MAX_DISTANCE_VOID : FishFight.MAX_DISTANCE, !fish);
+        this.fightStartTick = this.tickCount;
+        this.getEntityData().set(FISH_DIFFICULTY, fish ? difficulty : 0.0F);
+        this.playSound(SoundEvents.FISHING_BOBBER_SPLASH, 0.5F, 0.8F);
+        NewFishing.LOGGER.info("Мини-игра: {} на крючке, бой начался (таблица {}, сложность {})", fish ? "рыба" : "предмет (без сопротивления)", table.location(), difficulty);
+        this.getEntityData().set(FIGHTING, true);
+        this.getEntityData().set(TENSION, 0.0F);
+        this.setBiting(true);
+    }
+
+    /**
+     * Один тик боя (сервер). Рыба мечется или отдыхает (FishFight), игрок тянет, отпускает и водит удочкой.
+     * Возвращает false, если поплавок убран (обрыв, рыба сорвалась). Улов — в landFishIfAshore после движения.
+     */
+    private boolean fightTick(Player player, boolean inFluid, boolean inVoid, FluidState fluid) {
+        FishFight f = this.fight;
+        Vec3 toPlayer = new Vec3(player.getX() - this.getX(), 0.0, player.getZ() - this.getZ());
+        double distance = toPlayer.length();
+        Vec3 toPlayerDir = distance < 1.0E-3 ? Vec3.ZERO : toPlayer.scale(1.0 / distance);
+        FishFight.Result result = f.tick(this.random, toPlayerDir, distance, this.hasUnbreakableLine());
+        if (this.tickCount % 40 == 0) {
+            NewFishing.LOGGER.info("Мини-игра: {}, до игрока {} блоков (по горизонтали), ЛКМ {}", f.debug(), String.format("%.1f", distance), f.input == FishFight.INPUT_PULL);
+        }
+
+        // рыба мечется — поплавок притапливается; выдохлась — успокаивается
+        this.setBiting(f.thrashing());
+
+        Vec3 move = f.velocity();
+        Vec3 motion = this.getDeltaMovement();
+        this.setDeltaMovement(move.x, motion.y, move.z);
+        this.updateFightData(f);
+
+        if (result != FishFight.Result.CONTINUE) {
+            NewFishing.LOGGER.info("Мини-игра: бой окончен ({}) через {} тиков", result, this.tickCount);
+        }
+        switch (result) {
+            case SNAPPED -> {
+                LineBreak.announce(player, this); // натяжение или расстояние больше, чем выдерживает обычная леска
+                this.discard();
+                return false;
+            }
+            default -> {
+                return true;
+            }
+        }
+    }
+
+    /** Улов: рыбу подтянули ближе чем на CATCH_DISTANCE блок до игрока. Вызывается после движения поплавка. */
+    private static final double CATCH_DISTANCE = 1.5;
+
+    private void landFishIfAshore(Player player) {
+        if (this.fight == null) return;
+        // расстояние до игрока считается каждый тик по его реальному положению (по горизонтали, до границы тела игрока)
+        double dx = Math.max(0.0, Math.abs(this.getX() - player.getX()) - player.getBbWidth() * 0.5);
+        double dz = Math.max(0.0, Math.abs(this.getZ() - player.getZ()) - player.getBbWidth() * 0.5);
+        // закинутая под ноги рыба сразу уходит стартовым рывком (FishFight.isOpeningDash), поэтому улов проверяется в любой фазе
+        if (!this.fight.canLand()) return; // идёт стартовый рывок
+        // выдохшаяся рыба подтянута к игроку (по горизонтали, высота не важна: поплавок может быть далеко внизу под обрывом)
+        // или упёрлась в берег (поплавок уткнулся в блок сбоку, двигаясь к игроку)
+        boolean shore = this.horizontalCollision && this.fight.shoreCatchAllowed() && this.tickCount - this.fightStartTick > 10;
+        if (!shore && Math.hypot(dx, dz) > CATCH_DISTANCE) return;
+        NewFishing.LOGGER.info("Мини-игра: рыба вытащена ({}, фаза {}, поплавок в {} блоках от игрока) через {} тиков", shore ? "коснулась берега" : "подтянута", this.fight.phaseCode(), Math.hypot(dx, dz), this.tickCount);
+        this.landFish(player);
+    }
+
+    /** Улов: предметы летят к игроку, удочка теряет прочность, поплавок убирается. */
+    private void landFish(Player player) {
+        ItemStack rod = RodMods.heldRod(player);
+        int damage = this.giveCatch(player, rod);
+        if (!rod.isEmpty() && damage > 0) {
+            rod.hurtAndBreak(damage, player, rod == player.getMainHandItem()
+                    ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
+        }
+        this.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FISHING_BOBBER_RETRIEVE,
+                net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 0.4F / (this.random.nextFloat() * 0.4F + 0.8F));
+        this.discard();
+    }
+
+    /** Синхронизирует натяжение с клиентом (для звука), только если значение заметно изменилось. */
+    private void updateFightData(FishFight f) {
+        if (this.getEntityData().get(FISH_PHASE) != f.phaseCode()) {
+            this.getEntityData().set(FISH_PHASE, f.phaseCode());
+        }
+        if (this.getEntityData().get(FISH_REQ_X) != f.reqX()) {
+            this.getEntityData().set(FISH_REQ_X, f.reqX());
+        }
+        if (this.getEntityData().get(FISH_REQ_Y) != f.reqY()) {
+            this.getEntityData().set(FISH_REQ_Y, f.reqY());
+        }
+        if (Math.abs(this.getEntityData().get(FISH_STAMINA) - f.stamina) > 0.01F) {
+            this.getEntityData().set(FISH_STAMINA, f.stamina);
+        }
+        if (Math.abs(this.getEntityData().get(TENSION) - f.tension) > 0.005F) {
+            this.getEntityData().set(TENSION, f.tension);
+        }
     }
 }

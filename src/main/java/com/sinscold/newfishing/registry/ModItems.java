@@ -34,6 +34,10 @@ public final class ModItems {
             new Item.Properties().fireResistant()
                     .food(new FoodProperties.Builder().nutrition(6).saturationModifier(0.8f).build()));
 
+    // --- Морской ёж (ловится в тёплом океане) и наживка из него ---
+    public static final DeferredItem<Item> SEA_URCHIN = ITEMS.registerSimpleItem("sea_urchin");
+    public static final DeferredItem<Item> URCHIN_PULP = ITEMS.registerSimpleItem("urchin_pulp");
+
     // --- Рыба пустоты Края (ловится на фантомную леску) ---
     public static final DeferredItem<Item> PHANTOM_RAY = ITEMS.registerSimpleItem("phantom_ray");
     public static final DeferredItem<Item> VOID_PIKE = ITEMS.registerSimpleItem("void_pike");

@@ -23,7 +23,7 @@ public final class ModEntities {
                     .fireImmune()
                     .sized(0.25F, 0.25F)
                     .clientTrackingRange(4)
-                    .updateInterval(5)
+                    .updateInterval(1) // позиция каждый тик: в бою поплавок быстро ходит, след и улов должны совпадать с ним
                     .build("netherite_fishing_hook"));
 
     /** Брошенное слепое око. */

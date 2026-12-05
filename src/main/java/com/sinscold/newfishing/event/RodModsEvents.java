@@ -88,6 +88,21 @@ public final class RodModsEvents {
         ItemStack stack = event.getItemStack();
         if (!stack.is(Items.FISHING_ROD)) return;
         Player player = event.getEntity();
+        if (player.fishing instanceof NetheriteFishingHook hook) {
+            if (hook.isFighting()) {
+                // во время вытаскивания леска разматывается сама, ПКМ ничего не делает (смотать удочку нельзя)
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.FAIL);
+                return;
+            }
+            if (hook.canSetHook()) {
+                // поклёвка: ПКМ — подсечка, начинается мини-игра вытаскивания
+                if (!event.getLevel().isClientSide) hook.hookFish();
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.SUCCESS);
+                return;
+            }
+        }
         if (player.fishing != null) return;
 
         // морковка/искажённый гриб (приманка) в слоте крючка: ускорение свиньи/лавохода вместо заброса

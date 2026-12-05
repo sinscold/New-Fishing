@@ -1,14 +1,14 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    {
-      "item": "newfishing:netherite_dust"
-    },
-    {
-      "item": "newfishing:fishing_hook"
-    }
-  ],
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "minecraft:netherite_upgrade_smithing_template"
+  },
+  "base": {
+    "item": "newfishing:fishing_hook"
+  },
+  "addition": {
+    "item": "newfishing:netherite_dust"
+  },
   "result": {
     "id": "newfishing:netherite_hook",
     "count": 1
