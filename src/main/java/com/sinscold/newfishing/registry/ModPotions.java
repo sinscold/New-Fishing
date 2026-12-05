@@ -26,6 +26,10 @@ public final class ModPotions {
     public static final DeferredHolder<Potion, Potion> LONG_INFERNO = POTIONS.register("long_inferno",
             () -> new Potion("inferno", new MobEffectInstance(ModEffects.INFERNO, 4800), new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 4800)));
 
+    /** Зелье сонара (3:00): пока только в творческом, без варки, взрывного и туманного (PotionBrewingMixin). */
+    public static final DeferredHolder<Potion, Potion> SONAR =
+            POTIONS.register("sonar", () -> new Potion("sonar", new MobEffectInstance(ModEffects.SONAR, 3600)));
+
     /** Варка: неловкое зелье + потроха пустотной щуки. */
     @SubscribeEvent
     static void onRegisterBrewing(RegisterBrewingRecipesEvent event) {

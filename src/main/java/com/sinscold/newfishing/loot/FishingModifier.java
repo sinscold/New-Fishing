@@ -17,6 +17,7 @@ import net.neoforged.neoforge.common.loot.LootModifier;
  * Глобальный модификатор ванильной рыбалки: ванильного «сокровища» (лук, зачарованная книга, зачарованная удочка, бирка,
  * раковина наутилуса, седло) больше нет, вместо него с шансом {@link Config#waterCrateChance()} выпадает водяной ящик
  * (иначе предмет просто пропадает). Содержимое ящика: loot_table/chests/water_crate.json.
+ * Под эффектом «Удача» ещё +2,5% за уровень, что весь улов заменит водяной ящик (LuckBonus).
  * Лут по биомам временно убран (был в коммите «Торговля рыбаков, пиксельная леска, рыбалка по биомам», файл loot/FishingBiomes.java).
  */
 public class FishingModifier extends LootModifier {
@@ -37,6 +38,14 @@ public class FishingModifier extends LootModifier {
     @Override
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
         ObjectArrayList<ItemStack> result = new ObjectArrayList<>();
+        // эффект «Удача»: +2,5% за уровень, что вместо обычного улова попадётся водяной ящик
+        net.minecraft.world.entity.Entity entity = context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY);
+        int luck = entity instanceof net.minecraft.world.entity.projectile.FishingHook hook ? LuckBonus.level(hook.getPlayerOwner()) : 0;
+        if (luck > 0 && generatedLoot.stream().noneMatch(FishingModifier::isTreasure)
+                && context.getRandom().nextDouble() < LuckBonus.crateBonus(luck)) {
+            result.add(new ItemStack(ModItems.LOCKED_WATER_CRATE.get()));
+            return result;
+        }
         for (ItemStack stack : generatedLoot) {
             if (!isTreasure(stack)) {
                 result.add(stack);

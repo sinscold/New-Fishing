@@ -61,6 +61,7 @@ public final class ModCreativeTabs {
                         output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.RETURN));
                         output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.INFERNO));
                         output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.LONG_INFERNO));
+                        output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.SONAR));
                     }).build());
 
     /** Ящик пива лежит ещё и в ванильной вкладке «Еда и напитки». */
@@ -69,6 +70,10 @@ public final class ModCreativeTabs {
         if (event.getTabKey() == CreativeModeTabs.FOOD_AND_DRINKS) {
             event.accept(ModItems.BEER_CRATE.get());
             event.accept(ModItems.CIGARETTE_PACK.get());
+        }
+        // зелье сонара бывает только обычным: ванильные вкладки сами добавляют взрывное, туманное и стрелу, убираем их
+        for (net.minecraft.world.item.Item item : new net.minecraft.world.item.Item[] {Items.SPLASH_POTION, Items.LINGERING_POTION, Items.TIPPED_ARROW}) {
+            event.remove(PotionContents.createItemStack(item, ModPotions.SONAR), CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
         }
     }
 

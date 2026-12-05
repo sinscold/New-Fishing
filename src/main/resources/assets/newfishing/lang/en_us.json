@@ -108,5 +108,12 @@
   "newfishing.configuration.rod_mod": "Rod modification (one of)",
   "tooltip.newfishing.bait_when_on_hook": "When on hook:",
   "tooltip.newfishing.part_when_in_rod": "When in rod:",
-  "tooltip.newfishing.rod_power": " Fishing power: %s"
+  "tooltip.newfishing.rod_power": " Fishing power: %s",
+  "effect.newfishing.sonar": "Sonar",
+  "item.minecraft.potion.effect.sonar": "Potion of Sonar",
+  "item.minecraft.splash_potion.effect.sonar": "Splash Potion of Sonar",
+  "item.minecraft.lingering_potion.effect.sonar": "Lingering Potion of Sonar",
+  "item.minecraft.tipped_arrow.effect.sonar": "Arrow of Sonar",
+  "message.newfishing.sonar": "Sonar: %s is swimming to the hook",
+  "message.newfishing.sonar_nothing": "Sonar: nothing is coming, no catch here"
 }

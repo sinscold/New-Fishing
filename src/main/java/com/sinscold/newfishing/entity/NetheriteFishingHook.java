@@ -89,6 +89,11 @@ public class NetheriteFishingHook extends FishingHook {
     private static final int PART_ENDER_HOOK = 8;
     private static final EntityDataAccessor<Boolean> BITING =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.BOOLEAN);
+    /** Заранее выбранный улов для зелья сонара: первый предмет и сколько ещё стопок (видно только владельцу с эффектом). */
+    private static final EntityDataAccessor<ItemStack> CATCH =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.ITEM_STACK);
+    private static final EntityDataAccessor<Integer> CATCH_MORE =
+            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.INT);
 
     private int outOfFluidTime;
     private int nibble;
@@ -107,6 +112,12 @@ public class NetheriteFishingHook extends FishingHook {
     private static final float BAIT_USE_CHANCE = 1.0F / 3.0F;
     private boolean flying = true;
     private ResourceKey<LootTable> biteTable;
+    /**
+     * Улов выбирается заранее, когда рыба начинает подплывать к поплавку (predictCatch), и именно он достаётся при
+     * подсечке; если рыба сорвалась, выбирается заново со следующей. Это и показывает зелье сонара.
+     */
+    private List<ItemStack> predictedCatch;
+    private ResourceKey<LootTable> predictedTable;
     private Vec3 voidAnchor;
     private int jerkCooldown;
     private int dashTicks;
@@ -163,6 +174,8 @@ public class NetheriteFishingHook extends FishingHook {
         super.defineSynchedData(builder);
         builder.define(BITING, false);
         builder.define(PARTS, 0);
+        builder.define(CATCH, ItemStack.EMPTY);
+        builder.define(CATCH_MORE, 0);
     }
 
     /** Для рендерера: рисовать поплавок с текстурой незеритового крючка. */
@@ -178,6 +191,16 @@ public class NetheriteFishingHook extends FishingHook {
     /** Цвет лески для рендерера: 0 обычная, 1 незеритовая, 2 фантомная. */
     public int lineColorKind() {
         return this.hasPhantomLine() ? 2 : this.hasNetheriteLine() ? 1 : 0;
+    }
+
+    /** Для рендерера (сонар): первый предмет заранее выбранного улова или пустой, если рыба ещё не подплывает. */
+    public ItemStack predictedCatch() {
+        return this.getEntityData().get(CATCH);
+    }
+
+    /** Для рендерера (сонар): сколько ещё стопок в улове кроме первой. */
+    public int predictedCatchMore() {
+        return this.getEntityData().get(CATCH_MORE);
     }
 
     private boolean hasNetheriteLine() {
@@ -431,6 +454,7 @@ public class NetheriteFishingHook extends FishingHook {
                 this.timeUntilLured = 0;
                 this.timeUntilHooked = 0;
                 this.setBiting(false);
+                this.clearPrediction(); // рыба сорвалась: следующая будет другой
             }
         } else if (this.timeUntilHooked > 0) {
             this.timeUntilHooked--;
@@ -485,6 +509,7 @@ public class NetheriteFishingHook extends FishingHook {
             if (this.timeUntilLured <= 0) {
                 this.fishAngle = Mth.nextFloat(this.random, 0.0F, 360.0F);
                 this.timeUntilHooked = Mth.nextInt(this.random, HOOKED_MIN, HOOKED_MAX);
+                this.predictCatch(table); // рыба поплыла к поплавку: уже известно, что это за рыба
             }
         } else if (this.baitState != 0) {
             // без подходящей наживки рыба к поплавку не плывёт; через 5 секунд подсказка (один раз за заброс)
@@ -521,19 +546,9 @@ public class NetheriteFishingHook extends FishingHook {
                 this.discard();
                 return 0;
             }
-            LootParams params = new LootParams.Builder((ServerLevel) this.level())
-                    .withParameter(LootContextParams.ORIGIN, this.position())
-                    .withParameter(LootContextParams.TOOL, rod)
-                    .withParameter(LootContextParams.THIS_ENTITY, this)
-                    .withParameter(LootContextParams.ATTACKING_ENTITY, this.getOwner())
-                    .withLuck(this.lootLuck)
-                    .create(LootContextParamSets.FISHING);
-            LootTable table = this.level().getServer().reloadableRegistries().getLootTable(this.biteTable);
-            List<ItemStack> items = table.getRandomItems(params);
-            // лавовый ящик: отдельный настраиваемый шанс (Config.LAVA_CRATE_CHANCE), заменяет обычный улов
-            if (this.biteTable == LAVA_FISHING && this.random.nextDouble() < com.sinscold.newfishing.Config.lavaCrateChance()) {
-                items = List.of(new ItemStack(com.sinscold.newfishing.registry.ModItems.LOCKED_LAVA_CRATE.get()));
-            }
+            List<ItemStack> items = this.predictedCatch != null && this.predictedTable == this.biteTable
+                    ? this.predictedCatch : this.rollCatch(this.biteTable, rod);
+            this.clearPrediction();
             for (ItemStack stack : items) {
                 ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), stack);
                 itemEntity.setInvulnerable(true);
@@ -553,6 +568,65 @@ public class NetheriteFishingHook extends FishingHook {
         }
         this.discard();
         return damage;
+    }
+
+    /** Бросает таблицу лута улова (с бонусами эффекта «Удача», см. LuckBonus). */
+    private List<ItemStack> rollCatch(ResourceKey<LootTable> key, ItemStack rod) {
+        if (key == LAVA_FISHING && this.level().dimension() != Level.NETHER) {
+            return List.of(); // в лаве вне Незера клюёт, но улова нет
+        }
+        LootParams params = new LootParams.Builder((ServerLevel) this.level())
+                .withParameter(LootContextParams.ORIGIN, this.position())
+                .withParameter(LootContextParams.TOOL, rod)
+                .withParameter(LootContextParams.THIS_ENTITY, this)
+                .withParameter(LootContextParams.ATTACKING_ENTITY, this.getOwner())
+                .withLuck(this.lootLuck)
+                .create(LootContextParamSets.FISHING);
+        LootTable table = this.level().getServer().reloadableRegistries().getLootTable(key);
+        List<ItemStack> items = new java.util.ArrayList<>(table.getRandomItems(params));
+        int luck = com.sinscold.newfishing.loot.LuckBonus.level(this.getPlayerOwner());
+        // лавовый ящик: отдельный настраиваемый шанс (Config.LAVA_CRATE_CHANCE) плюс бонус «Удачи», заменяет обычный улов
+        if (key == LAVA_FISHING && this.random.nextDouble()
+                < com.sinscold.newfishing.Config.lavaCrateChance() + com.sinscold.newfishing.loot.LuckBonus.crateBonus(luck)) {
+            return List.of(new ItemStack(com.sinscold.newfishing.registry.ModItems.LOCKED_LAVA_CRATE.get()));
+        }
+        com.sinscold.newfishing.loot.LuckBonus.multiplyFish(items, luck, this.random);
+        return items;
+    }
+
+    /** Заранее выбирает улов (рыба поплыла к поплавку) и сообщает его клиенту и, если есть сонар, владельцу. */
+    private void predictCatch(ResourceKey<LootTable> key) {
+        Player player = this.getPlayerOwner();
+        if (player == null) return;
+        this.predictedCatch = this.rollCatch(key, RodMods.heldRod(player));
+        this.predictedTable = key;
+        List<ItemStack> shown = this.predictedCatch.stream().filter(st -> !st.isEmpty()).toList();
+        this.getEntityData().set(CATCH, shown.isEmpty() ? ItemStack.EMPTY : shown.get(0).copy());
+        this.getEntityData().set(CATCH_MORE, Math.max(0, shown.size() - 1));
+        if (player.hasEffect(com.sinscold.newfishing.registry.ModEffects.SONAR)) {
+            player.displayClientMessage(shown.isEmpty()
+                    ? net.minecraft.network.chat.Component.translatable("message.newfishing.sonar_nothing")
+                    : net.minecraft.network.chat.Component.translatable("message.newfishing.sonar", describe(shown)), true);
+        }
+    }
+
+    /** «Треска ×2, Лосось». */
+    public static net.minecraft.network.chat.Component describe(List<ItemStack> stacks) {
+        net.minecraft.network.chat.MutableComponent text = net.minecraft.network.chat.Component.empty();
+        for (int i = 0; i < stacks.size(); i++) {
+            if (i > 0) text.append(", ");
+            ItemStack stack = stacks.get(i);
+            text.append(stack.getHoverName());
+            if (stack.getCount() > 1) text.append(" ×" + stack.getCount());
+        }
+        return text;
+    }
+
+    private void clearPrediction() {
+        this.predictedCatch = null;
+        this.predictedTable = null;
+        this.getEntityData().set(CATCH, ItemStack.EMPTY);
+        this.getEntityData().set(CATCH_MORE, 0);
     }
 
     /** После улова наживка тратится с шансом 1 к 3. */

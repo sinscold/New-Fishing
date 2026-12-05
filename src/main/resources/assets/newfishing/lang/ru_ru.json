@@ -108,5 +108,12 @@
   "newfishing.configuration.rod_mod": "Модификация удочки (одна из)",
   "tooltip.newfishing.bait_when_on_hook": "Когда на крючке:",
   "tooltip.newfishing.part_when_in_rod": "Когда в удочке:",
-  "tooltip.newfishing.rod_power": " Сила рыбалки: %s"
+  "tooltip.newfishing.rod_power": " Сила рыбалки: %s",
+  "effect.newfishing.sonar": "Сонар",
+  "item.minecraft.potion.effect.sonar": "Зелье сонара",
+  "item.minecraft.splash_potion.effect.sonar": "Взрывное зелье сонара",
+  "item.minecraft.lingering_potion.effect.sonar": "Туманное зелье сонара",
+  "item.minecraft.tipped_arrow.effect.sonar": "Стрела сонара",
+  "message.newfishing.sonar": "Сонар: к крючку плывёт %s",
+  "message.newfishing.sonar_nothing": "Сонар: к крючку плывёт пустота, улова не будет"
 }

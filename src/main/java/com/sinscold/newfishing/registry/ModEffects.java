@@ -24,5 +24,9 @@ public final class ModEffects {
     public static final DeferredHolder<MobEffect, com.sinscold.newfishing.effect.TipsyEffect> TIPSY =
             EFFECTS.register("tipsy", () -> new com.sinscold.newfishing.effect.TipsyEffect(MobEffectCategory.NEUTRAL, 0xE0A040));
 
+    /** «Сонар»: показывает, что на крючке. */
+    public static final DeferredHolder<MobEffect, com.sinscold.newfishing.effect.SonarEffect> SONAR =
+            EFFECTS.register("sonar", () -> new com.sinscold.newfishing.effect.SonarEffect(MobEffectCategory.BENEFICIAL, 0x3FA7D6));
+
     private ModEffects() {}
 }
