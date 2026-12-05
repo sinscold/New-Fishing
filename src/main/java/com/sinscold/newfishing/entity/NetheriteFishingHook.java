@@ -109,11 +109,13 @@ public class NetheriteFishingHook extends FishingHook {
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> TENSION =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.FLOAT);
-    /** Предопределённый улов для зелья сонара: первый предмет и сколько ещё стопок (рисуется только владельцу с эффектом). */
+    /** Предопределённый улов для зелья сонара: первый предмет (название рисуется только владельцу с эффектом). */
     private static final EntityDataAccessor<ItemStack> CATCH =
             SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.ITEM_STACK);
-    private static final EntityDataAccessor<Integer> CATCH_MORE =
-            SynchedEntityData.defineId(NetheriteFishingHook.class, EntityDataSerializers.INT);
+    /** Сколько тиков сонар показывает улов после поклёвки. */
+    public static final int SONAR_SHOW_TICKS = 60;
+    /** Клиент: тик, когда пришёл улов поклёвки (от него отсчитываются 3 секунды показа сонара). */
+    private int catchShownTick = Integer.MIN_VALUE / 2;
 
     private int outOfFluidTime;
     private int nibble;
@@ -208,7 +210,6 @@ public class NetheriteFishingHook extends FishingHook {
         builder.define(FISH_REQ_X, 0.0F);
         builder.define(FISH_REQ_Y, 0.0F);
         builder.define(CATCH, ItemStack.EMPTY);
-        builder.define(CATCH_MORE, 0);
     }
 
     /** Для рендерера: рисовать поплавок с текстурой незеритового крючка. */
@@ -776,21 +777,23 @@ public class NetheriteFishingHook extends FishingHook {
         return this.predictedLoot == null ? List.of() : this.predictedLoot.stream().map(ItemStack::copy).toList();
     }
 
-    /** Для рендерера (сонар): первый предмет предопределённого улова или пустой, если поклёвки нет. */
-    public ItemStack predictedCatch() {
-        return this.getEntityData().get(CATCH);
+    /** Для рендерера (сонар): первый предмет улова, но только первые 3 секунды после поклёвки; иначе пусто. */
+    public ItemStack sonarCatch() {
+        return this.tickCount - this.catchShownTick < SONAR_SHOW_TICKS ? this.getEntityData().get(CATCH) : ItemStack.EMPTY;
     }
 
-    /** Для рендерера (сонар): сколько ещё стопок в улове кроме первой. */
-    public int predictedCatchMore() {
-        return this.getEntityData().get(CATCH_MORE);
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (CATCH.equals(key) && !this.getEntityData().get(CATCH).isEmpty()) {
+            this.catchShownTick = this.tickCount; // поклёвка: время показа считает сам клиент, без проверок на сервере
+        }
     }
 
     /** Сообщает предопределённый улов клиенту (для сонара) и, если у владельца сонар, пишет его над хотбаром. */
     private void showPrediction(Player owner, List<ItemStack> items) {
         List<ItemStack> shown = items.stream().filter(st -> !st.isEmpty()).toList();
         this.getEntityData().set(CATCH, shown.isEmpty() ? ItemStack.EMPTY : shown.get(0).copy());
-        this.getEntityData().set(CATCH_MORE, Math.max(0, shown.size() - 1));
         if (owner != null && owner.hasEffect(com.sinscold.newfishing.registry.ModEffects.SONAR)) {
             owner.displayClientMessage(shown.isEmpty()
                     ? net.minecraft.network.chat.Component.translatable("message.newfishing.sonar_nothing")
@@ -798,14 +801,13 @@ public class NetheriteFishingHook extends FishingHook {
         }
     }
 
-    /** «Треска ×2, Лосось». */
+    /** «Треска, Лосось» (без количества). */
     public static net.minecraft.network.chat.Component describe(List<ItemStack> stacks) {
         net.minecraft.network.chat.MutableComponent text = net.minecraft.network.chat.Component.empty();
         for (int i = 0; i < stacks.size(); i++) {
             if (i > 0) text.append(", ");
             ItemStack stack = stacks.get(i);
             text.append(stack.getHoverName());
-            if (stack.getCount() > 1) text.append(" ×" + stack.getCount());
         }
         return text;
     }
@@ -814,7 +816,6 @@ public class NetheriteFishingHook extends FishingHook {
         this.predictedLoot = null;
         this.predictedFish = false;
         this.getEntityData().set(CATCH, ItemStack.EMPTY);
-        this.getEntityData().set(CATCH_MORE, 0);
     }
 
     /** Будет ли это рыба (то есть полноценный бой), по предопределённому дропу. */

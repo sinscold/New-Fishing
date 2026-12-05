@@ -30,6 +30,10 @@ public final class ModPotions {
     public static final DeferredHolder<Potion, Potion> SONAR =
             POTIONS.register("sonar", () -> new Potion("sonar", new MobEffectInstance(ModEffects.SONAR, 3600)));
 
+    /** Зелье удачи II (3:00): ванильное зелье удачи + светокаменная пыль. Название как у ванильного («luck»), уровень виден по эффекту. */
+    public static final DeferredHolder<Potion, Potion> STRONG_LUCK =
+            POTIONS.register("strong_luck", () -> new Potion("luck", new MobEffectInstance(MobEffects.LUCK, 3600, 1)));
+
     /** Варка: неловкое зелье + потроха пустотной щуки. */
     @SubscribeEvent
     static void onRegisterBrewing(RegisterBrewingRecipesEvent event) {
@@ -39,6 +43,9 @@ public final class ModPotions {
                 net.minecraft.world.item.alchemy.Potions.AWKWARD, st -> st.is(ModItems.LAVACARP.get()), INFERNO));
         event.getBuilder().addRecipe(new com.sinscold.newfishing.item.PotionMixRecipe(
                 INFERNO, st -> st.is(net.minecraft.world.item.Items.REDSTONE), LONG_INFERNO));
+        // зелье удачи + светокаменная пыль = зелье удачи II
+        event.getBuilder().addRecipe(new com.sinscold.newfishing.item.PotionMixRecipe(
+                net.minecraft.world.item.alchemy.Potions.LUCK, st -> st.is(net.minecraft.world.item.Items.GLOWSTONE_DUST), STRONG_LUCK));
     }
 
     private ModPotions() {}

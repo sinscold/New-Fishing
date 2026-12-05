@@ -4,6 +4,7 @@
   "package": "com.sinscold.newfishing.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "LootChanceConditionMixin",
     "LootEntryWeightMixin",
     "LootTableMixin",
     "PigMixin",

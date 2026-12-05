@@ -42,42 +42,25 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         super(context);
     }
 
-    /**
-     * Зелье сонара: над своим поплавком игрок видит заранее выбранный улов (предмет и название), пока рыба подплывает
-     * и пока сидит на крючке.
-     */
-    private void renderSonar(T entity, Player owner, PoseStack poseStack, MultiBufferSource buffer, float partialTicks) {
+    /** Зелье сонара: над своим поплавком игрок видит название улова, только 3 секунды после поклёвки. */
+    private void renderSonar(T entity, Player owner, PoseStack poseStack, MultiBufferSource buffer) {
         Minecraft mc = Minecraft.getInstance();
         if (!(entity instanceof NetheriteFishingHook hook) || owner != mc.player
                 || !mc.player.hasEffect(com.sinscold.newfishing.registry.ModEffects.SONAR)) {
             return;
         }
-        ItemStack stack = hook.predictedCatch();
+        ItemStack stack = hook.sonarCatch();
         if (stack.isEmpty()) return;
-        int light = net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
+        net.minecraft.network.chat.Component label = stack.getHoverName();
         poseStack.pushPose();
-        poseStack.translate(0.0F, 0.75F, 0.0F);
-        poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
-        float bob = Mth.sin((entity.tickCount + partialTicks) * 0.1F) * 0.05F;
-        poseStack.translate(0.0F, bob, 0.0F);
-        // как у брошенных предметов (ThrownItemRenderer): всегда лицом к камере
-        mc.getItemRenderer().renderStatic(stack, net.minecraft.world.item.ItemDisplayContext.GROUND, light,
-                net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, poseStack, buffer, entity.level(), entity.getId());
-        poseStack.popPose();
-
-        // подпись над предметом: «Треска ×2 (+1)»
-        net.minecraft.network.chat.MutableComponent label = stack.getHoverName().copy();
-        if (stack.getCount() > 1) label.append(" ×" + stack.getCount());
-        if (hook.predictedCatchMore() > 0) label.append(" (+" + hook.predictedCatchMore() + ")");
-        poseStack.pushPose();
-        poseStack.translate(0.0F, 1.15F, 0.0F);
+        poseStack.translate(0.0F, 0.5F, 0.0F); // сразу над поплавком
         poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
         poseStack.scale(0.025F, -0.025F, 0.025F);
         net.minecraft.client.gui.Font font = this.getFont();
         float x = -font.width(label) / 2.0F;
         int background = (int) (mc.options.getBackgroundOpacity(0.25F) * 255.0F) << 24;
         font.drawInBatch(label, x, 0.0F, 0xFF7FD4FF, false, poseStack.last().pose(), buffer,
-                net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, background, light);
+                net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, background, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
         poseStack.popPose();
     }
 
@@ -115,7 +98,7 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         this.renderPixelLine(poseStack, buffer, dx, dy, dz, cameraRel, packedLight, this.lineColor(entity),
                 entity instanceof NetheriteFishingHook fightHook && fightHook.isFighting());
         poseStack.popPose();
-        this.renderSonar(entity, player, poseStack, buffer, partialTicks);
+        this.renderSonar(entity, player, poseStack, buffer);
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
     }
 

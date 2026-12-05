@@ -20,8 +20,9 @@ import com.sinscold.newfishing.registry.ModTags;
 /**
  * Эффект «Удача» (в ванили почти ничего не делает) переработан:
  * <ul>
- * <li>рыбалка: улов-рыба может прийти по 2 (уровень I) или до 3 (уровень II) за раз, шанс ящика вместо улова выше
- * ({@link #crateBonus}, +2,5% за уровень);</li>
+ * <li>рыбалка: с шансом 46,7% улов-рыба приходит по 2 (уровень I) или по 3 (уровень II) за раз, шанс ящика вместо
+ * улова выше ({@link #crateBonus}, +2,5% за уровень);</li>
+ * <li>блоки и мобы: больше дропа ({@link #moreDrops}) и +2,5% за уровень к редкому дропу ({@link #luckyChance});</li>
  * <li>сундуки и ящики мода: при раскрытии лута редкие записи таблицы выпадают чаще (веса записей «сглаживаются»,
  * см. {@link #flattenWeight} и LootEntryWeightMixin), плюс с шансом 2,5% за уровень добавляется ещё один редкий предмет
  * (LuckyChestModifier).</li>
@@ -29,10 +30,10 @@ import com.sinscold.newfishing.registry.ModTags;
  * Уровень эффекта = amplifier + 1. Зелье удачи даёт уровень I, уровень II только командой.
  */
 public final class LuckBonus {
-    /** Шанс получить больше рыбы: уровень I — 30% на 2 рыбы; уровень II и выше — 25% на 3 рыбы, иначе 35% на 2. */
-    private static final double DOUBLE_FISH_CHANCE_1 = 0.30;
-    private static final double TRIPLE_FISH_CHANCE_2 = 0.25;
-    private static final double DOUBLE_FISH_CHANCE_2 = 0.35;
+    /** Шанс получить больше рыбы: 46,7%; уровень I — 2 рыбы, уровень II и выше — 3 рыбы. */
+    private static final double MORE_FISH_CHANCE = 0.467;
+    /** Блоки и мобы: шанс, что стопка дропа станет на 1 больше, за уровень (I 25%, II 50%). */
+    private static final double MORE_DROPS_PER_LEVEL = 0.25;
     /** Прибавка к шансу ящика (рыбалка) и редкого предмета (сундуки) за уровень. */
     private static final double RARE_CHANCE_PER_LEVEL = 0.025;
     private static final int MAX_LEVEL = 4;
@@ -62,16 +63,8 @@ public final class LuckBonus {
         if (level <= 0) return;
         for (ItemStack stack : items) {
             if (!isFish(stack)) continue;
-            double roll = random.nextDouble();
-            int count = 1;
-            if (level == 1) {
-                if (roll < DOUBLE_FISH_CHANCE_1) count = 2;
-            } else if (roll < TRIPLE_FISH_CHANCE_2) {
-                count = 3;
-            } else if (roll < TRIPLE_FISH_CHANCE_2 + DOUBLE_FISH_CHANCE_2) {
-                count = 2;
-            }
-            if (count > 1) {
+            if (random.nextDouble() < MORE_FISH_CHANCE) {
+                int count = Math.min(3, level + 1);
                 stack.setCount(Math.min(stack.getMaxStackSize(), stack.getCount() * count));
             }
         }
@@ -91,6 +84,38 @@ public final class LuckBonus {
         if (!(entity instanceof Player player)) return 0;
         if (context.hasParam(LootContextParams.BLOCK_STATE) || context.hasParam(LootContextParams.DAMAGE_SOURCE)) return 0;
         return level(player);
+    }
+
+    /**
+     * Уровень удачи для дропа с блока (ломает игрок) или моба (убил игрок). Используется GLM LuckyDropsModifier (больше
+     * дропа) и LootChanceConditionMixin (+2,5% за уровень к шансовым условиям — редкий дроп: железо с зомби, черепа,
+     * яблоки и саженцы с листвы, кремень с гравия и т.п.).
+     */
+    public static int dropLevel(LootContext context) {
+        if (context.hasParam(LootContextParams.BLOCK_STATE)) {
+            return context.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof Player player ? level(player) : 0;
+        }
+        if (context.hasParam(LootContextParams.DAMAGE_SOURCE)) {
+            return level(context.getParamOrNull(LootContextParams.LAST_DAMAGE_PLAYER));
+        }
+        return 0;
+    }
+
+    /** Больше дропа: каждая стопка с шансом 25% за уровень становится на 1 больше. Сами блоки (булыжник, доски) не размножаются. */
+    public static void moreDrops(List<ItemStack> items, int level, RandomSource random) {
+        double chance = Math.min(1.0, level * MORE_DROPS_PER_LEVEL);
+        for (ItemStack stack : items) {
+            if (stack.isEmpty() || stack.getMaxStackSize() == 1 || stack.getCount() >= stack.getMaxStackSize()) continue;
+            if (stack.getItem() instanceof net.minecraft.world.item.BlockItem
+                    && !(stack.getItem() instanceof net.minecraft.world.item.ItemNameBlockItem)) continue; // семена, морковь — можно
+            if (random.nextDouble() < chance) stack.grow(1);
+        }
+    }
+
+    /** Шансовое условие под удачей: с вероятностью 2,5% за уровень срабатывает сразу (иначе проверяется как обычно). */
+    public static boolean luckyChance(LootContext context) {
+        int level = dropLevel(context);
+        return level > 0 && context.getRandom().nextDouble() < crateBonus(level);
     }
 
     /** Вызывается LootTableMixin в начале и конце раскрытия таблицы. */

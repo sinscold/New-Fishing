@@ -64,6 +64,8 @@ public final class ModCreativeTabs {
                         output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.INFERNO));
                         output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.LONG_INFERNO));
                         output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.SONAR));
+                        output.accept(PotionContents.createItemStack(Items.POTION, net.minecraft.world.item.alchemy.Potions.LUCK));
+                        output.accept(PotionContents.createItemStack(Items.POTION, ModPotions.STRONG_LUCK));
                     }).build());
 
     /** Ящик пива лежит ещё и в ванильной вкладке «Еда и напитки». */

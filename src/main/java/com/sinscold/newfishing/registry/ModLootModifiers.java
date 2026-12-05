@@ -19,5 +19,8 @@ public final class ModLootModifiers {
     public static final DeferredHolder<MapCodec<? extends IGlobalLootModifier>, MapCodec<com.sinscold.newfishing.loot.LuckyChestModifier>> LUCKY_CHEST =
             LOOT_MODIFIERS.register("lucky_chest", () -> com.sinscold.newfishing.loot.LuckyChestModifier.CODEC);
 
+    public static final DeferredHolder<MapCodec<? extends IGlobalLootModifier>, MapCodec<com.sinscold.newfishing.loot.LuckyDropsModifier>> LUCKY_DROPS =
+            LOOT_MODIFIERS.register("lucky_drops", () -> com.sinscold.newfishing.loot.LuckyDropsModifier.CODEC);
+
     private ModLootModifiers() {}
 }
