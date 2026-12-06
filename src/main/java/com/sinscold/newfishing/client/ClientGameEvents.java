@@ -31,6 +31,14 @@ public final class ClientGameEvents {
             tooltip.add(afterMainHandBlock(tooltip), line);
             return;
         }
+        if (stack.is(com.sinscold.newfishing.registry.ModItems.IRON_FISHING_ROD.get())) {
+            // встроенная сумка для наживки: +1, эффекты игрока не действуют (рыбачит раздатчик)
+            double power = com.sinscold.newfishing.item.FishingScore.score(null, stack, true);
+            tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.newfishing.iron_rod_hint").withStyle(net.minecraft.ChatFormatting.GRAY));
+            tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.newfishing.rod_power",
+                    com.sinscold.newfishing.item.FishingScore.format(power)).withStyle(net.minecraft.ChatFormatting.DARK_GREEN));
+            return;
+        }
         String header;
         if (RodMods.isBait(stack)) {
             header = "tooltip.newfishing.bait_when_on_hook";
@@ -75,7 +83,7 @@ public final class ClientGameEvents {
                     com.sinscold.newfishing.item.BaitBag.contents(event.getItemStack()))));
             return;
         }
-        if (!event.getItemStack().is(Items.FISHING_ROD)) return;
+        if (!RodMods.isRod(event.getItemStack())) return;
         // сразу под названием
         int index = Math.min(1, event.getTooltipElements().size());
         event.getTooltipElements().add(index, Either.right(RodMods.get(event.getItemStack())));

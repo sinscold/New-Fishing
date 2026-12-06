@@ -70,6 +70,9 @@ public class ClientRodModsTooltip implements ClientTooltipComponent {
         drawSlot(graphics, LINE_SLOT, mods.line(), x + LINE_X, y + 1 + SLOT_Y);
         drawSlot(graphics, HOOK_SLOT, mods.hook(), x + HOOK_X, y + 1 + SLOT_Y);
         drawSlot(graphics, BAIT_SLOT, mods.bait(), x + BAIT_X, y + 1 + SLOT_Y);
+        if (mods.bait().getCount() > 1) {
+            graphics.renderItemDecorations(font, mods.bait(), x + BAIT_X, y + 1 + SLOT_Y); // стопка наживки в железной удочке
+        }
     }
 
     private static void drawSlot(GuiGraphics graphics, ResourceLocation emptyIcon, ItemStack stack, int x, int y) {

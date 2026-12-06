@@ -57,9 +57,24 @@ public record RodMods(ItemStack line, ItemStack hook, ItemStack bait) implements
         return stack.is(ModTags.ROD_LINES);
     }
 
-    /** Подходит ли предмет для слота крючка: крючок или морковка/гриб на палке. */
+    /** Подходит ли предмет для слота крючка обычной удочки: крючок (кроме механического) или морковка/гриб на палке. */
     public static boolean isHookSlotItem(ItemStack stack) {
-        return stack.is(ModTags.ROD_HOOKS) || stack.is(ModTags.ROD_RIDING_STICKS);
+        return (stack.is(ModTags.ROD_HOOKS) && !stack.is(ModItems.MECHANICAL_HOOK.get())) || stack.is(ModTags.ROD_RIDING_STICKS);
+    }
+
+    /** Слот крючка железной удочки с приводом: любой крючок (рыбачит она только с механическим). */
+    public static boolean isIronRodHookItem(ItemStack stack) {
+        return stack.is(ModTags.ROD_HOOKS);
+    }
+
+    /** Удочка со слотами деталей: обычная или железная с приводом. */
+    public static boolean isRod(ItemStack stack) {
+        return stack.is(Items.FISHING_ROD) || stack.is(ModItems.IRON_FISHING_ROD.get());
+    }
+
+    /** Может ли железная удочка рыбачить в раздатчике: есть леска и механический поплавок. */
+    public boolean canAutoFish() {
+        return hasLine() && hook.is(ModItems.MECHANICAL_HOOK.get());
     }
 
     /** Подходит ли предмет для слота наживки (тег `newfishing:rod_baits`). */

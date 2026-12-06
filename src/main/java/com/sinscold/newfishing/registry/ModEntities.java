@@ -26,6 +26,16 @@ public final class ModEntities {
                     .updateInterval(1) // позиция каждый тик: в бою поплавок быстро ходит, след и улов должны совпадать с ним
                     .build("netherite_fishing_hook"));
 
+    /** Поплавок железной удочки с приводом (забрасывает раздатчик). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.sinscold.newfishing.entity.AutoFishingHook>> AUTO_FISHING_HOOK =
+            ENTITIES.register("auto_fishing_hook", () -> EntityType.Builder.<com.sinscold.newfishing.entity.AutoFishingHook>of(com.sinscold.newfishing.entity.AutoFishingHook::new, MobCategory.MISC)
+                    .noSave()
+                    .noSummon()
+                    .sized(0.25F, 0.25F)
+                    .clientTrackingRange(4)
+                    .updateInterval(1)
+                    .build("auto_fishing_hook"));
+
     /** Брошенное слепое око. */
     public static final DeferredHolder<EntityType<?>, EntityType<BlindEye>> BLIND_EYE =
             ENTITIES.register("blind_eye", () -> EntityType.Builder.<BlindEye>of(BlindEye::new, MobCategory.MISC)

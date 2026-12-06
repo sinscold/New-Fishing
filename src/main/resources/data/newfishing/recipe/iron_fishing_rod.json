@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:mod_loaded", "modid": "curios" }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "tools",
+  "ingredients": [
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "newfishing:bait_bag" },
+    { "item": "minecraft:repeater" }
+  ],
+  "result": {
+    "count": 1,
+    "id": "newfishing:iron_fishing_rod"
+  }
+}

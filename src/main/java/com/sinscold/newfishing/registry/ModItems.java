@@ -74,6 +74,12 @@ public final class ModItems {
             new Item.Properties().rarity(Rarity.RARE));
     public static final DeferredItem<Item> PINK_PEARL_HOOK = ITEMS.registerSimpleItem("pink_pearl_hook",
             new Item.Properties().rarity(Rarity.EPIC));
+    /** Механический поплавок (эндер-поплавок + редстоун + редстоуновый факел): обязателен для железной удочки с приводом. */
+    public static final DeferredItem<Item> MECHANICAL_HOOK = ITEMS.registerSimpleItem("mechanical_hook",
+            new Item.Properties().rarity(Rarity.UNCOMMON));
+    /** Железная удочка с приводом: рыбачит только в раздатчике (AutoFishingHook). */
+    public static final DeferredItem<Item> IRON_FISHING_ROD = ITEMS.register("iron_fishing_rod",
+            () -> new com.sinscold.newfishing.item.IronFishingRodItem(new Item.Properties().stacksTo(1).durability(500)));
     public static final DeferredItem<Item> PHANTOM_LINE = ITEMS.registerSimpleItem("phantom_line");
     public static final DeferredItem<Item> NETHERITE_LINE = ITEMS.registerSimpleItem("netherite_line",
             new Item.Properties().fireResistant().rarity(Rarity.UNCOMMON));

@@ -50,6 +50,7 @@ public final class FishingScore {
                     Map.entry(ModItems.NETHERITE_HOOK.get(), 2.0),
                     Map.entry(ModItems.NETHERITE_LINE.get(), 2.0),
                     Map.entry(ModItems.ENDER_HOOK.get(), 3.0),
+                    Map.entry(ModItems.MECHANICAL_HOOK.get(), 3.0),
                     Map.entry(ModItems.WHITE_PEARL_HOOK.get(), 2.0),
                     Map.entry(ModItems.BLACK_PEARL_HOOK.get(), 2.0),
                     Map.entry(ModItems.PINK_PEARL_HOOK.get(), 2.0),

@@ -1,0 +1,21 @@
+package com.sinscold.newfishing.event;
+
+import com.sinscold.newfishing.NewFishing;
+import com.sinscold.newfishing.item.IronRodDispenseBehavior;
+import com.sinscold.newfishing.registry.ModItems;
+
+import net.minecraft.world.level.block.DispenserBlock;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+
+/** Железная удочка с приводом работает в раздатчике. */
+@EventBusSubscriber(modid = NewFishing.MODID, bus = EventBusSubscriber.Bus.MOD)
+public final class AutoFishingSetup {
+    @SubscribeEvent
+    static void onCommonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> DispenserBlock.registerBehavior(ModItems.IRON_FISHING_ROD.get(), new IronRodDispenseBehavior()));
+    }
+
+    private AutoFishingSetup() {}
+}

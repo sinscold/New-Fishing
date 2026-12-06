@@ -141,5 +141,10 @@
   "item.newfishing.pink_pearl_hook": "Pink Pearl Hook",
   "tooltip.newfishing.pearl_hook": "+%s%% Luck while fishing",
   "death.attack.newfishing.inferno_burn": "%1$s was burned by Inferno",
-  "death.attack.newfishing.inferno_burn.player": "%1$s was burned by %2$s's Inferno"
+  "death.attack.newfishing.inferno_burn.player": "%1$s was burned by %2$s's Inferno",
+  "item.newfishing.iron_fishing_rod": "Iron Powered Fishing Rod",
+  "item.newfishing.mechanical_hook": "Mechanical Bobber",
+  "entity.newfishing.auto_fishing_hook": "Mechanical Bobber",
+  "tooltip.newfishing.iron_rod_hint": "Works in a dispenser: a redstone signal casts and reels in",
+  "message.newfishing.iron_rod_hands": "This rod only works in a dispenser"
 }

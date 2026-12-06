@@ -103,7 +103,11 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
 
     /** Палитра лески: тёмный, полутон, светлый (цвета от Синса; для незеритовой и фантомной светлый подобран по их оттенку). */
     private int[] lineColor(T entity) {
-        int kind = entity instanceof NetheriteFishingHook hook ? hook.lineColorKind() : 0;
+        return palette(entity instanceof NetheriteFishingHook hook ? hook.lineColorKind() : 0);
+    }
+
+    /** Палитра по виду лески: 0 обычная, 1 незеритовая, 2 фантомная. */
+    static int[] palette(int kind) {
         return switch (kind) {
             case 1 -> new int[]{0xFF5A3D37, 0xFF654740, 0xFF7C5C52}; // незеритовая
             case 2 -> new int[]{0xFFA99B87, 0xFFC3B9A1, 0xFFE4DDCB}; // фантомная
@@ -130,7 +134,7 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
      * провисания растеризуется по клеткам, получается ступенчатая лесенка. Все квадратики копланарны, поэтому нет
      * разрывов от разной глубины. Оттенок слегка меняется от клетки к клетке.
      */
-    private void renderPixelLine(PoseStack poseStack, MultiBufferSource buffer, float dx, float dy, float dz, Vec3 camRel, int light, int[] palette, boolean straight) {
+    static void renderPixelLine(PoseStack poseStack, MultiBufferSource buffer, float dx, float dy, float dz, Vec3 camRel, int light, int[] palette, boolean straight) {
         org.joml.Vector3f chord = new org.joml.Vector3f(dx, dy, dz);
         float length = chord.length();
         if (length < 1.0E-3F) {

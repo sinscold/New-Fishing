@@ -22,6 +22,7 @@ public final class ModCreativeTabs {
                     .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
                     .icon(() -> ModItems.LAVACARP.get().getDefaultInstance())
                     .displayItems((parameters, output) -> {
+                        output.accept(ModItems.IRON_FISHING_ROD.get());
                         output.accept(ModItems.FISHING_LINE.get());
                         output.accept(ModItems.FISHING_HOOK.get());
                         output.accept(ModItems.NETHERITE_HOOK.get());
@@ -44,6 +45,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.EATEN_JUNGLE_LOG.get());
                         output.accept(ModItems.BLIND_EYE.get());
                         output.accept(ModItems.ENDER_HOOK.get());
+                        output.accept(ModItems.MECHANICAL_HOOK.get());
                         output.accept(ModItems.SEA_URCHIN.get());
                         output.accept(ModItems.OYSTER.get());
                         output.accept(ModItems.MUSSEL_MEAT.get());

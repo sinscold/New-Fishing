@@ -53,6 +53,7 @@ public final class ClientModEvents {
         event.registerEntityRenderer(net.minecraft.world.entity.EntityType.FISHING_BOBBER, BobberRenderer::new);
         event.registerEntityRenderer(ModEntities.BLIND_EYE.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         event.registerEntityRenderer(ModEntities.RETURN_PORTAL.get(), ReturnPortalRenderer::new);
+        event.registerEntityRenderer(ModEntities.AUTO_FISHING_HOOK.get(), AutoHookRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRATE.get(), CrateRenderer::new);
     }
 

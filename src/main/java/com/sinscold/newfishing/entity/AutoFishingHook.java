@@ -1,0 +1,363 @@
+package com.sinscold.newfishing.entity;
+
+import java.util.List;
+
+import com.sinscold.newfishing.NewFishing;
+import com.sinscold.newfishing.item.FishingScore;
+import com.sinscold.newfishing.item.RodMods;
+import com.sinscold.newfishing.registry.ModEntities;
+import com.sinscold.newfishing.registry.ModItems;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Поплавок железной удочки с приводом: его выплёвывает раздатчик по сигналу редстоуна (IronRodDispenseBehavior).
+ * Мини-игры нет: когда рыба клюнет и потянет поплавок, раздатчик сам вытаскивает его, а улов летит по дуге
+ * в блок перед раздатчиком. Снова поплавок сам не забрасывается — нужен новый сигнал (сигнал при закинутом поплавке сматывает его).
+ * Ловит только с механическим поплавком: в воде Верхнего мира и Края и в пустоте Края (там нужна фантомная леска).
+ * В Незере не ловит (раздатчик там удочку не забрасывает), в лаве поплавок сгорает.
+ * Удочка остаётся в раздатчике (слот запоминается); раз в 20 тиков проверяется, что раздатчик и удочка на месте.
+ */
+public class AutoFishingHook extends Entity {
+    /** Раздатчик и его направление: от его лицевой грани рисуется леска. */
+    private static final EntityDataAccessor<BlockPos> SOURCE =
+            SynchedEntityData.defineId(AutoFishingHook.class, EntityDataSerializers.BLOCK_POS);
+    private static final EntityDataAccessor<Integer> FACING =
+            SynchedEntityData.defineId(AutoFishingHook.class, EntityDataSerializers.INT);
+    /** Вид лески для цвета: 0 обычная, 1 незеритовая, 2 фантомная. */
+    private static final EntityDataAccessor<Integer> LINE_KIND =
+            SynchedEntityData.defineId(AutoFishingHook.class, EntityDataSerializers.INT);
+
+    /** Дальше этого от раздатчика леска не тянется: поплавок сматывается. */
+    public static final double MAX_LINE = 32.0;
+    private static final int WATER_LURE_MIN = 100;
+    private static final int WATER_LURE_MAX = 600;
+    private static final int VOID_LURE_MIN = 300;
+    private static final int VOID_LURE_MAX = 1000;
+    private static final int HOOKED_MIN = 20;
+    private static final int HOOKED_MAX = 80;
+    /** Сколько тиков рыба тянет поплавок перед тем, как раздатчик его вытащит. */
+    private static final int PULL_TICKS = 10;
+    private static final float BAIT_USE_CHANCE = 1.0F / 3.0F;
+    /** Проверка раздатчика, удочки и наживки — не каждый тик. */
+    private static final int CHECK_INTERVAL = 20;
+
+    private int slot = -1;
+    private float lootLuck;
+    private double waitFactor = 1.0;
+    private boolean baitWorks;
+    private boolean phantomLine;
+    private boolean flying = true;
+    private int timeUntilLured;
+    private int timeUntilHooked;
+    private int pullTicks;
+    private float fishAngle;
+    private ResourceKey<LootTable> biteTable;
+
+    public AutoFishingHook(EntityType<? extends AutoFishingHook> type, Level level) {
+        super(type, level);
+        this.noCulling = true; // леска видна, даже если сам поплавок вне экрана
+    }
+
+    /** Раздатчик забрасывает поплавок: из центра лицевой грани по направлению раздатчика, горизонтально — с дугой вверх. */
+    public static AutoFishingHook launch(ServerLevel level, BlockPos source, Direction facing, int slot, ItemStack rod) {
+        AutoFishingHook hook = new AutoFishingHook(ModEntities.AUTO_FISHING_HOOK.get(), level);
+        RodMods mods = RodMods.get(rod);
+        hook.slot = slot;
+        hook.getEntityData().set(SOURCE, source);
+        hook.getEntityData().set(FACING, facing.get3DDataValue());
+        hook.getEntityData().set(LINE_KIND, mods.hasPhantomLine() ? 2 : mods.hasNetheriteLine() ? 1 : 0);
+        hook.readRod(rod);
+        Vec3 start = Vec3.atCenterOf(source).add(facing.getStepX() * 0.7, facing.getStepY() * 0.7 - 0.125, facing.getStepZ() * 0.7);
+        hook.moveTo(start.x, start.y, start.z, 0.0F, 0.0F);
+        Vec3 motion = facing.getAxis().isHorizontal()
+                ? new Vec3(facing.getStepX() * 0.65, 0.3, facing.getStepZ() * 0.65)
+                : new Vec3(0.0, facing.getStepY() > 0 ? 0.8 : -0.2, 0.0);
+        motion = motion.add(level.random.triangle(0.0, 0.03), level.random.triangle(0.0, 0.03), level.random.triangle(0.0, 0.03));
+        hook.setDeltaMovement(motion);
+        return hook;
+    }
+
+    /** Очки рыбалки и наживка из удочки (при забросе и при периодической проверке). Встроенная сумка даёт +1 очко. */
+    private void readRod(ItemStack rod) {
+        RodMods mods = RodMods.get(rod);
+        double score = FishingScore.score(null, rod, true);
+        this.lootLuck = FishingScore.lootLuck(score);
+        this.waitFactor = FishingScore.waitFactor(score);
+        this.baitWorks = FishingScore.baitWorks(mods.bait(), this.level());
+        this.phantomLine = mods.hasPhantomLine();
+    }
+
+    public BlockPos source() {
+        return this.getEntityData().get(SOURCE);
+    }
+
+    public Direction facing() {
+        return Direction.from3DDataValue(this.getEntityData().get(FACING));
+    }
+
+    public int lineColorKind() {
+        return this.getEntityData().get(LINE_KIND);
+    }
+
+    /** Точка, откуда идёт леска: центр лицевой грани раздатчика. */
+    public Vec3 lineStart() {
+        Direction facing = this.facing();
+        return Vec3.atCenterOf(this.source()).add(facing.getStepX() * 0.5, facing.getStepY() * 0.5, facing.getStepZ() * 0.5);
+    }
+
+    /** Поплавок, заброшенный этим раздатчиком, или null. Ищется только по сигналу редстоуна. */
+    public static AutoFishingHook find(ServerLevel level, BlockPos source) {
+        List<AutoFishingHook> hooks = level.getEntitiesOfClass(AutoFishingHook.class, new AABB(source).inflate(MAX_LINE + 8.0),
+                hook -> hook.source().equals(source) && !hook.isRemoved());
+        return hooks.isEmpty() ? null : hooks.get(0);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(SOURCE, BlockPos.ZERO);
+        builder.define(FACING, Direction.NORTH.get3DDataValue());
+        builder.define(LINE_KIND, 0);
+    }
+
+    /** Удочка в запомненном слоте раздатчика, если раздатчик и удочка на месте и в ней механический поплавок и леска. */
+    private ItemStack rodInDispenser() {
+        BlockPos source = this.source();
+        if (!this.level().isLoaded(source) || !(this.level().getBlockState(source).getBlock() instanceof DispenserBlock)) return ItemStack.EMPTY;
+        if (!(this.level().getBlockEntity(source) instanceof DispenserBlockEntity dispenser)) return ItemStack.EMPTY;
+        if (this.slot < 0 || this.slot >= dispenser.getContainerSize()) return ItemStack.EMPTY;
+        ItemStack rod = dispenser.getItem(this.slot);
+        return rod.is(ModItems.IRON_FISHING_ROD.get()) && RodMods.get(rod).canAutoFish() ? rod : ItemStack.EMPTY;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide) {
+            return; // положение приходит с сервера каждый тик
+        }
+        if (this.tickCount % CHECK_INTERVAL == 0) {
+            ItemStack rod = this.rodInDispenser();
+            if (rod.isEmpty() || this.position().distanceTo(this.lineStart()) > MAX_LINE) {
+                this.discard(); // раздатчик сломали, удочку забрали или поплавок унесло слишком далеко
+                return;
+            }
+            this.readRod(rod); // наживку могли подложить во время рыбалки
+        }
+
+        BlockPos pos = this.blockPosition();
+        FluidState fluid = this.level().getFluidState(pos);
+        boolean inFluid = !fluid.isEmpty();
+        // механический поплавок сделан из эндер-поплавка: в пустоте Края он тоже повисает
+        boolean inVoid = !inFluid && this.level().dimension() == Level.END && this.getY() <= NetheriteFishingHook.VOID_MAX_Y;
+        boolean floating = inFluid || inVoid;
+
+        if (inFluid && fluid.is(FluidTags.LAVA)) {
+            // механический поплавок лаву не выдерживает
+            ServerLevel server = (ServerLevel) this.level();
+            server.sendParticles(ParticleTypes.LAVA, this.getX(), this.getY() + 0.2, this.getZ(), 6, 0.1, 0.1, 0.1, 0.0);
+            this.playSound(SoundEvents.LAVA_EXTINGUISH, 0.6F, 1.0F);
+            this.discard();
+            return;
+        }
+
+        Vec3 motion = this.getDeltaMovement();
+        if (this.flying) {
+            if (floating) {
+                this.setDeltaMovement(motion.multiply(0.3, 0.2, 0.3));
+                this.flying = false;
+            }
+        } else if (inVoid) {
+            this.setDeltaMovement(motion.x * 0.8, motion.y * 0.6, motion.z * 0.8);
+        } else if (inFluid) {
+            // плавучесть: держимся у поверхности жидкости
+            int topY = pos.getY();
+            while (topY - pos.getY() < 16 && this.level().getFluidState(new BlockPos(pos.getX(), topY + 1, pos.getZ())).getType().isSame(fluid.getType())) {
+                topY++;
+            }
+            BlockPos topPos = new BlockPos(pos.getX(), topY, pos.getZ());
+            double surface = topY + this.level().getFluidState(topPos).getHeight(this.level(), topPos);
+            double d0 = this.getY() + motion.y - surface;
+            if (Math.abs(d0) < 0.01) d0 += Math.signum(d0) * 0.1;
+            double vy = motion.y - d0 * this.random.nextFloat() * 0.2;
+            if (d0 < -0.3) vy += Math.min(0.08, -d0 * 0.1);
+            this.setDeltaMovement(motion.x * 0.9, vy, motion.z * 0.9);
+        } else {
+            this.setDeltaMovement(motion.x * 0.9, motion.y, motion.z * 0.9);
+        }
+
+        if (!this.flying && floating) {
+            ResourceKey<LootTable> table = inVoid ? (this.phantomLine ? NetheriteFishingHook.VOID_FISHING : null)
+                    : fluid.is(FluidTags.WATER) && this.level().dimension() != Level.NETHER ? BuiltInLootTables.FISHING : null;
+            if (table != null && this.catchingFish(inVoid, table)) {
+                return;
+            }
+        }
+
+        if (!floating) {
+            this.setDeltaMovement(this.getDeltaMovement().add(0.0, -0.03, 0.0));
+        }
+        this.move(MoverType.SELF, this.getDeltaMovement());
+        if (this.flying && (this.onGround() || this.horizontalCollision)) {
+            this.setDeltaMovement(Vec3.ZERO);
+        }
+        this.setDeltaMovement(this.getDeltaMovement().scale(0.92));
+        if (inVoid && !this.flying && this.getY() < NetheriteFishingHook.VOID_MIN_Y + 0.5) {
+            this.setPos(this.getX(), NetheriteFishingHook.VOID_MIN_Y + 0.5, this.getZ());
+        }
+    }
+
+    /** Ожидание, подход рыбы, поклёвка и автоматическое вытаскивание. Возвращает true, если поплавок убран. */
+    private boolean catchingFish(boolean inVoid, ResourceKey<LootTable> table) {
+        ServerLevel level = (ServerLevel) this.level();
+        if (this.pullTicks > 0) {
+            // рыба тянет поплавок вниз; потом раздатчик подсекает сам
+            this.setDeltaMovement(this.getDeltaMovement().add(0.0, -0.06, 0.0));
+            if (--this.pullTicks <= 0) {
+                this.landCatch();
+                return true;
+            }
+        } else if (this.timeUntilHooked > 0) {
+            this.timeUntilHooked--;
+            if (this.timeUntilHooked > 0) {
+                this.fishAngle += (float) this.random.triangle(0.0, 9.188);
+                float angle = this.fishAngle * ((float) Math.PI / 180F);
+                double px = this.getX() + Mth.sin(angle) * this.timeUntilHooked * 0.1F;
+                double pz = this.getZ() + Mth.cos(angle) * this.timeUntilHooked * 0.1F;
+                if (inVoid) {
+                    level.sendParticles(ParticleTypes.PORTAL, px, this.getY(), pz, 2, 0.05, 0.05, 0.05, 0.1);
+                } else {
+                    double py = Mth.floor(this.getY()) + 1.0;
+                    if (!level.getFluidState(BlockPos.containing(px, py - 1.0, pz)).isEmpty()) {
+                        level.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, Mth.cos(angle) * 0.04, 0.01, -Mth.sin(angle) * 0.04, 1.0);
+                    }
+                }
+            } else {
+                // поклёвка
+                double y = this.getY() + 0.5;
+                if (inVoid) {
+                    this.playSound(SoundEvents.ENDER_EYE_DEATH, 1.0F, 1.0F);
+                    level.sendParticles(ParticleTypes.END_ROD, this.getX(), y, this.getZ(), 16, 0.3, 0.3, 0.3, 0.1);
+                } else {
+                    this.playSound(SoundEvents.FISHING_BOBBER_SPLASH, 0.25F, 1.0F + (this.random.nextFloat() - this.random.nextFloat()) * 0.4F);
+                    level.sendParticles(ParticleTypes.BUBBLE, this.getX(), y, this.getZ(), 6, 0.25, 0.0, 0.25, 0.2);
+                    level.sendParticles(ParticleTypes.FISHING, this.getX(), y, this.getZ(), 6, 0.25, 0.0, 0.25, 0.2);
+                }
+                this.biteTable = table;
+                this.pullTicks = PULL_TICKS;
+            }
+        } else if (this.timeUntilLured > 0) {
+            if (--this.timeUntilLured <= 0) {
+                this.fishAngle = Mth.nextFloat(this.random, 0.0F, 360.0F);
+                this.timeUntilHooked = Mth.nextInt(this.random, HOOKED_MIN, HOOKED_MAX);
+            }
+        } else if (this.baitWorks) {
+            // без подходящей наживки рыба не подплывает
+            int min = inVoid ? VOID_LURE_MIN : WATER_LURE_MIN;
+            int max = inVoid ? VOID_LURE_MAX : WATER_LURE_MAX;
+            this.timeUntilLured = Math.max(10, (int) (Mth.nextInt(this.random, min, max) * this.waitFactor));
+        }
+        return false;
+    }
+
+    /** Улов летит по дуге в блок перед раздатчиком, удочка теряет 1 прочность, наживка тратится с шансом 1 к 3. */
+    private void landCatch() {
+        ServerLevel level = (ServerLevel) this.level();
+        ItemStack rod = this.rodInDispenser();
+        if (rod.isEmpty() || this.biteTable == null) {
+            this.discard();
+            return;
+        }
+        LootParams params = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, this.position())
+                .withParameter(LootContextParams.TOOL, rod)
+                .withParameter(LootContextParams.THIS_ENTITY, this)
+                .withLuck(this.lootLuck)
+                .create(LootContextParamSets.FISHING);
+        List<ItemStack> items = level.getServer().reloadableRegistries().getLootTable(this.biteTable).getRandomItems(params);
+        BlockPos front = this.source().relative(this.facing());
+        Vec3 target = new Vec3(front.getX() + 0.5, front.getY() + 0.25, front.getZ() + 0.5);
+        for (ItemStack stack : items) {
+            ItemEntity item = new ItemEntity(level, this.getX(), this.getY() + 0.5, this.getZ(), stack);
+            item.setDeltaMovement(throwVelocity(item.position(), target));
+            level.addFreshEntity(item);
+        }
+        level.addFreshEntity(new ExperienceOrb(level, target.x, target.y, target.z, this.random.nextInt(6) + 1));
+        NewFishing.LOGGER.debug("Автоудочка в {}: улов {}", this.source(), items);
+
+        // наживка и прочность
+        RodMods mods = RodMods.get(rod);
+        if (mods.hasBait() && this.random.nextFloat() < BAIT_USE_CHANCE) {
+            ItemStack bait = mods.bait().copy();
+            bait.shrink(1);
+            RodMods.set(rod, mods.withBait(bait));
+        }
+        rod.hurtAndBreak(1, level, (net.minecraft.server.level.ServerPlayer) null, item -> {});
+        if (level.getBlockEntity(this.source()) instanceof DispenserBlockEntity dispenser) {
+            dispenser.setChanged();
+        }
+        Vec3 start = this.lineStart();
+        level.playSound(null, start.x, start.y, start.z, SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.BLOCKS, 1.0F,
+                0.4F / (this.random.nextFloat() * 0.4F + 0.8F));
+        this.discard();
+    }
+
+    /**
+     * Начальная скорость предмета, чтобы он прилетел в target. Предмет каждый тик: скорость.y −= 0,04, сдвиг, скорость × 0,98.
+     * За T тиков: по горизонтали сдвиг = v·S, по вертикали = v·S − 2·(T − 0,98·S), где S = (1 − 0,98^T) / 0,02.
+     */
+    private static Vec3 throwVelocity(Vec3 from, Vec3 target) {
+        Vec3 delta = target.subtract(from);
+        int ticks = Mth.clamp((int) (delta.horizontalDistance() * 1.2) + 10, 12, 50);
+        double s = (1.0 - Math.pow(0.98, ticks)) / 0.02;
+        double vy = (delta.y + 2.0 * (ticks - 0.98 * s)) / s;
+        return new Vec3(delta.x / s, vy, delta.z / s);
+    }
+
+    /** Сигнал при закинутом поплавке: раздатчик сматывает его без улова. */
+    public void reelIn() {
+        Vec3 start = this.lineStart();
+        this.level().playSound(null, start.x, start.y, start.z, SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.BLOCKS, 1.0F, 1.0F);
+        this.discard();
+    }
+
+    @Override
+    public boolean isPickable() {
+        return false;
+    }
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {}
+
+    @Override
+    protected void addAdditionalSaveData(CompoundTag tag) {}
+}

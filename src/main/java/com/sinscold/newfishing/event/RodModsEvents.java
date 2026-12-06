@@ -36,7 +36,8 @@ public final class RodModsEvents {
     @SubscribeEvent
     static void onStackedOnRod(ItemStackedOnOtherEvent event) {
         ItemStack rod = event.getStackedOnItem();
-        if (!rod.is(Items.FISHING_ROD)) return;
+        if (!RodMods.isRod(rod)) return;
+        boolean iron = rod.is(com.sinscold.newfishing.registry.ModItems.IRON_FISHING_ROD.get());
         if (event.getClickAction() != ClickAction.SECONDARY) return;
         Player player = event.getPlayer();
         if (!event.getSlot().allowModification(player)) return;
@@ -62,18 +63,27 @@ public final class RodModsEvents {
             }
             event.getCarriedSlotAccess().set(removed);
             // достали деталь из удочки во время рыбалки: рыбалка отменяется
-            if (!player.level().isClientSide && player.fishing != null) {
+            if (!iron && !player.level().isClientSide && player.fishing != null) {
                 player.fishing.discard();
             }
             player.playSound(SoundEvents.BUNDLE_REMOVE_ONE, 0.8F, 0.8F + player.level().getRandom().nextFloat() * 0.4F);
-        } else if (RodMods.isBait(carried) && mods.hasFishingHook() && !mods.hasBait()) {
+        } else if (iron && RodMods.isBait(carried) && mods.hasFishingHook()
+                && (!mods.hasBait() || ItemStack.isSameItemSameComponents(mods.bait(), carried))
+                && mods.bait().getCount() < carried.getMaxStackSize()) {
+            // в железную удочку наживка кладётся целой стопкой (до полной)
+            int room = carried.getMaxStackSize() - mods.bait().getCount();
+            ItemStack added = carried.split(room);
+            ItemStack bait = mods.hasBait() ? mods.bait().copyWithCount(mods.bait().getCount() + added.getCount()) : added;
+            RodMods.set(rod, mods.withBait(bait));
+            player.playSound(SoundEvents.BUNDLE_INSERT, 0.8F, 0.8F + player.level().getRandom().nextFloat() * 0.4F);
+        } else if (!iron && RodMods.isBait(carried) && mods.hasFishingHook() && !mods.hasBait()) {
             // наживка насаживается на крючок: в слоте только одна штука
             RodMods.set(rod, mods.withBait(carried.split(1)));
             player.playSound(SoundEvents.BUNDLE_INSERT, 0.8F, 0.8F + player.level().getRandom().nextFloat() * 0.4F);
         } else if (RodMods.isLine(carried) && !mods.hasLine()) {
             RodMods.set(rod, mods.withLine(carried.split(1)));
             player.playSound(SoundEvents.BUNDLE_INSERT, 0.8F, 0.8F + player.level().getRandom().nextFloat() * 0.4F);
-        } else if (RodMods.isHookSlotItem(carried) && mods.hasLine() && !mods.hasHook()) {
+        } else if ((iron ? RodMods.isIronRodHookItem(carried) : RodMods.isHookSlotItem(carried)) && mods.hasLine() && !mods.hasHook()) {
             RodMods.set(rod, mods.withHook(carried.split(1)));
             player.playSound(SoundEvents.BUNDLE_INSERT, 0.8F, 0.8F + player.level().getRandom().nextFloat() * 0.4F);
         } else {
