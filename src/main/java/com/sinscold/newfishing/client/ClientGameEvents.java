@@ -39,6 +39,19 @@ public final class ClientGameEvents {
                     com.sinscold.newfishing.item.FishingScore.format(power)).withStyle(net.minecraft.ChatFormatting.DARK_GREEN));
             return;
         }
+        if (com.sinscold.newfishing.registry.ModItems.TRINKET_POUCH != null && stack.is(com.sinscold.newfishing.registry.ModItems.TRINKET_POUCH.get())) {
+            long percent = Math.round(com.sinscold.newfishing.loot.LuckBonus.pouchBonus(stack) * 100);
+            tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.newfishing.trinket_pouch", percent).withStyle(net.minecraft.ChatFormatting.DARK_GREEN));
+            return;
+        }
+        if (com.sinscold.newfishing.loot.LuckBonus.isTrinket(stack)) {
+            long percent = Math.round(com.sinscold.newfishing.loot.LuckBonus.trinketBonus(stack) * 100);
+            tooltip.add(net.minecraft.network.chat.Component.empty());
+            tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.newfishing.trinket_header").withStyle(net.minecraft.ChatFormatting.GRAY));
+            tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.newfishing.trinket_luck", percent).withStyle(net.minecraft.ChatFormatting.DARK_GREEN));
+            // жемчуг ещё и наживка/ингредиент — дальше не идём, у него нет силы рыбалки
+            if (!RodMods.isBait(stack)) return;
+        }
         String header;
         if (RodMods.isBait(stack)) {
             header = "tooltip.newfishing.bait_when_on_hook";

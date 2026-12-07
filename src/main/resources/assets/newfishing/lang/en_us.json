@@ -146,5 +146,12 @@
   "item.newfishing.mechanical_hook": "Mechanical Bobber",
   "entity.newfishing.auto_fishing_hook": "Mechanical Bobber",
   "tooltip.newfishing.iron_rod_hint": "Works in a dispenser: a redstone signal casts and reels in",
-  "message.newfishing.iron_rod_hands": "This rod only works in a dispenser"
+  "message.newfishing.iron_rod_hands": "This rod only works in a dispenser",
+  "block.newfishing.clover": "Clover",
+  "item.newfishing.four_leaf_clover": "Four-Leaf Clover",
+  "item.newfishing.horseshoe": "Horseshoe",
+  "item.newfishing.trinket_pouch": "Trinket Pouch",
+  "tooltip.newfishing.trinket_header": "In a Trinket Pouch:",
+  "tooltip.newfishing.trinket_luck": " +%s%% Luck",
+  "tooltip.newfishing.trinket_pouch": "Luck: +%s%%"
 }

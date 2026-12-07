@@ -77,9 +77,58 @@ public final class LuckBonus {
         return 1.0;
     }
 
+    /** Рыбалка: множитель перламутрового крючка × множитель мешочка безделушек. */
     public static double fishingMultiplier(Player player) {
         if (player == null) return 1.0;
-        return hookMultiplier(com.sinscold.newfishing.item.RodMods.get(com.sinscold.newfishing.item.RodMods.heldRod(player)).hook());
+        return hookMultiplier(com.sinscold.newfishing.item.RodMods.get(com.sinscold.newfishing.item.RodMods.heldRod(player)).hook())
+                * trinketMultiplier(player);
+    }
+
+    // ---------- мешочек безделушек ----------
+
+    /** Можно ли положить в мешочек безделушек. */
+    public static boolean isTrinket(ItemStack stack) {
+        return stack.is(ModTags.LUCKY_TRINKETS);
+    }
+
+    /** Жемчуг: действует только самый сильный из лежащих в мешочке. */
+    private static boolean isPearl(ItemStack stack) {
+        return stack.is(ModTags.PEARLS);
+    }
+
+    /** Бонус к везению от одной вещи (доля: 0,05 = +5%). Каждая вещь считается один раз, сколько бы их ни лежало. */
+    public static double trinketBonus(ItemStack stack) {
+        if (stack.is(com.sinscold.newfishing.registry.ModItems.FOUR_LEAF_CLOVER.get())) return 0.50;
+        if (stack.is(com.sinscold.newfishing.registry.ModItems.PINK_PEARL.get())) return 0.25;
+        if (stack.is(com.sinscold.newfishing.registry.ModItems.BLACK_PEARL.get())) return 0.10;
+        if (stack.is(com.sinscold.newfishing.registry.ModItems.WHITE_PEARL.get())) return 0.05;
+        if (stack.is(com.sinscold.newfishing.registry.ModItems.HORSESHOE.get())) return 0.05;
+        if (stack.is(net.minecraft.world.item.Items.ENDER_EYE)) return 0.05;
+        if (stack.is(net.minecraft.world.item.Items.AMETHYST_SHARD)) return 0.05;
+        return 0.0;
+    }
+
+    /** Сумма бонусов вещей в мешочке: разные вещи складываются, из жемчуга берётся самый сильный. */
+    public static double pouchBonus(ItemStack pouch) {
+        net.minecraft.world.item.component.BundleContents contents = pouch.get(net.minecraft.core.component.DataComponents.BUNDLE_CONTENTS);
+        if (contents == null) return 0.0;
+        java.util.Set<net.minecraft.world.item.Item> counted = new java.util.HashSet<>();
+        double sum = 0.0;
+        double pearl = 0.0;
+        for (ItemStack stack : contents.items()) {
+            if (isPearl(stack)) {
+                pearl = Math.max(pearl, trinketBonus(stack));
+            } else if (counted.add(stack.getItem())) {
+                sum += trinketBonus(stack);
+            }
+        }
+        return sum + pearl;
+    }
+
+    /** Множитель шансов «Удачи» от надетого мешочка безделушек: 1 + сумма бонусов (без мешочка 1). */
+    public static double trinketMultiplier(Player player) {
+        ItemStack pouch = com.sinscold.newfishing.compat.CuriosCompat.findTrinketPouch(player);
+        return pouch.isEmpty() ? 1.0 : 1.0 + pouchBonus(pouch);
     }
 
     /** Улов-рыба приходит по 2–3 штуки (меняет стопки в списке); multiplier — перламутровый крючок. */
@@ -124,18 +173,23 @@ public final class LuckBonus {
      * яблоки и саженцы с листвы, кремень с гравия и т.п.).
      */
     public static int dropLevel(LootContext context) {
+        return level(dropPlayer(context));
+    }
+
+    /** Игрок, который сломал блок или убил моба (или null). */
+    public static Player dropPlayer(LootContext context) {
         if (context.hasParam(LootContextParams.BLOCK_STATE)) {
-            return context.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof Player player ? level(player) : 0;
+            return context.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof Player player ? player : null;
         }
         if (context.hasParam(LootContextParams.DAMAGE_SOURCE)) {
-            return level(context.getParamOrNull(LootContextParams.LAST_DAMAGE_PLAYER));
+            return context.getParamOrNull(LootContextParams.LAST_DAMAGE_PLAYER);
         }
-        return 0;
+        return null;
     }
 
     /** Больше дропа: каждая стопка с шансом 25% за уровень становится на 1 больше. Сами блоки (булыжник, доски) не размножаются. */
-    public static void moreDrops(List<ItemStack> items, int level, RandomSource random) {
-        double chance = Math.min(1.0, level * MORE_DROPS_PER_LEVEL);
+    public static void moreDrops(List<ItemStack> items, int level, double multiplier, RandomSource random) {
+        double chance = Math.min(1.0, level * MORE_DROPS_PER_LEVEL * multiplier);
         for (ItemStack stack : items) {
             if (stack.isEmpty() || stack.getMaxStackSize() == 1 || stack.getCount() >= stack.getMaxStackSize()) continue;
             if (stack.getItem() instanceof net.minecraft.world.item.BlockItem
@@ -146,8 +200,9 @@ public final class LuckBonus {
 
     /** Шансовое условие под удачей: с вероятностью 2,5% за уровень срабатывает сразу (иначе проверяется как обычно). */
     public static boolean luckyChance(LootContext context) {
-        int level = dropLevel(context);
-        return level > 0 && context.getRandom().nextDouble() < crateBonus(level);
+        Player player = dropPlayer(context);
+        int level = level(player);
+        return level > 0 && context.getRandom().nextDouble() < crateBonus(level) * trinketMultiplier(player);
     }
 
     /** Вызывается LootTableMixin в начале и конце раскрытия таблицы. */

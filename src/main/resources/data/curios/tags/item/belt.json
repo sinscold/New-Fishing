@@ -1,5 +1,12 @@
 {
   "values": [
-    { "id": "newfishing:bait_bag", "required": false }
+    {
+      "id": "newfishing:bait_bag",
+      "required": false
+    },
+    {
+      "id": "newfishing:trinket_pouch",
+      "required": false
+    }
   ]
 }

@@ -35,8 +35,8 @@ public class LuckyChestModifier extends LootModifier {
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
         if (!context.getQueriedLootTableId().getPath().startsWith("chests/")) return generatedLoot;
         int level = LuckBonus.chestLevel(context);
-        if (level <= 0 || context.getRandom().nextDouble() >= LuckBonus.crateBonus(level)) return generatedLoot;
-        if (!(context.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof Player)) return generatedLoot;
+        if (level <= 0 || !(context.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof Player player)) return generatedLoot;
+        if (context.getRandom().nextDouble() >= LuckBonus.crateBonus(level) * LuckBonus.trinketMultiplier(player)) return generatedLoot;
         LootTable table = context.getLevel().getServer().reloadableRegistries()
                 .getLootTable(ResourceKey.create(Registries.LOOT_TABLE, context.getQueriedLootTableId()));
         for (int i = 0; i < ATTEMPTS; i++) {

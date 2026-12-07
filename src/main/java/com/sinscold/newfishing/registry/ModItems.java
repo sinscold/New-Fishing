@@ -98,6 +98,19 @@ public final class ModItems {
             new Item.Properties().rarity(Rarity.RARE));
 
     // --- Блоки с наживкой ---
+    // --- Клевер и вещи, приносящие везение (мешочек безделушек) ---
+    public static final DeferredItem<BlockItem> CLOVER = ITEMS.registerSimpleBlockItem("clover", ModBlocks.CLOVER);
+    public static final DeferredItem<Item> FOUR_LEAF_CLOVER = ITEMS.register("four_leaf_clover",
+            () -> new com.sinscold.newfishing.item.FourLeafCloverItem(ModBlocks.CLOVER.get(), new Item.Properties().rarity(Rarity.RARE)));
+    /** Подковка: сокровище данжей и деревень (1 к 50). */
+    public static final DeferredItem<Item> HORSESHOE = ITEMS.registerSimpleItem("horseshoe",
+            new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
+    /** Мешочек безделушек (пояс Curios): предмет есть, только если установлен Curios. */
+    public static final DeferredItem<Item> TRINKET_POUCH = net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("curios")
+            ? ITEMS.register("trinket_pouch", () -> new com.sinscold.newfishing.item.TrinketPouchItem(new Item.Properties().stacksTo(1)
+                    .component(net.minecraft.core.component.DataComponents.BUNDLE_CONTENTS, net.minecraft.world.item.component.BundleContents.EMPTY)))
+            : null;
+
     public static final DeferredItem<BlockItem> SUSPICIOUS_DIRT = ITEMS.registerSimpleBlockItem("suspicious_dirt", ModBlocks.SUSPICIOUS_DIRT);
     public static final DeferredItem<BlockItem> EATEN_OAK_LOG = ITEMS.registerSimpleBlockItem("eaten_oak_log", ModBlocks.EATEN_OAK_LOG);
     public static final DeferredItem<BlockItem> EATEN_ACACIA_LOG = ITEMS.registerSimpleBlockItem("eaten_acacia_log", ModBlocks.EATEN_ACACIA_LOG);

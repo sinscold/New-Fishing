@@ -39,6 +39,12 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.BEETLE.get());
                         output.accept(ModItems.URCHIN_PULP.get());
                         output.accept(ModItems.ENDERMITE.get());
+                        output.accept(ModItems.CLOVER.get());
+                        output.accept(ModItems.FOUR_LEAF_CLOVER.get());
+                        output.accept(ModItems.HORSESHOE.get());
+                        if (ModItems.TRINKET_POUCH != null) {
+                            output.accept(ModItems.TRINKET_POUCH.get());
+                        }
                         output.accept(ModItems.SUSPICIOUS_DIRT.get());
                         output.accept(ModItems.EATEN_OAK_LOG.get());
                         output.accept(ModItems.EATEN_ACACIA_LOG.get());

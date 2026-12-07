@@ -21,9 +21,10 @@ public class LuckyDropsModifier extends LootModifier {
 
     @Override
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
-        int level = LuckBonus.dropLevel(context);
+        net.minecraft.world.entity.player.Player player = LuckBonus.dropPlayer(context);
+        int level = LuckBonus.level(player);
         if (level > 0) {
-            LuckBonus.moreDrops(generatedLoot, level, context.getRandom());
+            LuckBonus.moreDrops(generatedLoot, level, LuckBonus.trinketMultiplier(player), context.getRandom());
         }
         return generatedLoot;
     }

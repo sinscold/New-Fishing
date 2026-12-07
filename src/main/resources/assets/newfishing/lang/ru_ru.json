@@ -146,5 +146,12 @@
   "item.newfishing.mechanical_hook": "Механический поплавок",
   "entity.newfishing.auto_fishing_hook": "Механический поплавок",
   "tooltip.newfishing.iron_rod_hint": "Работает в раздатчике: сигнал редстоуна забрасывает и сматывает",
-  "message.newfishing.iron_rod_hands": "Эта удочка работает только в раздатчике"
+  "message.newfishing.iron_rod_hands": "Эта удочка работает только в раздатчике",
+  "block.newfishing.clover": "Трёхлистный клевер",
+  "item.newfishing.four_leaf_clover": "Четырёхлистный клевер",
+  "item.newfishing.horseshoe": "Подковка",
+  "item.newfishing.trinket_pouch": "Мешочек безделушек",
+  "tooltip.newfishing.trinket_header": "В мешочке безделушек:",
+  "tooltip.newfishing.trinket_luck": " +%s%% к везению",
+  "tooltip.newfishing.trinket_pouch": "Везение: +%s%%"
 }

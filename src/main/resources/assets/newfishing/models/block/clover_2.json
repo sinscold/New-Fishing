@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/flowerbed_2",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "flowerbed": "newfishing:block/clover",
+    "stem": "newfishing:block/clover_stem"
+  }
+}

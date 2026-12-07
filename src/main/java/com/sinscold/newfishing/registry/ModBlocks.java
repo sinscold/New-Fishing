@@ -24,6 +24,10 @@ public final class ModBlocks {
     public static final DeferredBlock<net.minecraft.world.level.block.Block> SUSPICIOUS_DIRT = BLOCKS.register("suspicious_dirt",
             () -> new net.minecraft.world.level.block.Block(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.DIRT)));
 
+    /** Трёхлистный клевер (луга): части как у розовых лепестков, иногда одна из них четырёхлистная. */
+    public static final DeferredBlock<com.sinscold.newfishing.block.CloverBlock> CLOVER = BLOCKS.register("clover",
+            () -> new com.sinscold.newfishing.block.CloverBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.PINK_PETALS)));
+
     /** Выеденные брёвна (жаркие биомы): сломав, получаешь жука. */
     public static final DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> EATEN_OAK_LOG = eatenLog("eaten_oak_log", net.minecraft.world.level.block.Blocks.OAK_LOG);
     public static final DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> EATEN_ACACIA_LOG = eatenLog("eaten_acacia_log", net.minecraft.world.level.block.Blocks.ACACIA_LOG);
