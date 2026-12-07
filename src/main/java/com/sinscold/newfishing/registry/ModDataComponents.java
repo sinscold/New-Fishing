@@ -21,6 +21,12 @@ public final class ModDataComponents {
                     .build());
 
     /** Сила рыбалки деталей удочки (леска + крючок + наживка); пересчитывается только при вкладывании/извлечении (RodMods.set). */
+    /** Мешочек безделушек: сумма бонусов везения (пересчитывается только при вкладывании и извлечении, TrinketPouchItem). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> TRINKET_LUCK =
+            COMPONENTS.register("trinket_luck", () -> DataComponentType.<Float>builder()
+                    .persistent(com.mojang.serialization.Codec.FLOAT)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.FLOAT)
+                    .build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> FISHING_POWER =
             COMPONENTS.register("fishing_power", () -> DataComponentType.<Float>builder()
                     .persistent(com.mojang.serialization.Codec.FLOAT)

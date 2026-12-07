@@ -125,10 +125,22 @@ public final class LuckBonus {
         return sum + pearl;
     }
 
-    /** Множитель шансов «Удачи» от надетого мешочка безделушек: 1 + сумма бонусов (без мешочка 1). */
+    /** Пересчитывает сохранённый бонус мешочка. Вызывается только при вкладывании и извлечении безделушек. */
+    public static void updatePouch(ItemStack pouch) {
+        if (pouch.isEmpty()) return;
+        pouch.set(com.sinscold.newfishing.registry.ModDataComponents.TRINKET_LUCK.get(), (float) pouchBonus(pouch));
+    }
+
+    /** Сохранённый бонус мешочка (содержимое не перебирается); у мешочка без сохранённого значения считается один раз. */
+    public static double storedPouchBonus(ItemStack pouch) {
+        Float stored = pouch.get(com.sinscold.newfishing.registry.ModDataComponents.TRINKET_LUCK.get());
+        return stored != null ? stored : pouchBonus(pouch);
+    }
+
+    /** Множитель шансов «Удачи» от надетого мешочка безделушек: 1 + сохранённая сумма бонусов (без мешочка 1). */
     public static double trinketMultiplier(Player player) {
         ItemStack pouch = com.sinscold.newfishing.compat.CuriosCompat.findTrinketPouch(player);
-        return pouch.isEmpty() ? 1.0 : 1.0 + pouchBonus(pouch);
+        return pouch.isEmpty() ? 1.0 : 1.0 + storedPouchBonus(pouch);
     }
 
     /** Улов-рыба приходит по 2–3 штуки (меняет стопки в списке); multiplier — перламутровый крючок. */

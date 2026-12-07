@@ -40,7 +40,7 @@ public final class ClientGameEvents {
             return;
         }
         if (com.sinscold.newfishing.registry.ModItems.TRINKET_POUCH != null && stack.is(com.sinscold.newfishing.registry.ModItems.TRINKET_POUCH.get())) {
-            long percent = Math.round(com.sinscold.newfishing.loot.LuckBonus.pouchBonus(stack) * 100);
+            long percent = Math.round(com.sinscold.newfishing.loot.LuckBonus.storedPouchBonus(stack) * 100);
             tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.newfishing.trinket_pouch", percent).withStyle(net.minecraft.ChatFormatting.DARK_GREEN));
             return;
         }

@@ -22,12 +22,24 @@ public class TrinketPouchItem extends BundleItem {
     public boolean overrideStackedOnOther(ItemStack pouch, Slot slot, ClickAction action, Player player) {
         ItemStack other = slot.getItem();
         if (action == ClickAction.SECONDARY && !other.isEmpty() && !LuckBonus.isTrinket(other)) return false;
-        return super.overrideStackedOnOther(pouch, slot, action, player);
+        boolean changed = super.overrideStackedOnOther(pouch, slot, action, player);
+        if (changed) LuckBonus.updatePouch(pouch);
+        return changed;
     }
 
     @Override
     public boolean overrideOtherStackedOnMe(ItemStack pouch, ItemStack other, Slot slot, ClickAction action, Player player, SlotAccess access) {
         if (action == ClickAction.SECONDARY && !other.isEmpty() && !LuckBonus.isTrinket(other)) return false;
-        return super.overrideOtherStackedOnMe(pouch, other, slot, action, player, access);
+        boolean changed = super.overrideOtherStackedOnMe(pouch, other, slot, action, player, access);
+        if (changed) LuckBonus.updatePouch(pouch);
+        return changed;
+    }
+
+    /** ПКМ мешочком в руке высыпает содержимое: бонус пересчитывается. */
+    @Override
+    public net.minecraft.world.InteractionResultHolder<ItemStack> use(net.minecraft.world.level.Level level, Player player, net.minecraft.world.InteractionHand hand) {
+        var result = super.use(level, player, hand);
+        LuckBonus.updatePouch(player.getItemInHand(hand));
+        return result;
     }
 }
