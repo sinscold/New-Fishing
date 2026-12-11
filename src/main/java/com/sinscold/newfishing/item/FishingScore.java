@@ -65,13 +65,13 @@ public final class FishingScore {
                     Map.entry(ModItems.URCHIN_PULP.get(), 1.5),
                     Map.entry(Items.WARPED_FUNGUS, 2.0),
                     Map.entry(Items.CHORUS_FRUIT, 3.0),
-                    Map.entry(Items.POPPED_CHORUS_FRUIT, 3.5),
-                    Map.entry(ModItems.ENDERMITE.get(), 3.0));
+                    Map.entry(Items.POPPED_CHORUS_FRUIT, 3.5));
         }
         return points;
     }
 
     public static double pointsOf(ItemStack stack) {
+        if (isCapturedEndermite(stack)) return ENDERMITE_POINTS;
         return stack.isEmpty() ? 0.0 : points().getOrDefault(stack.getItem(), 0.0);
     }
 
@@ -121,6 +121,13 @@ public final class FishingScore {
         return Math.max(MIN_WAIT_FACTOR, 1.0 - score * WAIT_PER_POINT);
     }
 
+    private static final double ENDERMITE_POINTS = 3.0;
+
+    /** Пойманный эндермит (сачком) — наживка пустоты вместо прежнего предмета «эндермит». */
+    public static boolean isCapturedEndermite(ItemStack stack) {
+        return stack.is(ModItems.CAPTURED_MOB.get()) && CapturedMobs.type(stack) == net.minecraft.world.entity.EntityType.ENDERMITE;
+    }
+
     /** Работает ли эта наживка в этом измерении (наживка профи и тег `baits/any` работают везде). */
     public static boolean baitWorks(ItemStack bait, Level level) {
         if (bait.isEmpty()) return false;
@@ -128,7 +135,7 @@ public final class FishingScore {
         ResourceKey<Level> dimension = level.dimension();
         if (dimension == Level.OVERWORLD) return bait.is(ModTags.BAITS_OVERWORLD);
         if (dimension == Level.NETHER) return bait.is(ModTags.BAITS_NETHER);
-        if (dimension == Level.END) return bait.is(ModTags.BAITS_END);
+        if (dimension == Level.END) return bait.is(ModTags.BAITS_END) || isCapturedEndermite(bait);
         return false;
     }
 

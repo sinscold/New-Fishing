@@ -29,10 +29,10 @@ public final class ModItems {
     // --- Филе сома (разделка ножом — этап 6; пока еда, решение можно поменять) ---
     public static final DeferredItem<Item> OBSIDIAN_CATFISH_FILLET = ITEMS.registerSimpleItem("obsidian_catfish_fillet",
             new Item.Properties().fireResistant()
-                    .food(new FoodProperties.Builder().nutrition(2).saturationModifier(0.1f).build()));
+                    .food(new FoodProperties.Builder().nutrition(2).saturationModifier(0.1f).build())); // как сырая треска
     public static final DeferredItem<Item> COOKED_OBSIDIAN_CATFISH_FILLET = ITEMS.registerSimpleItem("cooked_obsidian_catfish_fillet",
             new Item.Properties().fireResistant()
-                    .food(new FoodProperties.Builder().nutrition(6).saturationModifier(0.8f).build()));
+                    .food(new FoodProperties.Builder().nutrition(5).saturationModifier(0.6f).build())); // как жареная треска
 
     // --- Морской ёж (ловится в тёплом океане) и наживка из него ---
     public static final DeferredItem<Item> SEA_URCHIN = ITEMS.registerSimpleItem("sea_urchin");
@@ -54,7 +54,7 @@ public final class ModItems {
     public static final DeferredItem<Item> PHANTOM_RAY = ITEMS.registerSimpleItem("phantom_ray");
     public static final DeferredItem<Item> VOID_PIKE = ITEMS.registerSimpleItem("void_pike");
     public static final DeferredItem<Item> VOID_PIKE_FILLET = ITEMS.register("void_pike_fillet",
-            () -> new VoidPikeFilletItem(new Item.Properties().food(new FoodProperties.Builder().nutrition(4).saturationModifier(0.4f).alwaysEdible().build())));
+            () -> new VoidPikeFilletItem(new Item.Properties().food(new FoodProperties.Builder().nutrition(8).saturationModifier(0.8f).alwaysEdible().build())));
     public static final DeferredItem<Item> VOID_PIKE_GUTS = ITEMS.registerSimpleItem("void_pike_guts");
 
     // --- Край ---
@@ -104,9 +104,6 @@ public final class ModItems {
     public static final DeferredItem<Item> FAT_GRUB = ITEMS.registerSimpleItem("fat_grub");
     public static final DeferredItem<Item> WORM = ITEMS.registerSimpleItem("worm");
     public static final DeferredItem<Item> BEETLE = ITEMS.registerSimpleItem("beetle");
-    /** Выпадает из эндермита; наживка для пустоты. */
-    public static final DeferredItem<Item> ENDERMITE = ITEMS.registerSimpleItem("endermite",
-            new Item.Properties().rarity(Rarity.RARE));
 
     // --- Блоки с наживкой ---
     // --- Клевер и вещи, приносящие везение (мешочек безделушек) ---

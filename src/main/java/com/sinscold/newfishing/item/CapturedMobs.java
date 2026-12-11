@@ -100,6 +100,7 @@ public final class CapturedMobs {
         ItemStack stack = new ItemStack(ModItems.CAPTURED_MOB.get());
         stack.set(ModDataComponents.CAPTURED_MOB.get(), tag);
         if (data) stack.set(DataComponents.MAX_STACK_SIZE, 1);
+        if (EntityType.by(tag).orElse(null) == EntityType.ENDERMITE) stack.set(DataComponents.RARITY, net.minecraft.world.item.Rarity.RARE);
         return stack;
     }
 
@@ -136,6 +137,11 @@ public final class CapturedMobs {
 
     /** Выпускает мобов из стека (по одному на предмет) вокруг точки. Возвращает, сколько выпущено. */
     public static int release(ServerLevel level, ItemStack stack, double x, double y, double z) {
+        return release(level, stack, x, y, z, net.minecraft.world.phys.Vec3.ZERO);
+    }
+
+    /** То же, но выпущенных мобов отталкивает по вектору push (выброшенный игроком предмет: в сторону взгляда). */
+    public static int release(ServerLevel level, ItemStack stack, double x, double y, double z, net.minecraft.world.phys.Vec3 push) {
         CompoundTag tag = data(stack);
         if (tag == null) return 0;
         int released = 0;
@@ -145,7 +151,7 @@ public final class CapturedMobs {
             Entity entity = created.get();
             entity.moveTo(x + (level.random.nextDouble() - 0.5) * 0.4, y, z + (level.random.nextDouble() - 0.5) * 0.4,
                     level.random.nextFloat() * 360.0F, 0.0F);
-            entity.setDeltaMovement(0.0, 0.1, 0.0);
+            entity.setDeltaMovement(push.x * 1.6, 0.1 + Math.max(0.0, push.y) * 0.5, push.z * 1.6);
             if (entity instanceof Mob mob) {
                 mob.setPersistenceRequired(); // пойманный моб не должен тут же исчезнуть
             }

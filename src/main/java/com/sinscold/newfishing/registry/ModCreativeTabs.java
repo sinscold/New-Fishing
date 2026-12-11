@@ -40,7 +40,6 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.FAT_GRUB.get());
                         output.accept(ModItems.BEETLE.get());
                         output.accept(ModItems.URCHIN_PULP.get());
-                        output.accept(ModItems.ENDERMITE.get());
                         output.accept(ModItems.CLOVER.get());
                         output.accept(ModItems.FOUR_LEAF_CLOVER.get());
                         output.accept(ModItems.HORSESHOE.get());

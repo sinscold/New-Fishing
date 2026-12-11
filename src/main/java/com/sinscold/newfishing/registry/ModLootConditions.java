@@ -15,5 +15,8 @@ public final class ModLootConditions {
     public static final DeferredHolder<LootItemConditionType, LootItemConditionType> CONFIG_CHANCE =
             CONDITIONS.register("config_chance", () -> new LootItemConditionType(ConfigChanceCondition.CODEC));
 
+    public static final DeferredHolder<LootItemConditionType, LootItemConditionType> RIPE_BLOCK =
+            CONDITIONS.register("ripe_block", () -> new LootItemConditionType(com.sinscold.newfishing.loot.RipeBlockCondition.CODEC));
+
     private ModLootConditions() {}
 }

@@ -28,7 +28,7 @@ public class CapturedMobItemRenderer extends BlockEntityWithoutLevelRenderer {
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         CompoundTag data = CapturedMobs.data(stack);
-        if (data != null && renderEntity(data, poseStack, buffer, packedLight)) return;
+        if (data != null && renderEntity(data, context, poseStack, buffer, packedLight)) return;
         ResourceLocation icon = data == null ? CapturedMobIcons.FALLBACK : CapturedMobIcons.iconFor(data);
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(icon));
         PoseStack.Pose pose = poseStack.last();
@@ -45,7 +45,7 @@ public class CapturedMobItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
     };
 
-    private static boolean renderEntity(CompoundTag data, PoseStack poseStack, MultiBufferSource buffer, int light) {
+    private static boolean renderEntity(CompoundTag data, ItemDisplayContext context, PoseStack poseStack, MultiBufferSource buffer, int light) {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level == null) return false;
         net.minecraft.world.entity.Entity entity = CACHE.get(data.toString());
@@ -69,15 +69,34 @@ public class CapturedMobItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
         float width = Math.max(entity.getBbWidth(), 0.1F);
         float height = Math.max(entity.getBbHeight(), 0.1F);
-        float scale = 0.72F / Math.max(height, width * 1.15F);
+        boolean frame = context == ItemDisplayContext.FIXED;
+        boolean hand = context.firstPerson() || context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND || context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+        float scale;
+        if (frame) {
+            scale = 2.0F; // рамка рисует предмет вдвое меньше: так моб в натуральную величину
+        } else if (hand) {
+            scale = 1.0F; // display руки в captured_mob.json имеет масштаб 1
+        } else {
+            // инвентарь (изометрия): помещаем в слот с запасом на поворот
+            float diagonal = width * 1.414F;
+            scale = 0.95F / Math.max(diagonal, height * 0.866F + diagonal * 0.5F);
+        }
+        // длинные звери лежат на боку в рамке: видим профиль, длина вдоль плоскости рамки
+        boolean lying = frame && !(entity instanceof net.minecraft.world.entity.animal.Chicken || entity instanceof net.minecraft.world.entity.animal.Parrot
+                || entity instanceof net.minecraft.world.entity.ambient.Bat || entity instanceof net.minecraft.world.entity.monster.Zombie
+                || entity instanceof net.minecraft.world.entity.monster.Creeper || entity instanceof net.minecraft.world.entity.animal.Squid);
         var dispatcher = mc.getEntityRenderDispatcher();
         boolean shadow = mc.options.entityShadows().get();
+        boolean hitBoxes = dispatcher.shouldRenderHitBoxes();
         dispatcher.setRenderShadow(false);
+        dispatcher.setRenderHitBoxes(false);
         poseStack.pushPose();
         try {
-            // центр единичного куба; ноги ниже центра на половину высоты, чтобы моб стоял по центру значка
-            poseStack.translate(0.5F, 0.5F - height * scale / 2.0F, 0.5F);
+            // в рамке моб выходит вперёд, к смотрящему (в пространстве модели вперёд = +Z)
+            float z = frame ? 0.5F + width * 0.4F : 0.5F;
+            poseStack.translate(0.5F, 0.5F - height * scale / 2.0F, z);
             poseStack.scale(scale, scale, scale);
+            if (lying) poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90.0F));
             dispatcher.render(entity, 0.0, 0.0, 0.0, 0.0F, 1.0F, poseStack, buffer, light);
         } catch (RuntimeException e) {
             CACHE.remove(data.toString());
@@ -85,6 +104,7 @@ public class CapturedMobItemRenderer extends BlockEntityWithoutLevelRenderer {
         } finally {
             poseStack.popPose();
             dispatcher.setRenderShadow(shadow);
+            dispatcher.setRenderHitBoxes(hitBoxes);
         }
         return true;
     }

@@ -9,14 +9,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.Endermite;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.level.BlockGrowFeatureEvent;
 
 /** Наживка: эндермит с убитого игроком эндермита; выеденные брёвна в деревьях, выращенных в жарких биомах. */
@@ -47,10 +44,12 @@ public final class BaitEvents {
         event.setCanceled(true);
     }
 
+    /** Игрок поставил землю (грязь, подзол, дёрн и т.п.): наживка из неё появится только через игровые сутки. */
     @SubscribeEvent
-    static void onDrops(LivingDropsEvent event) {
-        if (event.getEntity() instanceof Endermite mite && event.getSource().getEntity() instanceof Player) {
-            event.getDrops().add(new ItemEntity(mite.level(), mite.getX(), mite.getY(), mite.getZ(), new ItemStack(ModItems.ENDERMITE.get())));
+    static void onPlaceDirt(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof Player)) return;
+        if (event.getPlacedBlock().is(net.minecraft.tags.BlockTags.DIRT)) {
+            com.sinscold.newfishing.world.PlacedBlocks.get(level).add(event.getPos(), level.getGameTime());
         }
     }
 

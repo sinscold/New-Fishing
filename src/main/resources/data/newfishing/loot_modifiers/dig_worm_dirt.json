@@ -63,6 +63,9 @@
       }
     },
     {
+      "condition": "newfishing:ripe_block"
+    },
+    {
       "condition": "minecraft:random_chance",
       "chance": 0.05
     }

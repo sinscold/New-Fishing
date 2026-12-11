@@ -55,7 +55,7 @@ public final class CapturedMobEvents {
         Entity entity = event.getEntity();
         if (entity instanceof ItemEntity itemEntity && itemEntity.getItem().is(ModItems.CAPTURED_MOB.get())
                 && event.getLevel() instanceof ServerLevel level) {
-            CapturedMobs.release(level, itemEntity.getItem(), itemEntity.getX(), itemEntity.getY(), itemEntity.getZ());
+            CapturedMobs.release(level, itemEntity.getItem(), itemEntity.getX(), itemEntity.getY(), itemEntity.getZ(), itemEntity.getDeltaMovement());
             event.setCanceled(true);
         } else if (entity instanceof ItemFrame frame && holdsLooseMob(frame)) {
             // рамка загрузилась вместе с чанком
