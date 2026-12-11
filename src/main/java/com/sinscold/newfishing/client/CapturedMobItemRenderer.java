@@ -71,7 +71,7 @@ public class CapturedMobItemRenderer extends BlockEntityWithoutLevelRenderer {
         float height = Math.max(entity.getBbHeight(), 0.1F);
         float scale = 0.72F / Math.max(height, width * 1.15F);
         var dispatcher = mc.getEntityRenderDispatcher();
-        boolean shadow = dispatcher.shouldRenderShadow();
+        boolean shadow = mc.options.entityShadows().get();
         dispatcher.setRenderShadow(false);
         poseStack.pushPose();
         try {
