@@ -39,6 +39,7 @@ public class NewFishing {
         ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
         ModSounds.SOUNDS.register(modEventBus);
         ModLootModifiers.LOOT_MODIFIERS.register(modEventBus);
+        com.sinscold.newfishing.registry.ModArmorMaterials.MATERIALS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModCreativeTabs.TABS.register(modEventBus);
         ModRecipeSerializers.SERIALIZERS.register(modEventBus);

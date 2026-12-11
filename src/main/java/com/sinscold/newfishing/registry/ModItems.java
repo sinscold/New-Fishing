@@ -77,9 +77,20 @@ public final class ModItems {
     /** Механический поплавок (эндер-поплавок + редстоун + редстоуновый факел): обязателен для железной удочки с приводом. */
     public static final DeferredItem<Item> MECHANICAL_HOOK = ITEMS.registerSimpleItem("mechanical_hook",
             new Item.Properties().rarity(Rarity.UNCOMMON));
-    /** Железная удочка с приводом: рыбачит только в раздатчике (AutoFishingHook). */
+    /** Железная удочка с приводом: рыбачит только в раздатчике (AutoFishingHook), нерушимая, не зачаровывается. */
     public static final DeferredItem<Item> IRON_FISHING_ROD = ITEMS.register("iron_fishing_rod",
-            () -> new com.sinscold.newfishing.item.IronFishingRodItem(new Item.Properties().stacksTo(1).durability(500)));
+            () -> new com.sinscold.newfishing.item.IronFishingRodItem(new Item.Properties().stacksTo(1).fireResistant()
+                    // нерушимая (прочности нет вовсе, поэтому и чарами не улучшается), урон в руке 3: база игрока 1 + 2
+                    .attributes(net.minecraft.world.item.component.ItemAttributeModifiers.builder()
+                            .add(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE,
+                                    new net.minecraft.world.entity.ai.attributes.AttributeModifier(net.minecraft.resources.ResourceLocation.withDefaultNamespace("base_attack_damage"),
+                                            2.0, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
+                                    net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND)
+                            .add(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED,
+                                    new net.minecraft.world.entity.ai.attributes.AttributeModifier(net.minecraft.resources.ResourceLocation.withDefaultNamespace("base_attack_speed"),
+                                            -2.4, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
+                                    net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND)
+                            .build())));
     public static final DeferredItem<Item> PHANTOM_LINE = ITEMS.registerSimpleItem("phantom_line");
     public static final DeferredItem<Item> NETHERITE_LINE = ITEMS.registerSimpleItem("netherite_line",
             new Item.Properties().fireResistant().rarity(Rarity.UNCOMMON));
@@ -89,7 +100,7 @@ public final class ModItems {
     public static final DeferredItem<Item> AMATEUR_BAIT = ITEMS.registerSimpleItem("amateur_bait");
     public static final DeferredItem<Item> PRO_BAIT = ITEMS.registerSimpleItem("pro_bait",
             new Item.Properties().rarity(Rarity.UNCOMMON));
-    /** Из подозрительной земли: личинка в холодных биомах, червяк в умеренных; жук из выеденных брёвен в жарких. */
+    /** Личинка (подзол, 20%) и червяк (земля 5%, дёрн 10%) выкапываются лопатой; жук из выеденных брёвен в жарких биомах. */
     public static final DeferredItem<Item> FAT_GRUB = ITEMS.registerSimpleItem("fat_grub");
     public static final DeferredItem<Item> WORM = ITEMS.registerSimpleItem("worm");
     public static final DeferredItem<Item> BEETLE = ITEMS.registerSimpleItem("beetle");
@@ -105,13 +116,16 @@ public final class ModItems {
     /** Подковка: сокровище данжей и деревень (1 к 50). */
     public static final DeferredItem<Item> HORSESHOE = ITEMS.registerSimpleItem("horseshoe",
             new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
+    /** Набор подков для лошади (4 подковки): броня лошади без защиты, +25% к скорости. */
+    public static final DeferredItem<Item> HORSESHOE_ARMOR = ITEMS.register("horseshoe_armor",
+            () -> new net.minecraft.world.item.AnimalArmorItem(ModArmorMaterials.HORSESHOES, net.minecraft.world.item.AnimalArmorItem.BodyType.EQUESTRIAN,
+                    false, new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
     /** Мешочек безделушек (пояс Curios): предмет есть, только если установлен Curios. */
     public static final DeferredItem<Item> TRINKET_POUCH = net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("curios")
             ? ITEMS.register("trinket_pouch", () -> new com.sinscold.newfishing.item.TrinketPouchItem(new Item.Properties().stacksTo(1)
                     .component(net.minecraft.core.component.DataComponents.BUNDLE_CONTENTS, net.minecraft.world.item.component.BundleContents.EMPTY)))
             : null;
 
-    public static final DeferredItem<BlockItem> SUSPICIOUS_DIRT = ITEMS.registerSimpleBlockItem("suspicious_dirt", ModBlocks.SUSPICIOUS_DIRT);
     public static final DeferredItem<BlockItem> EATEN_OAK_LOG = ITEMS.registerSimpleBlockItem("eaten_oak_log", ModBlocks.EATEN_OAK_LOG);
     public static final DeferredItem<BlockItem> EATEN_ACACIA_LOG = ITEMS.registerSimpleBlockItem("eaten_acacia_log", ModBlocks.EATEN_ACACIA_LOG);
     public static final DeferredItem<BlockItem> EATEN_JUNGLE_LOG = ITEMS.registerSimpleBlockItem("eaten_jungle_log", ModBlocks.EATEN_JUNGLE_LOG);
@@ -146,6 +160,13 @@ public final class ModItems {
     public static final DeferredItem<Item> CIGARETTE = ITEMS.register("cigarette",
             () -> new com.sinscold.newfishing.item.CigaretteItem(new Item.Properties().stacksTo(1)
                     .food(new FoodProperties.Builder().nutrition(0).saturationModifier(0.0F).alwaysEdible().build())));
+
+    /** Сачок: ПКМ по маленькому существу ловит его в предмет «пойманный моб». */
+    public static final DeferredItem<Item> BUG_NET = ITEMS.register("bug_net",
+            () -> new com.sinscold.newfishing.item.BugNetItem(new Item.Properties().stacksTo(1).durability(128)));
+    /** Пойманный моб (один предмет на все виды: данные в компоненте newfishing:captured_mob). Без данных стакается до 16. */
+    public static final DeferredItem<Item> CAPTURED_MOB = ITEMS.register("captured_mob",
+            () -> new com.sinscold.newfishing.item.CapturedMobItem(new Item.Properties().stacksTo(16)));
 
     private ModItems() {}
 }

@@ -103,6 +103,7 @@ public final class LuckBonus {
         if (stack.is(com.sinscold.newfishing.registry.ModItems.BLACK_PEARL.get())) return 0.10;
         if (stack.is(com.sinscold.newfishing.registry.ModItems.WHITE_PEARL.get())) return 0.05;
         if (stack.is(com.sinscold.newfishing.registry.ModItems.HORSESHOE.get())) return 0.05;
+        if (stack.is(net.minecraft.world.item.Items.ENDER_PEARL)) return 0.15;
         if (stack.is(net.minecraft.world.item.Items.ENDER_EYE)) return 0.05;
         if (stack.is(net.minecraft.world.item.Items.AMETHYST_SHARD)) return 0.05;
         return 0.0;

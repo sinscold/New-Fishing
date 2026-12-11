@@ -48,5 +48,19 @@ public final class ModDataComponents {
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT)
                     .build());
 
+    /** Пойманный сачком моб: сохранённые данные существа (id и, если они есть, имя, экипировка, состояние); см. item/CapturedMobs. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<net.minecraft.nbt.CompoundTag>> CAPTURED_MOB =
+            COMPONENTS.register("captured_mob", () -> DataComponentType.<net.minecraft.nbt.CompoundTag>builder()
+                    .persistent(net.minecraft.nbt.CompoundTag.CODEC)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.COMPOUND_TAG)
+                    .build());
+
+    /** Пойманный моб забальзамирован воском: из рамки не вырывается. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> EMBALMED =
+            COMPONENTS.register("embalmed", () -> DataComponentType.<Boolean>builder()
+                    .persistent(com.mojang.serialization.Codec.BOOL)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.BOOL)
+                    .build());
+
     private ModDataComponents() {}
 }

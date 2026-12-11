@@ -22,7 +22,9 @@ public final class ModCreativeTabs {
                     .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
                     .icon(() -> ModItems.LAVACARP.get().getDefaultInstance())
                     .displayItems((parameters, output) -> {
+                        output.accept(Items.FISHING_ROD);
                         output.accept(ModItems.IRON_FISHING_ROD.get());
+                        output.accept(ModItems.BUG_NET.get());
                         output.accept(ModItems.FISHING_LINE.get());
                         output.accept(ModItems.FISHING_HOOK.get());
                         output.accept(ModItems.NETHERITE_HOOK.get());
@@ -42,10 +44,10 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.CLOVER.get());
                         output.accept(ModItems.FOUR_LEAF_CLOVER.get());
                         output.accept(ModItems.HORSESHOE.get());
+                        output.accept(ModItems.HORSESHOE_ARMOR.get());
                         if (ModItems.TRINKET_POUCH != null) {
                             output.accept(ModItems.TRINKET_POUCH.get());
                         }
-                        output.accept(ModItems.SUSPICIOUS_DIRT.get());
                         output.accept(ModItems.EATEN_OAK_LOG.get());
                         output.accept(ModItems.EATEN_ACACIA_LOG.get());
                         output.accept(ModItems.EATEN_JUNGLE_LOG.get());

@@ -1,0 +1,6 @@
+{
+  "values": {
+    "newfishing:clover": { "chance": 0.2 },
+    "newfishing:four_leaf_clover": { "chance": 0.2 }
+  }
+}

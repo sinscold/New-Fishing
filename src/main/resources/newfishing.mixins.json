@@ -15,6 +15,7 @@
     "defaultRequire": 0
   },
   "client": [
-    "MouseHandlerMixin"
+    "MouseHandlerMixin",
+    "ItemFrameRendererMixin"
   ]
 }

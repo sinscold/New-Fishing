@@ -45,6 +45,22 @@ public final class ClientModEvents {
         }, ModItems.WATER_CRATE.get(), ModItems.LAVA_CRATE.get(), ModItems.LOCKED_WATER_CRATE.get(), ModItems.LOCKED_LAVA_CRATE.get());
     }
 
+    /** Пойманный моб рисуется значком из головы моба. */
+    @SubscribeEvent
+    static void onRegisterCapturedMob(RegisterClientExtensionsEvent event) {
+        event.registerItem(new IClientItemExtensions() {
+            private CapturedMobItemRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) {
+                    renderer = new CapturedMobItemRenderer(Minecraft.getInstance().getBlockEntityRenderDispatcher(), new net.minecraft.client.model.geom.EntityModelSet());
+                }
+                return renderer;
+            }
+        }, ModItems.CAPTURED_MOB.get());
+    }
+
     /** Лавовый поплавок рисуется ванильным рендерером (своя 3D-модель — позже). */
     @SubscribeEvent
     static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {

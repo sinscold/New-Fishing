@@ -94,7 +94,7 @@ Reworked fishing: biome-based loot, lava fishing in the Nether, new fish and loo
 
 [[dependencies.${mod_id}]]
     modId="curios"
-    type="optional"
+    type="required"
     versionRange="[9,)"
     ordering="AFTER"
     side="BOTH"

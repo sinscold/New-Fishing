@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "HH",
+    "HH"
+  ],
+  "key": {
+    "H": {
+      "item": "newfishing:horseshoe"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "newfishing:horseshoe_armor"
+  }
+}

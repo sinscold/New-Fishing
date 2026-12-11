@@ -20,10 +20,6 @@ public final class ModBlocks {
     public static final DeferredBlock<com.sinscold.newfishing.block.BeerCrateBlock> BEER_CRATE = BLOCKS.register("beer_crate",
             () -> new com.sinscold.newfishing.block.BeerCrateBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(0.5F).sound(SoundType.WOOD).noOcclusion()));
 
-    /** Подозрительная земля: лопатой из неё выбивается наживка (личинка или червяк, по биому; см. loot_table/blocks). */
-    public static final DeferredBlock<net.minecraft.world.level.block.Block> SUSPICIOUS_DIRT = BLOCKS.register("suspicious_dirt",
-            () -> new net.minecraft.world.level.block.Block(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.DIRT)));
-
     /** Трёхлистный клевер (луга): части как у розовых лепестков, иногда одна из них четырёхлистная. */
     public static final DeferredBlock<com.sinscold.newfishing.block.CloverBlock> CLOVER = BLOCKS.register("clover",
             () -> new com.sinscold.newfishing.block.CloverBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.PINK_PETALS)));

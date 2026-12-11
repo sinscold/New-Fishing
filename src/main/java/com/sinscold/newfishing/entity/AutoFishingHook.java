@@ -23,7 +23,6 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -59,14 +58,17 @@ public class AutoFishingHook extends Entity {
 
     /** Дальше этого от раздатчика леска не тянется: поплавок сматывается. */
     public static final double MAX_LINE = 32.0;
-    private static final int WATER_LURE_MIN = 100;
-    private static final int WATER_LURE_MAX = 600;
-    private static final int VOID_LURE_MIN = 300;
-    private static final int VOID_LURE_MAX = 1000;
+    /** Ожидание поклёвки втрое дольше, чем у обычной удочки (решение человека). */
+    private static final int WATER_LURE_MIN = 300;
+    private static final int WATER_LURE_MAX = 1800;
+    private static final int VOID_LURE_MIN = 900;
+    private static final int VOID_LURE_MAX = 3000;
     private static final int HOOKED_MIN = 20;
     private static final int HOOKED_MAX = 80;
     /** Сколько тиков рыба тянет поплавок перед тем, как раздатчик его вытащит. */
     private static final int PULL_TICKS = 10;
+    /** Пачка сигарет из воды у раздатчика: 0,5% (в лаве у игрока вес 0,5 из 100). */
+    private static final double CIGARETTE_PACK_CHANCE = 0.005;
     private static final float BAIT_USE_CHANCE = 1.0F / 3.0F;
     /** Проверка раздатчика, удочки и наживки — не каждый тик. */
     private static final int CHECK_INTERVAL = 20;
@@ -132,7 +134,8 @@ public class AutoFishingHook extends Entity {
     /** Точка, откуда идёт леска: центр лицевой грани раздатчика. */
     public Vec3 lineStart() {
         Direction facing = this.facing();
-        return Vec3.atCenterOf(this.source()).add(facing.getStepX() * 0.5, facing.getStepY() * 0.5, facing.getStepZ() * 0.5);
+        // на 1 пиксель (1/16 блока) ниже центра грани
+        return Vec3.atCenterOf(this.source()).add(facing.getStepX() * 0.5, facing.getStepY() * 0.5 - 1.0 / 16.0, facing.getStepZ() * 0.5);
     }
 
     /** Поплавок, заброшенный этим раздатчиком, или null. Ищется только по сигналу редстоуна. */
@@ -253,13 +256,16 @@ public class AutoFishingHook extends Entity {
                 float angle = this.fishAngle * ((float) Math.PI / 180F);
                 double px = this.getX() + Mth.sin(angle) * this.timeUntilHooked * 0.1F;
                 double pz = this.getZ() + Mth.cos(angle) * this.timeUntilHooked * 0.1F;
-                if (inVoid) {
-                    level.sendParticles(ParticleTypes.PORTAL, px, this.getY(), pz, 2, 0.05, 0.05, 0.05, 0.1);
-                } else {
-                    double py = Mth.floor(this.getY()) + 1.0;
-                    if (!level.getFluidState(BlockPos.containing(px, py - 1.0, pz)).isEmpty()) {
-                        level.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, Mth.cos(angle) * 0.04, 0.01, -Mth.sin(angle) * 0.04, 1.0);
+                // ванильная анимация: рыба кружит и подплывает, за ней тянутся две полоски частиц (в пустоте поверхности нет — берём высоту поплавка)
+                double py = Mth.floor(this.getY()) + 1.0;
+                if (inVoid || !level.getFluidState(BlockPos.containing(px, py - 1.0, pz)).isEmpty()) {
+                    float dx = Mth.sin(angle) * 0.04F;
+                    float dz = Mth.cos(angle) * 0.04F;
+                    if (!inVoid && this.random.nextFloat() < 0.15F) {
+                        level.sendParticles(ParticleTypes.BUBBLE, px, py - 0.1, pz, 1, Mth.sin(angle), 0.1, Mth.cos(angle), 0.0);
                     }
+                    level.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, dz, 0.01, -dx, 1.0);
+                    level.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, -dz, 0.01, dx, 1.0);
                 }
             } else {
                 // поклёвка
@@ -303,7 +309,10 @@ public class AutoFishingHook extends Entity {
                 .withParameter(LootContextParams.THIS_ENTITY, this)
                 .withLuck(this.lootLuck)
                 .create(LootContextParamSets.FISHING);
-        List<ItemStack> items = level.getServer().reloadableRegistries().getLootTable(this.biteTable).getRandomItems(params);
+        List<ItemStack> items = new java.util.ArrayList<>(level.getServer().reloadableRegistries().getLootTable(this.biteTable).getRandomItems(params));
+        if (this.biteTable == BuiltInLootTables.FISHING) {
+            this.addWaterExtras(level, items, rod);
+        }
         BlockPos front = this.source().relative(this.facing());
         Vec3 target = new Vec3(front.getX() + 0.5, front.getY() + 0.25, front.getZ() + 0.5);
         for (ItemStack stack : items) {
@@ -311,7 +320,18 @@ public class AutoFishingHook extends Entity {
             item.setDeltaMovement(throwVelocity(item.position(), target));
             level.addFreshEntity(item);
         }
-        level.addFreshEntity(new ExperienceOrb(level, target.x, target.y, target.z, this.random.nextInt(6) + 1));
+        // опыта в мир не падает; с Create он копится в кусочках опыта внутри раздатчика
+        if (level.getBlockEntity(this.source()) instanceof DispenserBlockEntity dispenser) {
+            ItemStack nuggets = com.sinscold.newfishing.compat.CreateCompat.experienceNuggets(this.random.nextInt(6) + 1, this.random);
+            if (!nuggets.isEmpty()) {
+                ItemStack rest = net.minecraft.world.level.block.entity.HopperBlockEntity.addItem(null, dispenser, nuggets, null);
+                if (!rest.isEmpty()) {
+                    ItemEntity item = new ItemEntity(level, this.getX(), this.getY() + 0.5, this.getZ(), rest);
+                    item.setDeltaMovement(throwVelocity(item.position(), target));
+                    level.addFreshEntity(item);
+                }
+            }
+        }
         NewFishing.LOGGER.debug("Автоудочка в {}: улов {}", this.source(), items);
 
         // наживка и прочность
@@ -321,7 +341,6 @@ public class AutoFishingHook extends Entity {
             bait.shrink(1);
             RodMods.set(rod, mods.withBait(bait));
         }
-        rod.hurtAndBreak(1, level, (net.minecraft.server.level.ServerPlayer) null, item -> {});
         if (level.getBlockEntity(this.source()) instanceof DispenserBlockEntity dispenser) {
             dispenser.setChanged();
         }
@@ -329,6 +348,45 @@ public class AutoFishingHook extends Entity {
         level.playSound(null, start.x, start.y, start.z, SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.BLOCKS, 1.0F,
                 0.4F / (this.random.nextFloat() * 0.4F + 0.8F));
         this.discard();
+    }
+
+    /**
+     * Добавки к водному улову, которые у игрока дают поплавок и глобальный модификатор лута: сокровище (у раздатчика условие
+     * ванильной таблицы «открытая вода» не выполняется, потому что поплавок не FishingHook), водяной ящик вместо него, ящик пива и пачка сигарет.
+     */
+    private void addWaterExtras(ServerLevel level, List<ItemStack> items, ItemStack rod) {
+        items.removeIf(stack -> stack.is(ModItems.BEER_CRATE.get())); // шанс ящика пива бросается один раз ниже
+        double luck = this.lootLuck;
+        double treasure = Math.max(0.0, 5.0 + 2.0 * luck);
+        double junk = Math.max(0.0, 10.0 - 2.0 * luck);
+        double fish = Math.max(0.0, 85.0 - luck);
+        if (this.isOpenWater() && this.random.nextDouble() < treasure / (treasure + junk + fish)) {
+            items.clear();
+            // сокровище заменяется запертым водяным ящиком с настраиваемым шансом, иначе пропадает (как у FishingModifier)
+            if (this.random.nextDouble() < com.sinscold.newfishing.Config.waterCrateChance()) {
+                items.add(new ItemStack(ModItems.LOCKED_WATER_CRATE.get()));
+            }
+        }
+        if (this.random.nextDouble() < com.sinscold.newfishing.Config.beerCrateChance()) {
+            items.add(new ItemStack(ModItems.BEER_CRATE.get()));
+        }
+        if (this.random.nextDouble() < CIGARETTE_PACK_CHANCE) {
+            items.add(new ItemStack(ModItems.CIGARETTE_PACK.get()));
+        }
+    }
+
+    /** Открытая вода: вокруг поплавка 5×5 клеток воды под поверхностью и воздух над ней (упрощённо, как условие ванильной таблицы). */
+    private boolean isOpenWater() {
+        BlockPos pos = this.blockPosition();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                BlockPos column = pos.offset(dx, 0, dz);
+                if (!this.level().getFluidState(column.below()).is(FluidTags.WATER) || !this.level().getBlockState(column.above()).isAir()) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**

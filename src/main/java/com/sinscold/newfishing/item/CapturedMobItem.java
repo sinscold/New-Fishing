@@ -1,0 +1,94 @@
+package com.sinscold.newfishing.item;
+
+import java.util.List;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Пойманный моб (один предмет на все виды). Выброшенный на землю, вылитый из раздатчика или выпавший из сломанного сундука,
+ * он превращается обратно в моба с теми же данными (CapturedMobEvents). В руке: ПКМ по блоку выпускает одного.
+ */
+public class CapturedMobItem extends Item {
+    public CapturedMobItem(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    public Component getName(ItemStack stack) {
+        EntityType<?> type = CapturedMobs.type(stack);
+        if (type == null) return super.getName(stack);
+        return Component.translatable("item.newfishing.captured_mob.named", type.getDescription());
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        if (!(context.getLevel() instanceof ServerLevel level)) return InteractionResult.SUCCESS;
+        ItemStack stack = context.getItemInHand();
+        Vec3 at = Vec3.atCenterOf(context.getClickedPos().relative(context.getClickedFace())).add(0.0, -0.5, 0.0);
+        ItemStack one = stack.copyWithCount(1);
+        if (CapturedMobs.release(level, one, at.x, at.y, at.z) > 0 && (context.getPlayer() == null || !context.getPlayer().getAbilities().instabuild)) {
+            stack.shrink(1);
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        CompoundTag tag = CapturedMobs.data(stack);
+        if (tag == null) return;
+        if (CapturedMobs.isEmbalmed(stack)) {
+            tooltip.add(Component.translatable("tooltip.newfishing.captured.embalmed").withStyle(ChatFormatting.GOLD));
+        }
+        if (tag.contains("CustomName")) {
+            try {
+                Component name = context.registries() == null ? null : Component.Serializer.fromJson(tag.getString("CustomName"), context.registries());
+                if (name != null) tooltip.add(Component.translatable("tooltip.newfishing.captured.name", name).withStyle(ChatFormatting.GRAY));
+            } catch (RuntimeException ignored) {
+                // повреждённое имя просто не показываем
+            }
+        }
+        if (tag.getBoolean("IsBaby") || tag.getInt("Age") < 0) {
+            tooltip.add(Component.translatable("tooltip.newfishing.captured.baby").withStyle(ChatFormatting.GRAY));
+        }
+        if (tag.getBoolean("HasNectar")) {
+            tooltip.add(Component.translatable("tooltip.newfishing.captured.nectar").withStyle(ChatFormatting.YELLOW));
+        }
+        if (tag.getBoolean("HasStung")) {
+            tooltip.add(Component.translatable("tooltip.newfishing.captured.stung").withStyle(ChatFormatting.RED));
+        }
+        if (tag.contains("Owner") || tag.contains("owner")) {
+            tooltip.add(Component.translatable("tooltip.newfishing.captured.tamed").withStyle(ChatFormatting.GRAY));
+        }
+        if (tag.contains("Health") && CapturedMobs.hasData(tag)) {
+            tooltip.add(Component.translatable("tooltip.newfishing.captured.health", String.format("%.1f", tag.getFloat("Health"))).withStyle(ChatFormatting.GRAY));
+        }
+        // экипировка: броня и предметы в руках, броня тела (волк, лошадь)
+        if (context.registries() != null) {
+            for (String key : new String[] {"HandItems", "ArmorItems"}) {
+                ListTag list = tag.getList(key, Tag.TAG_COMPOUND);
+                for (int i = 0; i < list.size(); i++) {
+                    CompoundTag itemTag = list.getCompound(i);
+                    if (itemTag.isEmpty()) continue;
+                    ItemStack.parse(context.registries(), itemTag).ifPresent(item ->
+                            tooltip.add(Component.translatable("tooltip.newfishing.captured.equipment", item.getHoverName()).withStyle(ChatFormatting.GRAY)));
+                }
+            }
+            if (tag.contains("body_armor_item")) {
+                ItemStack.parse(context.registries(), tag.getCompound("body_armor_item")).ifPresent(item ->
+                        tooltip.add(Component.translatable("tooltip.newfishing.captured.equipment", item.getHoverName()).withStyle(ChatFormatting.GRAY)));
+            }
+        }
+    }
+}

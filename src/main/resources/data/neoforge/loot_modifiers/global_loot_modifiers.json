@@ -5,6 +5,9 @@
     "newfishing:shipwreck_bait",
     "newfishing:lucky_chest",
     "newfishing:lucky_drops",
-    "newfishing:horseshoe"
+    "newfishing:horseshoe",
+    "newfishing:dig_grub",
+    "newfishing:dig_worm_grass",
+    "newfishing:dig_worm_dirt"
   ]
 }

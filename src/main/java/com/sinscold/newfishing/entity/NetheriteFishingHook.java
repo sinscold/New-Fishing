@@ -559,21 +559,19 @@ public class NetheriteFishingHook extends FishingHook {
                 double px = this.getX() + (double) (sin * (float) this.timeUntilHooked * 0.1F);
                 double py = (double) ((float) Mth.floor(this.getY()) + 1.0F);
                 double pz = this.getZ() + (double) (cos * (float) this.timeUntilHooked * 0.1F);
+                // ванильная анимация подплывающей рыбы одна для воды, лавы и пустоты: рыба кружит и подплывает,
+                // за ней тянутся две полоски частиц (в пустоте поверхности нет, поэтому берём высоту поплавка)
                 if (inVoid) {
-                    serverLevel.sendParticles(ParticleTypes.PORTAL, px, this.getY(), pz, 2, 0.05, 0.05, 0.05, 0.1);
-                } else if (!serverLevel.getFluidState(BlockPos.containing(px, py - 1.0, pz)).isEmpty()) {
-                    if (lava) {
-                        // подходящая рыба в лаве: частицы лавы
-                        serverLevel.sendParticles(ParticleTypes.LAVA, px, py, pz, 1, 0.05, 0.0, 0.05, 0.0);
-                    } else {
-                        if (this.random.nextFloat() < 0.15F) {
-                            serverLevel.sendParticles(ParticleTypes.BUBBLE, px, py - 0.1, pz, 1, sin, 0.1, cos, 0.0);
-                        }
-                        float dx = sin * 0.04F;
-                        float dz = cos * 0.04F;
-                        serverLevel.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, dz, 0.01, -dx, 1.0);
-                        serverLevel.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, -dz, 0.01, dx, 1.0);
+                    py = this.getY();
+                }
+                if (inVoid || !serverLevel.getFluidState(BlockPos.containing(px, py - 1.0, pz)).isEmpty()) {
+                    if (!inVoid && !lava && this.random.nextFloat() < 0.15F) {
+                        serverLevel.sendParticles(ParticleTypes.BUBBLE, px, py - 0.1, pz, 1, sin, 0.1, cos, 0.0);
                     }
+                    float dx = sin * 0.04F;
+                    float dz = cos * 0.04F;
+                    serverLevel.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, dz, 0.01, -dx, 1.0);
+                    serverLevel.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, -dz, 0.01, dx, 1.0);
                 }
             } else {
                 double y = this.getY() + 0.5;

@@ -43,7 +43,7 @@ public final class ModEntities {
                     .noSummon()
                     .sized(0.25F, 0.25F)
                     .clientTrackingRange(4)
-                    .updateInterval(4)
+                    .updateInterval(1) // движением ведёт сервер, позиция каждый тик
                     .build("blind_eye"));
 
     /** Портал от зелья возвращения. */

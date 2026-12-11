@@ -24,9 +24,6 @@ public final class ModTags {
     public static final TagKey<Item> BAITS_END = item("baits/end");
     public static final TagKey<Item> BAITS_ANY = item("baits/any");
 
-    /** Биомы с подозрительной землёй: холодные (под деревьями, личинки) и умеренные леса (по всему биому, черви). */
-    public static final TagKey<net.minecraft.world.level.biome.Biome> GRUB_DIRT_BIOMES = biome("has_grub_dirt");
-    public static final TagKey<net.minecraft.world.level.biome.Biome> WORM_DIRT_BIOMES = biome("has_worm_dirt");
     /** Жаркие биомы, где в деревьях попадаются выеденные брёвна (жуки). */
     public static final TagKey<net.minecraft.world.level.biome.Biome> EATEN_LOG_BIOMES = biome("has_eaten_logs");
 

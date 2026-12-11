@@ -62,9 +62,9 @@ public record RodMods(ItemStack line, ItemStack hook, ItemStack bait) implements
         return (stack.is(ModTags.ROD_HOOKS) && !stack.is(ModItems.MECHANICAL_HOOK.get())) || stack.is(ModTags.ROD_RIDING_STICKS);
     }
 
-    /** Слот крючка железной удочки с приводом: любой крючок (рыбачит она только с механическим). */
+    /** Слот крючка железной удочки с приводом: только сигнальный поплавок (id mechanical_hook). */
     public static boolean isIronRodHookItem(ItemStack stack) {
-        return stack.is(ModTags.ROD_HOOKS);
+        return stack.is(ModItems.MECHANICAL_HOOK.get());
     }
 
     /** Удочка со слотами деталей: обычная или железная с приводом. */
