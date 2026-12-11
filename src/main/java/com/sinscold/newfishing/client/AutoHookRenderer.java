@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Поплавок железной удочки с приводом: та же 3D-модель, что у обычных, и пиксельная леска от лицевой грани раздатчика. */
 public class AutoHookRenderer extends EntityRenderer<AutoFishingHook> {
-    private static final ResourceLocation NOT_ACTIVE = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/mechanical_hook/mechanical_hook_notActive.png");
+    private static final ResourceLocation NOT_ACTIVE = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/mechanical_hook/mechanical_hook_not_active.png");
     private static final ResourceLocation ACTIVE = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/mechanical_hook/mechanical_hook_active.png");
 
     public AutoHookRenderer(EntityRendererProvider.Context context) {
