@@ -31,6 +31,10 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
     /** Смещение начала лески к кончику удочки: от 3-го лица (вперёд по телу, вверх) и от 1-го (вперёд по взгляду, вверх). */
     /** Размер «пикселя» лески (блоков) и её текстура (один белый пиксель, цвет задаётся вершинами). */
     private static final float PIXEL = 1.0F / 16.0F;
+    private static final ResourceLocation[] PEARL = {
+            ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/white_pearl_hook.png"),
+            ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/black_pearl_hook.png"),
+            ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/pink_pearl_hook.png")};
     private static final ResourceLocation LINE = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/line.png");
 
     private static final double THIRD_FORWARD = 0.5625; // 5 пикселей вперёд (пиксель 0,1125)
@@ -68,6 +72,7 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         if (entity instanceof NetheriteFishingHook hook) {
             if (hook.hasEnderHookTexture()) return ENDER;
             if (hook.hasNetheriteHookTexture()) return NETHERITE;
+            if (hook.pearlKind() >= 0) return PEARL[hook.pearlKind()];
         }
         return REGULAR;
     }

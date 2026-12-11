@@ -14,7 +14,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Поплавок железной удочки с приводом: та же 3D-модель, что у обычных, и пиксельная леска от лицевой грани раздатчика. */
 public class AutoHookRenderer extends EntityRenderer<AutoFishingHook> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/mechanical_hook.png");
+    private static final ResourceLocation NOT_ACTIVE = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/mechanical_hook/mechanical_hook_notActive.png");
+    private static final ResourceLocation ACTIVE = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/mechanical_hook/mechanical_hook_active.png");
 
     public AutoHookRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -22,14 +23,14 @@ public class AutoHookRenderer extends EntityRenderer<AutoFishingHook> {
 
     @Override
     public ResourceLocation getTextureLocation(AutoFishingHook entity) {
-        return TEXTURE;
+        return entity.isBiting() ? ACTIVE : NOT_ACTIVE;
     }
 
     @Override
     public void render(AutoFishingHook entity, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         poseStack.pushPose();
         poseStack.translate(0.0F, -0.03F, 0.0F);
-        BobberGeometry.render(poseStack, buffer.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), packedLight, OverlayTexture.NO_OVERLAY);
+        BobberGeometry.SIGNAL.render(poseStack, buffer.getBuffer(RenderType.entityCutoutNoCull(this.getTextureLocation(entity))), packedLight, OverlayTexture.NO_OVERLAY);
         poseStack.popPose();
 
         Vec3 hookPos = entity.getPosition(partialTicks);

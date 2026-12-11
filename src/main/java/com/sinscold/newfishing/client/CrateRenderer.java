@@ -22,6 +22,9 @@ public class CrateRenderer implements BlockEntityRenderer<CrateBlockEntity> {
     public static final ResourceLocation WATER = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/crate/water_crate.png");
     public static final ResourceLocation LAVA = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/crate/lava_crate.png");
 
+    /** Текстура ящика, названного «Подарок» (заглушка: перекрашенный водяной ящик, Синс заменит файлом с тем же именем). */
+    public static final ResourceLocation GIFT = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/crate/gift_crate.png");
+
     public CrateRenderer(BlockEntityRendererProvider.Context context) {
     }
 
@@ -31,7 +34,7 @@ public class CrateRenderer implements BlockEntityRenderer<CrateBlockEntity> {
         poseStack.pushPose();
         poseStack.translate(0.5F, 0.0F, 0.5F);
         poseStack.mulPose(Axis.YP.rotationDegrees(-state.getValue(CrateBlock.FACING).toYRot()));
-        ResourceLocation texture = state.is(ModBlocks.LAVA_CRATE.get()) ? LAVA : WATER;
+        ResourceLocation texture = CrateBlock.isGiftName(crate.getCustomName()) ? GIFT : state.is(ModBlocks.LAVA_CRATE.get()) ? LAVA : WATER;
         CrateGeometry.render(poseStack, buffer.getBuffer(RenderType.entityCutoutNoCull(texture)), packedLight, packedOverlay, crate.getOpenNess(partialTick));
         poseStack.popPose();
     }

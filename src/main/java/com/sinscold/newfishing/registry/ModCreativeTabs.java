@@ -20,7 +20,7 @@ public final class ModCreativeTabs {
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.newfishing"))
                     .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
-                    .icon(() -> ModItems.LAVACARP.get().getDefaultInstance())
+                    .icon(() -> ModItems.FISHING_HOOK.get().getDefaultInstance())
                     .displayItems((parameters, output) -> {
                         output.accept(Items.FISHING_ROD);
                         output.accept(ModItems.IRON_FISHING_ROD.get());

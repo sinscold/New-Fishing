@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.ChestLidController;
 import net.minecraft.world.level.block.entity.ContainerOpenersCounter;
 import net.minecraft.world.level.block.entity.LidBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -56,9 +57,59 @@ public class CrateBlockEntity extends RandomizableContainerBlockEntity implement
 
     public CrateBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CRATE.get(), pos, state);
-        if (state.getBlock() instanceof CrateBlock crate) {
+    }
+
+    /** Название ящика нужно клиенту: по нему выбирается текстура «Подарок». */
+    @Override
+    public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveCustomOnly(registries);
+    }
+
+    /** Ящик открывали (забирали вещи): закрытый после этого он исчезает, а при поломке роняет остаток, а не себя. */
+    private boolean opened;
+
+    public boolean wasOpened() {
+        return this.opened;
+    }
+
+    /** Генерирует содержимое при первой установке (лут берётся из таблицы ящика один раз и дальше хранится в самом ящике). */
+    public void generateOnPlace(@javax.annotation.Nullable Player placer) {
+        if (this.level == null || this.level.isClientSide || this.getBlockState().getBlock() == null) return;
+        if (this.getBlockState().getBlock() instanceof CrateBlock crate) {
             this.setLootTable(crate.getContentsLootTable());
+            this.unpackLootTable(placer);
         }
+    }
+
+    /** Есть ли в ящике хоть один предмет или ждёт ли ещё лут. */
+    public boolean hasContents() {
+        if (this.getLootTable() != null) return true;
+        for (ItemStack stack : this.items) {
+            if (!stack.isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /** Содержимое как компонент предмета (одноразовый шалкер: ящик в руках хранит то, что в нём лежит). */
+    public net.minecraft.world.item.component.ItemContainerContents contents() {
+        return net.minecraft.world.item.component.ItemContainerContents.fromItems(this.items);
+    }
+
+    @Override
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        input.getOrDefault(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.EMPTY).copyInto(this.items);
+    }
+
+    @Override
+    protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        components.set(net.minecraft.core.component.DataComponents.CONTAINER, this.contents());
     }
 
     @Override
@@ -89,6 +140,7 @@ public class CrateBlockEntity extends RandomizableContainerBlockEntity implement
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        this.opened = tag.getBoolean("Opened");
         this.items = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
         if (!this.tryLoadLootTable(tag)) {
             ContainerHelper.loadAllItems(tag, this.items, registries);
@@ -98,6 +150,7 @@ public class CrateBlockEntity extends RandomizableContainerBlockEntity implement
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        tag.putBoolean("Opened", this.opened);
         if (!this.trySaveLootTable(tag)) {
             ContainerHelper.saveAllItems(tag, this.items, registries);
         }
@@ -107,6 +160,8 @@ public class CrateBlockEntity extends RandomizableContainerBlockEntity implement
     public void startOpen(Player player) {
         if (!this.remove && !player.isSpectator()) {
             this.pendingDestroy = false;
+            this.opened = true;
+            this.setChanged();
             this.openersCounter.incrementOpeners(player, this.getLevel(), this.getBlockPos(), this.getBlockState());
         }
     }

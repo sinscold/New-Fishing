@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/handheld_rod",
+  "textures": {
+    "layer0": "newfishing:item/iron_fishing_rod",
+    "layer1": "newfishing:item/fishing_rod_line_part-sprite",
+    "layer2": "newfishing:item/fishing_rod_mechanical-float_part-sprite"
+  }
+}

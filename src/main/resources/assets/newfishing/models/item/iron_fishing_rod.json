@@ -2,5 +2,43 @@
   "parent": "minecraft:item/handheld_rod",
   "textures": {
     "layer0": "newfishing:item/iron_fishing_rod"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "newfishing:rod_state": 1
+      },
+      "model": "newfishing:item/iron_fishing_rod_line"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 2
+      },
+      "model": "newfishing:item/iron_fishing_rod_line_signal"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 3
+      },
+      "model": "newfishing:item/iron_fishing_rod_netherite_line"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 4
+      },
+      "model": "newfishing:item/iron_fishing_rod_netherite_line_signal"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 5
+      },
+      "model": "newfishing:item/iron_fishing_rod_phantom_line"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 6
+      },
+      "model": "newfishing:item/iron_fishing_rod_phantom_line_signal"
+    }
+  ]
 }

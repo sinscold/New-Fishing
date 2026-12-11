@@ -29,6 +29,15 @@ public class CapturedMobItem extends Item {
     public Component getName(ItemStack stack) {
         EntityType<?> type = CapturedMobs.type(stack);
         if (type == null) return super.getName(stack);
+        CompoundTag tag = CapturedMobs.data(stack);
+        if (tag != null && tag.contains("CustomName")) {
+            try {
+                Component custom = Component.Serializer.fromJson(tag.getString("CustomName"), net.minecraft.core.RegistryAccess.EMPTY);
+                if (custom != null) return Component.translatable("item.newfishing.captured_mob.named", custom);
+            } catch (RuntimeException ignored) {
+                // повреждённое имя: показываем вид существа
+            }
+        }
         return Component.translatable("item.newfishing.captured_mob.named", type.getDescription());
     }
 

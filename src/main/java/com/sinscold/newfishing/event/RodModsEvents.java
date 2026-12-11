@@ -141,7 +141,9 @@ public final class RodModsEvents {
             if (player.level() instanceof ServerLevel serverLevel) {
                 boolean baitBag = com.sinscold.newfishing.compat.CuriosCompat.hasBaitBag(player);
                 double score = com.sinscold.newfishing.item.FishingScore.score(player, stack, baitBag);
-                serverLevel.addFreshEntity(NetheriteFishingHook.cast(player, serverLevel, score, mods.hasNetheriteLine(), mods.hasPhantomLine(), mods.hasNetheriteHook(), mods.hasEnderHook()));
+                NetheriteFishingHook bobber = NetheriteFishingHook.cast(player, serverLevel, score, mods.hasNetheriteLine(), mods.hasPhantomLine(), mods.hasNetheriteHook(), mods.hasEnderHook());
+                bobber.setPearl(com.sinscold.newfishing.item.RodMods.pearlIndex(mods.hook()));
+                serverLevel.addFreshEntity(bobber);
                 serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FISHING_BOBBER_THROW,
                         SoundSource.NEUTRAL, 0.5F, 0.4F / (serverLevel.getRandom().nextFloat() * 0.4F + 0.8F));
                 player.awardStat(Stats.ITEM_USED.get(Items.FISHING_ROD));

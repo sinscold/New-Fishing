@@ -146,12 +146,48 @@ public class CrateBlock extends BaseEntityBlock {
         }
     }
 
-    /** При любом удалении блока (закрыли, сломали) содержимое выпадает; сам ящик ничего не роняет. */
+    /** Установленный ящик создаёт содержимое один раз; ящик, который уже хранит содержимое (поднятый нераскрытым), оставляет его как есть. */
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof CrateBlockEntity crate && !stack.has(net.minecraft.core.component.DataComponents.CONTAINER)) {
+            crate.generateOnPlace(placer instanceof Player player ? player : null);
+        }
+    }
+
+    /**
+     * Одноразовый шалкер: нераскрытый ящик при поломке падает предметом с содержимым внутри (при установке оно то же самое);
+     * раскрытый роняет только остаток (в onRemove), сам ящик не падает.
+     */
+    @Override
+    protected java.util.List<ItemStack> getDrops(BlockState state, net.minecraft.world.level.storage.loot.LootParams.Builder params) {
+        BlockEntity entity = params.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY);
+        if (entity instanceof CrateBlockEntity crate && !crate.wasOpened() && crate.hasContents()) {
+            boolean lava = state.is(com.sinscold.newfishing.registry.ModBlocks.LAVA_CRATE.get());
+            crate.unpackLootTable(null);
+            ItemStack stack = new ItemStack(state.getValue(LOCKED)
+                    ? (lava ? com.sinscold.newfishing.registry.ModItems.LOCKED_LAVA_CRATE.get() : com.sinscold.newfishing.registry.ModItems.LOCKED_WATER_CRATE.get())
+                    : (lava ? com.sinscold.newfishing.registry.ModItems.LAVA_CRATE.get() : com.sinscold.newfishing.registry.ModItems.WATER_CRATE.get()));
+            stack.set(net.minecraft.core.component.DataComponents.CONTAINER, crate.contents());
+            if (crate.hasCustomName()) stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, crate.getCustomName());
+            return java.util.List.of(stack);
+        }
+        return java.util.List.of();
+    }
+
+    /** Подарок: ящик, названный любой формой слова «подарок» (или «gift»), рисуется с другой текстурой. */
+    private static final java.util.regex.Pattern GIFT = java.util.regex.Pattern.compile("подарок|подарк|(?<![\\p{L}])gift|(?<![\\p{L}])presents?(?![\\p{L}])");
+
+    public static boolean isGiftName(@Nullable Component name) {
+        return name != null && GIFT.matcher(name.getString().toLowerCase(java.util.Locale.ROOT).replace('ё', 'е')).find();
+    }
+
+    /** При удалении блока: если ящик открывали (или ломают вторично), остаток содержимого выпадает; нераскрытый унёс его в предмете. */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock())) {
-            // запертый ящик лут не роняет (он выпадает самим ящиком по таблице блока)
-            if (!state.getValue(LOCKED) && level.getBlockEntity(pos) instanceof CrateBlockEntity crate) {
+            // запертый и нераскрытый ящик лут не рассыпает: содержимое остаётся в выпавшем предмете (getDrops)
+            if (!state.getValue(LOCKED) && level.getBlockEntity(pos) instanceof CrateBlockEntity crate && crate.wasOpened()) {
                 Containers.dropContents(level, pos, crate);
                 level.updateNeighbourForOutputSignal(pos, this);
             }

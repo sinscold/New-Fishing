@@ -143,6 +143,12 @@ public record RodMods(ItemStack line, ItemStack hook, ItemStack bait) implements
             if (line.is(ModItems.NETHERITE_LINE.get())) return 17;
             return 16;
         }
+        int pearl = pearlIndex(hook);
+        if (pearl >= 0) {
+            // перламутровые крючки: 19…27 = 19 + 3 × леска (0 обычная, 1 незеритовая, 2 фантомная) + цвет (0 белый, 1 чёрный, 2 розовый)
+            int lineIndex = line.is(ModItems.PHANTOM_LINE.get()) ? 2 : line.is(ModItems.NETHERITE_LINE.get()) ? 1 : 0;
+            return 19 + 3 * lineIndex + pearl;
+        }
         if (line.is(ModItems.PHANTOM_LINE.get())) {
             if (hook.is(Items.CARROT)) return 14;
             if (hook.is(Items.WARPED_FUNGUS)) return 15;
@@ -157,6 +163,24 @@ public record RodMods(ItemStack line, ItemStack hook, ItemStack bait) implements
         if (hook.is(ModItems.NETHERITE_HOOK.get())) return base + 2;
         if (hook.is(ModTags.ROD_HOOKS)) return base + 1;
         return base;
+    }
+
+    /** Цвет перламутрового крючка: 0 белый, 1 чёрный, 2 розовый, −1 не перламутровый. */
+    public static int pearlIndex(ItemStack hook) {
+        if (hook.is(ModItems.WHITE_PEARL_HOOK.get())) return 0;
+        if (hook.is(ModItems.BLACK_PEARL_HOOK.get())) return 1;
+        if (hook.is(ModItems.PINK_PEARL_HOOK.get())) return 2;
+        return -1;
+    }
+
+    /**
+     * Вид железной удочки (предикат `newfishing:rod_state` в модели железной удочки): 0 без лески; для лески
+     * (1 обычная, 2 незеритовая, 3 фантомная) без поплавка 1, 3, 5 (индекс леска·2 − 1) и с сигнальным поплавком на 1 больше: 2, 4, 6.
+     */
+    public int ironVisualState() {
+        if (!hasLine()) return 0;
+        int lineIndex = line.is(ModItems.PHANTOM_LINE.get()) ? 2 : line.is(ModItems.NETHERITE_LINE.get()) ? 1 : 0;
+        return 1 + 2 * lineIndex + (hook.is(ModItems.MECHANICAL_HOOK.get()) ? 1 : 0);
     }
 
     /** Вид лески для модели закинутой удочки (предикат `newfishing:rod_line`): 0 нет, 1 обычная, 2 незеритовая, 3 фантомная. */

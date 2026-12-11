@@ -82,6 +82,14 @@ public class AutoFishingHook extends Entity {
     private int timeUntilLured;
     private int timeUntilHooked;
     private int pullTicks;
+
+    /** Идёт поклёвка (сигнальный поплавок «активен»): синхронизируется для текстуры поплавка. */
+    private static final EntityDataAccessor<Boolean> BITING =
+            SynchedEntityData.defineId(AutoFishingHook.class, EntityDataSerializers.BOOLEAN);
+
+    public boolean isBiting() {
+        return this.getEntityData().get(BITING);
+    }
     private float fishAngle;
     private ResourceKey<LootTable> biteTable;
 
@@ -150,6 +158,7 @@ public class AutoFishingHook extends Entity {
         builder.define(SOURCE, BlockPos.ZERO);
         builder.define(FACING, Direction.NORTH.get3DDataValue());
         builder.define(LINE_KIND, 0);
+        builder.define(BITING, false);
     }
 
     /** Удочка в запомненном слоте раздатчика, если раздатчик и удочка на месте и в ней механический поплавок и леска. */
@@ -280,6 +289,7 @@ public class AutoFishingHook extends Entity {
                 }
                 this.biteTable = table;
                 this.pullTicks = PULL_TICKS;
+                this.getEntityData().set(BITING, true);
             }
         } else if (this.timeUntilLured > 0) {
             if (--this.timeUntilLured <= 0) {

@@ -95,6 +95,16 @@ public final class CapturedMobEvents {
         }
     }
 
+    /** Удар сачком по маленькому существу ловит его (урона нет); остальных сачок бьёт как обычно. */
+    @SubscribeEvent
+    static void onAttack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
+        ItemStack held = event.getEntity().getMainHandItem();
+        if (!held.is(ModItems.BUG_NET.get()) || !(event.getTarget() instanceof net.minecraft.world.entity.LivingEntity target)) return;
+        if (com.sinscold.newfishing.item.BugNetItem.catchByHit(held, event.getEntity(), target, net.minecraft.world.InteractionHand.MAIN_HAND)) {
+            event.setCanceled(true);
+        }
+    }
+
     /** Игрок вставил пойманного в рамку: через 10 секунд он вырвется (рамка и предмет трясутся, анимация на клиенте). */
     @SubscribeEvent
     static void onFrameInteract(PlayerInteractEvent.EntityInteract event) {
@@ -147,6 +157,7 @@ public final class CapturedMobEvents {
     @SubscribeEvent
     static void onBuildCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() != net.minecraft.world.item.CreativeModeTabs.SPAWN_EGGS) return;
+        event.accept(ModItems.BUG_NET.get());
         for (net.minecraft.world.entity.EntityType<?> type : CapturedMobs.TYPES) {
             event.accept(CapturedMobs.plain(type, null));
         }

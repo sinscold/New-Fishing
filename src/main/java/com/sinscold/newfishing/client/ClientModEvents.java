@@ -79,9 +79,14 @@ public final class ClientModEvents {
         event.enqueueWork(() -> ItemProperties.register(Items.FISHING_ROD,
                 ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "rod_state"),
                 (stack, level, entity, seed) -> RodMods.get(stack).visualState()));
+        // железная удочка: тот же конструктор, свои виды
+        event.enqueueWork(() -> ItemProperties.register(ModItems.IRON_FISHING_ROD.get(),
+                ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "rod_state"),
+                (stack, level, entity, seed) -> RodMods.get(stack).ironVisualState()));
         // сумка для наживки на поясе (только если Curios установлен)
         if (com.sinscold.newfishing.compat.CuriosCompat.isLoaded()) {
             event.enqueueWork(BaitBagRenderer::register);
+            event.enqueueWork(TrinketPouchRenderer::register);
         }
         // состояние пачки сигарет: 0 полная, 1 неполная, 2 пустая (предикаты в модели срабатывают при значении «не меньше»)
         event.enqueueWork(() -> ItemProperties.register(ModItems.CIGARETTE_PACK.get(),

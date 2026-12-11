@@ -139,6 +139,60 @@
     },
     {
       "predicate": {
+        "newfishing:rod_state": 19
+      },
+      "model": "newfishing:item/fishing_rod_white_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 20
+      },
+      "model": "newfishing:item/fishing_rod_black_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 21
+      },
+      "model": "newfishing:item/fishing_rod_pink_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 22
+      },
+      "model": "newfishing:item/fishing_rod_netherite_white_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 23
+      },
+      "model": "newfishing:item/fishing_rod_netherite_black_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 24
+      },
+      "model": "newfishing:item/fishing_rod_netherite_pink_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 25
+      },
+      "model": "newfishing:item/fishing_rod_phantom_white_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 26
+      },
+      "model": "newfishing:item/fishing_rod_phantom_black_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 27
+      },
+      "model": "newfishing:item/fishing_rod_phantom_pink_float"
+    },
+    {
+      "predicate": {
         "cast": 1,
         "newfishing:rod_line": 1
       },

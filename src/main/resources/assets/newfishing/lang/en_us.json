@@ -156,7 +156,7 @@
   "tooltip.newfishing.trinket_pouch": "Luck: +%s%%",
   "item.newfishing.bug_net": "Bug Net",
   "item.newfishing.captured_mob": "Captured Mob",
-  "item.newfishing.captured_mob.named": "%s in a Net",
+  "item.newfishing.captured_mob.named": "Captured %s",
   "message.newfishing.net_inventory_full": "No room in the inventory",
   "tooltip.newfishing.captured.embalmed": "Embalmed",
   "tooltip.newfishing.captured.name": "Name: %s",

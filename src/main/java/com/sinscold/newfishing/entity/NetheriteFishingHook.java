@@ -279,6 +279,20 @@ public class NetheriteFishingHook extends FishingHook {
         return (this.getEntityData().get(PARTS) & PART_PHANTOM_LINE) != 0;
     }
 
+    /** Перламутровый крючок: вид поплавка (0 белый, 1 чёрный, 2 розовый), −1 если крючок другой. Биты 16/32/64 в PARTS. */
+    public void setPearl(int pearl) {
+        if (pearl < 0 || pearl > 2) return;
+        this.getEntityData().set(PARTS, this.getEntityData().get(PARTS) | (16 << pearl));
+    }
+
+    public int pearlKind() {
+        int parts = this.getEntityData().get(PARTS);
+        for (int i = 0; i < 3; i++) {
+            if ((parts & (16 << i)) != 0) return i;
+        }
+        return -1;
+    }
+
     private boolean hasNetheriteHook() {
         return (this.getEntityData().get(PARTS) & PART_NETHERITE_HOOK) != 0;
     }
