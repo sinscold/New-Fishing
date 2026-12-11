@@ -68,7 +68,6 @@ public class AutoFishingHook extends Entity {
     /** Сколько тиков рыба тянет поплавок перед тем, как раздатчик его вытащит. */
     private static final int PULL_TICKS = 10;
     /** Пачка сигарет из воды у раздатчика: 0,5% (в лаве у игрока вес 0,5 из 100). */
-    private static final double CIGARETTE_PACK_CHANCE = 0.005;
     private static final float BAIT_USE_CHANCE = 1.0F / 3.0F;
     /** Проверка раздатчика, удочки и наживки — не каждый тик. */
     private static final int CHECK_INTERVAL = 20;
@@ -362,10 +361,11 @@ public class AutoFishingHook extends Entity {
 
     /**
      * Добавки к водному улову, которые у игрока дают поплавок и глобальный модификатор лута: сокровище (у раздатчика условие
-     * ванильной таблицы «открытая вода» не выполняется, потому что поплавок не FishingHook), водяной ящик вместо него, ящик пива и пачка сигарет.
+     * ванильной таблицы «открытая вода» не выполняется, потому что поплавок не FishingHook), водяной ящик вместо него.
      */
     private void addWaterExtras(ServerLevel level, List<ItemStack> items, ItemStack rod) {
-        items.removeIf(stack -> stack.is(ModItems.BEER_CRATE.get())); // шанс ящика пива бросается один раз ниже
+        // ящик пива и пачка сигарет — пасхалки только для рыбалки в руках: из улова раздатчика убираем
+        items.removeIf(stack -> stack.is(ModItems.BEER_CRATE.get()) || stack.is(ModItems.CIGARETTE_PACK.get()));
         double luck = this.lootLuck;
         double treasure = Math.max(0.0, 5.0 + 2.0 * luck);
         double junk = Math.max(0.0, 10.0 - 2.0 * luck);
@@ -376,12 +376,6 @@ public class AutoFishingHook extends Entity {
             if (this.random.nextDouble() < com.sinscold.newfishing.Config.waterCrateChance()) {
                 items.add(new ItemStack(ModItems.LOCKED_WATER_CRATE.get()));
             }
-        }
-        if (this.random.nextDouble() < com.sinscold.newfishing.Config.beerCrateChance()) {
-            items.add(new ItemStack(ModItems.BEER_CRATE.get()));
-        }
-        if (this.random.nextDouble() < CIGARETTE_PACK_CHANCE) {
-            items.add(new ItemStack(ModItems.CIGARETTE_PACK.get()));
         }
     }
 
