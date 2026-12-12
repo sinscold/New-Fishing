@@ -117,11 +117,6 @@ public class Beetle extends PathfinderMob {
     }
 
     @Override
-    public boolean canBreatheUnderwater() {
-        return true;
-    }
-
-    @Override
     protected void playStepSound(BlockPos pos, BlockState state) {}
 
     @Override
