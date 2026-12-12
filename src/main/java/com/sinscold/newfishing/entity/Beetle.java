@@ -1,10 +1,18 @@
 package com.sinscold.newfishing.entity;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.sinscold.newfishing.registry.ModEntities;
 
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Blocks;
+import com.sinscold.newfishing.block.entity.EatenLogBlockEntity;
+import com.sinscold.newfishing.registry.ModBlocks;
+import com.sinscold.newfishing.world.EatenLogs;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -47,6 +55,25 @@ public class Beetle extends PathfinderMob {
     private Vec3 heading = new Vec3(0.0, 0.0, -1.0);
     private int turnTimer;
     private int attackCooldown;
+    /** Пока > 0, жук стоит на месте. */
+    private int restTimer;
+    /** Пока > 0, жук летит (отброшен ударом или выпрыгнул из песка): обычная физика вместо ползания. */
+    private int airborne;
+    /** Существо, к которому жук прилип, когда взобрался на его хитбокс (отлипает сам или от удара). */
+    private Entity host;
+    private Vec3 hostLast = Vec3.ZERO;
+    private int stickTimer;
+    private Entity supportEntity;
+
+    // жизненный цикл обычного жука: листва → выеденное бревно (дом) → 3 захода → личинка → новый жук ищет дерево
+    private enum Task { IDLE, TO_LEAVES, EATING, TO_HOME, TO_TREE }
+    private Task task = Task.IDLE;
+    private BlockPos goal;
+    private int taskTicks;
+    private int planTimer;
+    private BlockPos home;
+    private int trips;
+    private boolean fed;
 
     // клиент: ориентация и анимация шагов (сглаживаются, чтобы поворот на стену не был рывком)
     public Vec3 upO = new Vec3(0.0, 1.0, 0.0);
@@ -61,6 +88,7 @@ public class Beetle extends PathfinderMob {
         super(type, level);
         setNoGravity(true);
         setPersistenceRequired();
+        planTimer = 40 + random.nextInt(100);
     }
 
     public static AttributeSupplier.Builder createAttributes(boolean killer) {
@@ -98,12 +126,18 @@ public class Beetle extends PathfinderMob {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putByte("Attach", (byte) attach().get3DDataValue());
+        if (home != null) tag.putLong("Home", home.asLong());
+        tag.putInt("Trips", trips);
+        tag.putBoolean("Fed", fed);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (tag.contains("Attach")) entityData.set(ATTACH, Direction.from3DDataValue(tag.getByte("Attach")));
+        home = tag.contains("Home") ? BlockPos.of(tag.getLong("Home")) : null;
+        trips = tag.getInt("Trips");
+        fed = tag.getBoolean("Fed");
     }
 
     @Override
@@ -114,6 +148,36 @@ public class Beetle extends PathfinderMob {
     @Override
     public boolean isPushable() {
         return false;
+    }
+
+    /** Жук не толкает других своим хитбоксом. */
+    @Override
+    protected void doPush(Entity entity) {}
+
+    @Override
+    protected void pushEntities() {}
+
+    /** Удар отбрасывает жука и отлепляет его от существа. */
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        boolean hurt = super.hurt(source, amount);
+        if (hurt && !level().isClientSide) {
+            airborne = 12;
+            host = null;
+            restTimer = 0;
+            if (task == Task.EATING) task = Task.TO_LEAVES;
+        }
+        return hurt;
+    }
+
+    /** Выпрыгивает к цели (из песка). */
+    public void leapAt(LivingEntity target) {
+        setTarget(target);
+        Vec3 to = target.position().subtract(position());
+        Vec3 flat = new Vec3(to.x, 0.0, to.z);
+        flat = flat.lengthSqr() > 1.0E-4 ? flat.normalize().scale(0.25) : Vec3.ZERO;
+        setDeltaMovement(flat.x, 0.4, flat.z);
+        airborne = 12;
     }
 
     @Override
@@ -202,11 +266,14 @@ public class Beetle extends PathfinderMob {
                 a.getAxis() == Direction.Axis.X ? -0.02 : 0.0,
                 a.getAxis() == Direction.Axis.Y ? -0.02 : 0.0,
                 a.getAxis() == Direction.Axis.Z ? -0.02 : 0.0);
+        supportEntity = null;
         for (VoxelShape shape : level().getBlockCollisions(this, probe)) {
             if (!shape.isEmpty()) return shape.bounds();
         }
         List<LivingEntity> others = level().getEntitiesOfClass(LivingEntity.class, probe, e -> e != this && e.isAlive() && !(e instanceof Beetle));
-        return others.isEmpty() ? null : others.get(0).getBoundingBox();
+        if (others.isEmpty()) return null;
+        supportEntity = others.get(0);
+        return supportEntity.getBoundingBox();
     }
 
     private LivingEntity livingIn(AABB box) {
@@ -215,9 +282,25 @@ public class Beetle extends PathfinderMob {
     }
 
     private void crawl() {
+        if (airborne > 0) {
+            airborne--;
+            host = null;
+            fall();
+            return;
+        }
+        if (host != null) {
+            if (!host.isAlive() || --stickTimer <= 0) {
+                host = null;
+            } else {
+                Vec3 d = host.position().subtract(hostLast);
+                hostLast = host.position();
+                setPos(getX() + d.x, getY() + d.y, getZ() + d.z); // едет вместе с существом
+            }
+        }
         Direction a = attach();
         Vec3 pos = position().add(0.0, HALF, 0.0); // центр коробки
         AABB support = supportBox(pos, a);
+        Entity supporter = supportEntity;
         if (support == null) {
             for (Direction d : Direction.values()) {
                 if (d != a && supportBox(pos, d) != null) {
@@ -229,8 +312,20 @@ public class Beetle extends PathfinderMob {
             return;
         }
         setDeltaMovement(Vec3.ZERO);
+        if (supporter != null && supporter != host) stick(supporter);
         if (attackCooldown > 0) attackCooldown--;
+        if (restTimer > 0) {
+            restTimer--;
+            if (task == Task.EATING) {
+                if (restTimer % 10 == 0 && level() instanceof net.minecraft.server.level.ServerLevel server) {
+                    server.sendParticles(ParticleTypes.COMPOSTER, getX(), getY() + 0.3, getZ(), 2, 0.15, 0.1, 0.15, 0.0);
+                }
+                if (restTimer == 0) finishEating();
+            }
+            return;
+        }
         steer(pos, a);
+        if (isRemoved() || restTimer > 0) return;
         double speed = isKiller() ? KILLER_SPEED : PEACEFUL_SPEED;
         Vec3 step = heading.scale(speed);
 
@@ -353,6 +448,14 @@ public class Beetle extends PathfinderMob {
         heading = vec(a).scale(-1.0);
         entityData.set(ATTACH, wall);
         turnTimer = 20 + random.nextInt(60);
+        stick(target);
+    }
+
+    /** Прилипает к существу: едет вместе с ним, отлипает сам через 5–20 секунд или от удара. */
+    private void stick(Entity target) {
+        host = target;
+        hostLast = target.position();
+        stickTimer = 100 + random.nextInt(300);
     }
 
     private void bite(LivingEntity target) {
@@ -361,7 +464,7 @@ public class Beetle extends PathfinderMob {
         target.hurt(damageSources().mobAttack(this), 1.0F);
     }
 
-    /** Выбирает курс: убийца идёт на цель зигзагом, жук (и убийца без цели) время от времени случайно поворачивает. */
+    /** Выбирает курс: убийца идёт на цель зигзагом; обычный жук занят делом (листва, дом, дерево) или бродит, останавливаясь отдохнуть. */
     private void steer(Vec3 center, Direction a) {
         Vec3 n = vec(a);
         LivingEntity target = isKiller() ? getTarget() : null;
@@ -374,15 +477,166 @@ public class Beetle extends PathfinderMob {
                 return;
             }
         }
+        if (task != Task.IDLE && goal != null) {
+            Vec3 to = Vec3.atCenterOf(goal).subtract(center);
+            if (to.length() < 1.5) {
+                arrive();
+                return;
+            }
+            if (++taskTicks > 3000) {
+                task = Task.IDLE;
+                goal = null;
+                planTimer = 400;
+            } else {
+                Vec3 flat = to.subtract(n.scale(to.dot(n)));
+                if (flat.lengthSqr() > 0.04) {
+                    heading = flat.normalize();
+                    return;
+                }
+            }
+        } else if (!isKiller() && --planTimer <= 0) {
+            plan();
+        }
         if (--turnTimer > 0) return;
         if (isKiller()) {
             turnTimer = 8 + random.nextInt(14);
+            if (random.nextFloat() < 0.15F) {
+                restTimer = 20 + random.nextInt(60);
+                if (a == Direction.DOWN && random.nextFloat() < 0.6F) burrow();
+                return;
+            }
             heading = rotateAround(heading, n, (random.nextDouble() - 0.5) * 2.2);
         } else {
-            turnTimer = 40 + random.nextInt(100);
-            heading = rotateAround(heading, n, (random.nextDouble() - 0.5) * 3.2);
+            turnTimer = 20 + random.nextInt(60);
+            if (random.nextFloat() < 0.5F) {
+                restTimer = 40 + random.nextInt(160); // жуки не ползают без остановки
+                return;
+            }
+            Vec3 wanted = null;
+            if (a.getAxis() != Direction.Axis.Y) {
+                if (random.nextFloat() < 0.7F) wanted = new Vec3(0.0, 1.0, 0.0); // на стене тянется к потолку
+            } else if (a == Direction.DOWN && random.nextFloat() < 0.6F) {
+                wanted = findWall(); // на полу ищет стену, чтобы забраться
+            }
+            heading = wanted != null ? wanted : rotateAround(heading, n, (random.nextDouble() - 0.5) * 3.2);
         }
         Vec3 flat = heading.subtract(n.scale(heading.dot(n)));
         heading = flat.lengthSqr() > 1.0E-6 ? flat.normalize() : heading;
+    }
+
+    /** Направление к ближайшей стене в пяти блоках по горизонтали (случайное из найденных) или null. */
+    private Vec3 findWall() {
+        List<Vec3> found = new ArrayList<>();
+        BlockPos base = blockPosition();
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            for (int i = 1; i <= 5; i++) {
+                BlockPos p = base.relative(d, i);
+                if (!level().getBlockState(p).getCollisionShape(level(), p).isEmpty()) {
+                    found.add(vec(d));
+                    break;
+                }
+            }
+        }
+        return found.isEmpty() ? null : found.get(random.nextInt(found.size()));
+    }
+
+    /** Жук-убийца зарывается в песок: песок под ним становится «подозрительным» (BuriedBeetleSandBlock), жук прячется в нём. */
+    private void burrow() {
+        BlockPos below = BlockPos.containing(getX(), getY() - 0.1, getZ());
+        BlockState state = level().getBlockState(below);
+        if (!(state.is(Blocks.SAND) || state.is(Blocks.RED_SAND)) || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
+        server.setBlock(below, ModBlocks.BURIED_BEETLE_SAND.get().defaultBlockState(), 3);
+        discard();
+    }
+
+    // ---------------------------------------------------------------- жизненный цикл обычного жука
+
+    private static boolean isLeaf(BlockState state) {
+        return state.is(Blocks.OAK_LEAVES) || state.is(Blocks.ACACIA_LEAVES) || state.is(Blocks.JUNGLE_LEAVES);
+    }
+
+    private void startTask(Task newTask, BlockPos target) {
+        task = newTask;
+        goal = target;
+        taskTicks = 0;
+    }
+
+    /** Раз в 5–10 секунд (пока жук свободен): без дома ищет дерево, с домом и голодный — листву, сытый — идёт домой. */
+    private void plan() {
+        planTimer = 100 + random.nextInt(100);
+        if (level().dimension() != Level.OVERWORLD || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
+        if (home != null && server.hasChunkAt(home) && !(server.getBlockEntity(home) instanceof EatenLogBlockEntity)) {
+            home = null; // бревно сломали
+            trips = 0;
+            fed = false;
+        }
+        if (home == null) {
+            BlockPos tree = findNearest(blockPosition(), 12, 3, 6, EatenLogs::isNaturalLog);
+            if (tree != null) startTask(Task.TO_TREE, tree);
+        } else if (fed) {
+            startTask(Task.TO_HOME, home);
+        } else {
+            BlockPos leaf = findNearest(home, 7, 3, 7, Beetle::isLeaf);
+            if (leaf != null) startTask(Task.TO_LEAVES, leaf);
+        }
+    }
+
+    /** Ближайший к жуку блок по условию в коробке вокруг точки (раз в несколько секунд, поэтому дёшево). */
+    private BlockPos findNearest(BlockPos around, int radius, int down, int up, java.util.function.Predicate<BlockState> test) {
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(around.offset(-radius, -down, -radius), around.offset(radius, up, radius))) {
+            if (!test.test(level().getBlockState(p))) continue;
+            double d = p.distSqr(blockPosition());
+            if (d < bestDist) {
+                bestDist = d;
+                best = p.immutable();
+            }
+        }
+        return best;
+    }
+
+    private void arrive() {
+        Task done = task;
+        task = Task.IDLE;
+        planTimer = 40;
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
+        switch (done) {
+            case TO_LEAVES -> {
+                if (isLeaf(server.getBlockState(goal))) {
+                    task = Task.EATING;
+                    restTimer = 50; // ест листву
+                }
+            }
+            case TO_HOME -> {
+                if (home != null && server.getBlockEntity(home) instanceof EatenLogBlockEntity log) {
+                    trips++;
+                    boolean lay = trips >= 3;
+                    if (lay) trips = 0; // третий заход: откладывает личинку
+                    fed = false;
+                    if (log.enter(this, lay)) discard();
+                } else {
+                    home = null;
+                    trips = 0;
+                    fed = false;
+                }
+            }
+            case TO_TREE -> {
+                if (EatenLogs.isNaturalLog(server.getBlockState(goal)) && EatenLogs.eatAt(server, goal, 3)) {
+                    home = goal; // поселился: бревно стало выеденным
+                    trips = 0;
+                    fed = false;
+                    server.sendParticles(ParticleTypes.COMPOSTER, goal.getX() + 0.5, goal.getY() + 0.5, goal.getZ() + 0.5, 8, 0.4, 0.4, 0.4, 0.0);
+                }
+            }
+            default -> {}
+        }
+        goal = null;
+    }
+
+    private void finishEating() {
+        fed = true;
+        if (home != null) startTask(Task.TO_HOME, home);
+        else task = Task.IDLE;
     }
 }

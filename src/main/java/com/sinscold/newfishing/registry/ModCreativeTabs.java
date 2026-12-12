@@ -48,6 +48,7 @@ public final class ModCreativeTabs {
                         if (ModItems.TRINKET_POUCH != null) {
                             output.accept(ModItems.TRINKET_POUCH.get());
                         }
+                        output.accept(ModItems.BURIED_BEETLE_SAND.get());
                         output.accept(ModItems.EATEN_OAK_LOG.get());
                         output.accept(ModItems.EATEN_ACACIA_LOG.get());
                         output.accept(ModItems.EATEN_JUNGLE_LOG.get());

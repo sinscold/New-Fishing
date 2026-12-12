@@ -25,14 +25,18 @@ public final class ModBlocks {
             () -> new com.sinscold.newfishing.block.CloverBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.PINK_PETALS)));
 
     /** Выеденные брёвна (жаркие биомы): сломав, получаешь жука. */
-    public static final DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> EATEN_OAK_LOG = eatenLog("eaten_oak_log", net.minecraft.world.level.block.Blocks.OAK_LOG);
-    public static final DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> EATEN_ACACIA_LOG = eatenLog("eaten_acacia_log", net.minecraft.world.level.block.Blocks.ACACIA_LOG);
-    public static final DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> EATEN_JUNGLE_LOG = eatenLog("eaten_jungle_log", net.minecraft.world.level.block.Blocks.JUNGLE_LOG);
+    public static final DeferredBlock<com.sinscold.newfishing.block.EatenLogBlock> EATEN_OAK_LOG = eatenLog("eaten_oak_log", net.minecraft.world.level.block.Blocks.OAK_LOG);
+    public static final DeferredBlock<com.sinscold.newfishing.block.EatenLogBlock> EATEN_ACACIA_LOG = eatenLog("eaten_acacia_log", net.minecraft.world.level.block.Blocks.ACACIA_LOG);
+    public static final DeferredBlock<com.sinscold.newfishing.block.EatenLogBlock> EATEN_JUNGLE_LOG = eatenLog("eaten_jungle_log", net.minecraft.world.level.block.Blocks.JUNGLE_LOG);
 
-    private static DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> eatenLog(String name, net.minecraft.world.level.block.Block base) {
-        return BLOCKS.register(name, () -> new net.minecraft.world.level.block.RotatedPillarBlock(
+    private static DeferredBlock<com.sinscold.newfishing.block.EatenLogBlock> eatenLog(String name, net.minecraft.world.level.block.Block base) {
+        return BLOCKS.register(name, () -> new com.sinscold.newfishing.block.EatenLogBlock(
                 BlockBehaviour.Properties.ofFullCopy(base).strength(1.5F)));
     }
+
+    /** Песок, в котором зарылся жук-убийца (выглядит как подозрительный песок): жук выпрыгивает на проходящего рядом. */
+    public static final DeferredBlock<com.sinscold.newfishing.block.BuriedBeetleSandBlock> BURIED_BEETLE_SAND = BLOCKS.register("buried_beetle_sand",
+            () -> new com.sinscold.newfishing.block.BuriedBeetleSandBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.SUSPICIOUS_SAND)));
 
     private ModBlocks() {}
 }

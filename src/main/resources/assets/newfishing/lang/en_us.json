@@ -167,5 +167,6 @@
   "entity.newfishing.beetle": "Beetle",
   "entity.newfishing.killer_beetle": "Killer Beetle",
   "item.newfishing.beetle_spawn_egg": "Beetle Spawn Egg",
-  "item.newfishing.killer_beetle_spawn_egg": "Killer Beetle Spawn Egg"
+  "item.newfishing.killer_beetle_spawn_egg": "Killer Beetle Spawn Egg",
+  "block.newfishing.buried_beetle_sand": "Beetle Sand"
 }

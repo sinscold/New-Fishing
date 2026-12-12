@@ -14,5 +14,8 @@ public final class ModFeatures {
 
     public static final DeferredHolder<Feature<?>, EatenLogFeature> EATEN_LOG = FEATURES.register("eaten_log", EatenLogFeature::new);
 
+    public static final DeferredHolder<Feature<?>, com.sinscold.newfishing.world.BuriedBeetlesFeature> BURIED_BEETLES =
+            FEATURES.register("buried_beetles", com.sinscold.newfishing.world.BuriedBeetlesFeature::new);
+
     private ModFeatures() {}
 }

@@ -99,7 +99,7 @@ public final class LuckBonus {
     /** Бонус к везению от одной вещи (доля: 0,05 = +5%). Каждая вещь считается один раз, сколько бы их ни лежало. */
     public static double trinketBonus(ItemStack stack) {
         if (stack.is(com.sinscold.newfishing.registry.ModItems.FOUR_LEAF_CLOVER.get())) return 0.50;
-        if (stack.is(com.sinscold.newfishing.registry.ModItems.PINK_PEARL.get())) return 0.25;
+        if (stack.is(com.sinscold.newfishing.registry.ModItems.PINK_PEARL.get())) return 0.20;
         if (stack.is(com.sinscold.newfishing.registry.ModItems.BLACK_PEARL.get())) return 0.10;
         if (stack.is(com.sinscold.newfishing.registry.ModItems.WHITE_PEARL.get())) return 0.05;
         if (stack.is(com.sinscold.newfishing.registry.ModItems.HORSESHOE.get())) return 0.05;

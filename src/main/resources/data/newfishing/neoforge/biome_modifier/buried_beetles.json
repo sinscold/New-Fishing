@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#newfishing:has_buried_beetles",
+  "features": "newfishing:buried_beetles",
+  "step": "top_layer_modification"
+}

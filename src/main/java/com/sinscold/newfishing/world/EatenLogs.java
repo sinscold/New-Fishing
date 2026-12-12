@@ -36,9 +36,19 @@ public final class EatenLogs {
             height++;
         }
         if (height == 0) return false;
-        BlockPos pos = base.above(random.nextInt(height));
+        return eatAt(level, base.above(random.nextInt(height)), flags);
+    }
+
+    /** Обычное бревно дуба, акации или тропического дерева (не выеденное). */
+    public static boolean isNaturalLog(BlockState state) {
+        return eaten().containsKey(state.getBlock());
+    }
+
+    /** Заменяет бревно в точке выеденным того же дерева. false, если там не такое бревно. */
+    public static boolean eatAt(LevelAccessor level, BlockPos pos, int flags) {
         BlockState log = level.getBlockState(pos);
         Block target = eaten().get(log.getBlock());
+        if (target == null) return false;
         BlockState state = target.defaultBlockState();
         if (log.hasProperty(RotatedPillarBlock.AXIS)) {
             state = state.setValue(RotatedPillarBlock.AXIS, log.getValue(RotatedPillarBlock.AXIS));

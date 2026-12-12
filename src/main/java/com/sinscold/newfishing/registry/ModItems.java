@@ -103,6 +103,8 @@ public final class ModItems {
     /** Личинка (подзол, 20%) и червяк (земля 5%, дёрн 10%) выкапываются лопатой; жук из выеденных брёвен в жарких биомах. */
     public static final DeferredItem<Item> FAT_GRUB = ITEMS.registerSimpleItem("fat_grub");
     public static final DeferredItem<Item> WORM = ITEMS.registerSimpleItem("worm");
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> BURIED_BEETLE_SAND = ITEMS.registerSimpleBlockItem("buried_beetle_sand", ModBlocks.BURIED_BEETLE_SAND);
+
     /** Яйца призыва жука и жука-убийцы (прежний предмет «жук» заменён существом). */
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> BEETLE_SPAWN_EGG = ITEMS.register("beetle_spawn_egg",
             () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.BEETLE, 0x4F8F2F, 0xB6E04C, new Item.Properties()));

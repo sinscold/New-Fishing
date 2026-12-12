@@ -17,5 +17,10 @@ public final class ModBlockEntities {
                     .of(CrateBlockEntity::new, ModBlocks.WATER_CRATE.get(), ModBlocks.LAVA_CRATE.get())
                     .build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.sinscold.newfishing.block.entity.EatenLogBlockEntity>> EATEN_LOG =
+            BLOCK_ENTITIES.register("eaten_log", () -> BlockEntityType.Builder
+                    .of(com.sinscold.newfishing.block.entity.EatenLogBlockEntity::new, ModBlocks.EATEN_OAK_LOG.get(), ModBlocks.EATEN_ACACIA_LOG.get(), ModBlocks.EATEN_JUNGLE_LOG.get())
+                    .build(null));
+
     private ModBlockEntities() {}
 }

@@ -79,7 +79,7 @@ public class CapturedMobItemRenderer extends BlockEntityWithoutLevelRenderer {
         } else {
             // инвентарь (изометрия): помещаем в слот с запасом на поворот
             float diagonal = width * 1.414F;
-            scale = 0.95F / Math.max(diagonal, height * 0.866F + diagonal * 0.5F);
+            scale = 0.68F / Math.max(diagonal, height * 0.866F + diagonal * 0.5F); // запас: модель шире и выше хитбокса (лапы, уши, хвост)
         }
         // длинные звери лежат на боку в рамке: видим профиль, длина вдоль плоскости рамки
         boolean lying = frame && !(entity instanceof net.minecraft.world.entity.animal.Chicken || entity instanceof net.minecraft.world.entity.animal.Parrot
