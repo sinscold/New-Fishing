@@ -70,6 +70,8 @@ public final class ClientModEvents {
         event.registerEntityRenderer(ModEntities.BLIND_EYE.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         event.registerEntityRenderer(ModEntities.RETURN_PORTAL.get(), ReturnPortalRenderer::new);
         event.registerEntityRenderer(ModEntities.AUTO_FISHING_HOOK.get(), AutoHookRenderer::new);
+        event.registerEntityRenderer(ModEntities.BEETLE.get(), BeetleRenderer::new);
+        event.registerEntityRenderer(ModEntities.KILLER_BEETLE.get(), BeetleRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRATE.get(), CrateRenderer::new);
     }
 

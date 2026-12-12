@@ -103,7 +103,11 @@ public final class ModItems {
     /** Личинка (подзол, 20%) и червяк (земля 5%, дёрн 10%) выкапываются лопатой; жук из выеденных брёвен в жарких биомах. */
     public static final DeferredItem<Item> FAT_GRUB = ITEMS.registerSimpleItem("fat_grub");
     public static final DeferredItem<Item> WORM = ITEMS.registerSimpleItem("worm");
-    public static final DeferredItem<Item> BEETLE = ITEMS.registerSimpleItem("beetle");
+    /** Яйца призыва жука и жука-убийцы (прежний предмет «жук» заменён существом). */
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> BEETLE_SPAWN_EGG = ITEMS.register("beetle_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.BEETLE, 0x4F8F2F, 0xB6E04C, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> KILLER_BEETLE_SPAWN_EGG = ITEMS.register("killer_beetle_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.KILLER_BEETLE, 0x2B1F1F, 0xB02020, new Item.Properties()));
 
     // --- Блоки с наживкой ---
     // --- Клевер и вещи, приносящие везение (мешочек безделушек) ---

@@ -60,7 +60,7 @@ public final class CapturedMobs {
     public static boolean isCatchable(Entity entity) {
         if (!(entity instanceof LivingEntity living) || entity instanceof Player || !living.isAlive()) return false;
         if (entity.isPassenger() || entity.isVehicle()) return false;
-        if (TYPES.contains(entity.getType()) || entity instanceof AbstractFish) return true;
+        if (TYPES.contains(entity.getType()) || entity instanceof AbstractFish || entity instanceof com.sinscold.newfishing.entity.Beetle) return true;
         if (entity instanceof Slime slime) return slime.getSize() == 1; // маленькие слизни и магма-кубы
         return living.isBaby(); // маленькие зомби и любые детёныши
     }

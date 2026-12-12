@@ -79,7 +79,7 @@ public record RodMods(ItemStack line, ItemStack hook, ItemStack bait) implements
 
     /** Подходит ли предмет для слота наживки (тег `newfishing:rod_baits`). */
     public static boolean isBait(ItemStack stack) {
-        return stack.is(ModTags.ROD_BAITS) || FishingScore.isCapturedEndermite(stack);
+        return stack.is(ModTags.ROD_BAITS) || FishingScore.isCapturedEndermite(stack) || FishingScore.isCapturedBeetle(stack);
     }
 
     /** Удочка в руке игрока (основная рука в приоритете) или пустой стек. */

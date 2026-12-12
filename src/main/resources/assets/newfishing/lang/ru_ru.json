@@ -95,7 +95,6 @@
   "item.newfishing.pro_bait": "Наживка профи",
   "item.newfishing.fat_grub": "Жирная личинка",
   "item.newfishing.worm": "Червяк",
-  "item.newfishing.beetle": "Жук",
   "block.newfishing.eaten_oak_log": "Выеденное дубовое бревно",
   "block.newfishing.eaten_acacia_log": "Выеденное акациевое бревно",
   "block.newfishing.eaten_jungle_log": "Выеденное тропическое бревно",
@@ -164,5 +163,9 @@
   "tooltip.newfishing.captured.stung": "Ужалила",
   "tooltip.newfishing.captured.tamed": "Приручён",
   "tooltip.newfishing.captured.health": "Здоровье: %s",
-  "tooltip.newfishing.captured.equipment": "Экипировка: %s"
+  "tooltip.newfishing.captured.equipment": "Экипировка: %s",
+  "entity.newfishing.beetle": "Жук",
+  "entity.newfishing.killer_beetle": "Жук-убийца",
+  "item.newfishing.beetle_spawn_egg": "Яйцо призыва жука",
+  "item.newfishing.killer_beetle_spawn_egg": "Яйцо призыва жука-убийцы"
 }

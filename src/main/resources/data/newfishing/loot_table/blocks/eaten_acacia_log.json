@@ -52,7 +52,17 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "newfishing:beetle"
+          "name": "newfishing:captured_mob",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "newfishing:captured_mob": {
+                  "id": "newfishing:beetle"
+                }
+              }
+            }
+          ]
         }
       ]
     },

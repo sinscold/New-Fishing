@@ -25,6 +25,8 @@ public final class ModCreativeTabs {
                         output.accept(Items.FISHING_ROD);
                         output.accept(ModItems.IRON_FISHING_ROD.get());
                         output.accept(ModItems.BUG_NET.get());
+                        output.accept(ModItems.BEETLE_SPAWN_EGG.get());
+                        output.accept(ModItems.KILLER_BEETLE_SPAWN_EGG.get());
                         output.accept(ModItems.FISHING_LINE.get());
                         output.accept(ModItems.FISHING_HOOK.get());
                         output.accept(ModItems.NETHERITE_HOOK.get());
@@ -38,7 +40,6 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.PRO_BAIT.get());
                         output.accept(ModItems.WORM.get());
                         output.accept(ModItems.FAT_GRUB.get());
-                        output.accept(ModItems.BEETLE.get());
                         output.accept(ModItems.URCHIN_PULP.get());
                         output.accept(ModItems.CLOVER.get());
                         output.accept(ModItems.FOUR_LEAF_CLOVER.get());

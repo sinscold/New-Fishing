@@ -95,7 +95,6 @@
   "item.newfishing.pro_bait": "Pro Bait",
   "item.newfishing.fat_grub": "Fat Grub",
   "item.newfishing.worm": "Worm",
-  "item.newfishing.beetle": "Beetle",
   "block.newfishing.eaten_oak_log": "Eaten Oak Log",
   "block.newfishing.eaten_acacia_log": "Eaten Acacia Log",
   "block.newfishing.eaten_jungle_log": "Eaten Jungle Log",
@@ -164,5 +163,9 @@
   "tooltip.newfishing.captured.stung": "Has stung",
   "tooltip.newfishing.captured.tamed": "Tamed",
   "tooltip.newfishing.captured.health": "Health: %s",
-  "tooltip.newfishing.captured.equipment": "Equipment: %s"
+  "tooltip.newfishing.captured.equipment": "Equipment: %s",
+  "entity.newfishing.beetle": "Beetle",
+  "entity.newfishing.killer_beetle": "Killer Beetle",
+  "item.newfishing.beetle_spawn_egg": "Beetle Spawn Egg",
+  "item.newfishing.killer_beetle_spawn_egg": "Killer Beetle Spawn Egg"
 }

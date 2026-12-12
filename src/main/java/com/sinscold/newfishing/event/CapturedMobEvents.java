@@ -161,6 +161,8 @@ public final class CapturedMobEvents {
         for (net.minecraft.world.entity.EntityType<?> type : CapturedMobs.TYPES) {
             event.accept(CapturedMobs.plain(type, null));
         }
+        event.accept(CapturedMobs.plain(com.sinscold.newfishing.registry.ModEntities.BEETLE.get(), null));
+        event.accept(CapturedMobs.plain(com.sinscold.newfishing.registry.ModEntities.KILLER_BEETLE.get(), null));
         // детёныши и маленькие
         net.minecraft.nbt.CompoundTag baby = new net.minecraft.nbt.CompoundTag();
         baby.putInt("Age", -24000);

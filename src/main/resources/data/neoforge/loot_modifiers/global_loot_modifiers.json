@@ -8,6 +8,9 @@
     "newfishing:horseshoe",
     "newfishing:dig_grub",
     "newfishing:dig_worm_grass",
-    "newfishing:dig_worm_dirt"
+    "newfishing:dig_worm_dirt",
+    "newfishing:killer_beetles_desert",
+    "newfishing:killer_beetles_jungle",
+    "newfishing:killer_beetles_fortress"
   ]
 }

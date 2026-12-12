@@ -57,5 +57,21 @@ public final class ModEntities {
                     .updateInterval(20)
                     .build("return_portal"));
 
+    /** Жук: медленный, ползает по любым поверхностям, мирный. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.sinscold.newfishing.entity.Beetle>> BEETLE =
+            ENTITIES.register("beetle", () -> EntityType.Builder.<com.sinscold.newfishing.entity.Beetle>of(com.sinscold.newfishing.entity.Beetle::new, MobCategory.CREATURE)
+                    .sized(0.5F, 0.5F)
+                    .clientTrackingRange(8)
+                    .updateInterval(2)
+                    .build("beetle"));
+
+    /** Жук-убийца: быстрый, петляет, нападает на всех. Модель та же, текстура другая. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.sinscold.newfishing.entity.Beetle>> KILLER_BEETLE =
+            ENTITIES.register("killer_beetle", () -> EntityType.Builder.<com.sinscold.newfishing.entity.Beetle>of(com.sinscold.newfishing.entity.Beetle::new, MobCategory.MONSTER)
+                    .sized(0.5F, 0.5F)
+                    .clientTrackingRange(8)
+                    .updateInterval(1)
+                    .build("killer_beetle"));
+
     private ModEntities() {}
 }

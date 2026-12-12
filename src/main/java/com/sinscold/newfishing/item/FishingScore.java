@@ -2,6 +2,7 @@ package com.sinscold.newfishing.item;
 
 import java.util.Map;
 
+import com.sinscold.newfishing.registry.ModEntities;
 import com.sinscold.newfishing.registry.ModItems;
 import com.sinscold.newfishing.registry.ModTags;
 
@@ -61,7 +62,6 @@ public final class FishingScore {
                     Map.entry(ModItems.PRO_BAIT.get(), 4.0),
                     Map.entry(ModItems.WORM.get(), 2.0),
                     Map.entry(ModItems.FAT_GRUB.get(), 2.0),
-                    Map.entry(ModItems.BEETLE.get(), 2.0),
                     Map.entry(ModItems.URCHIN_PULP.get(), 1.5),
                     Map.entry(Items.WARPED_FUNGUS, 2.0),
                     Map.entry(Items.CHORUS_FRUIT, 3.0),
@@ -72,6 +72,7 @@ public final class FishingScore {
 
     public static double pointsOf(ItemStack stack) {
         if (isCapturedEndermite(stack)) return ENDERMITE_POINTS;
+        if (isCapturedBeetle(stack)) return BEETLE_POINTS; // как был у предмета «жук»
         return stack.isEmpty() ? 0.0 : points().getOrDefault(stack.getItem(), 0.0);
     }
 
@@ -122,6 +123,12 @@ public final class FishingScore {
     }
 
     private static final double ENDERMITE_POINTS = 3.0;
+    private static final double BEETLE_POINTS = 2.0;
+
+    /** Пойманный жук (обычный; жук-убийца как наживка не годится) — наживка Верхнего мира. */
+    public static boolean isCapturedBeetle(ItemStack stack) {
+        return stack.is(ModItems.CAPTURED_MOB.get()) && CapturedMobs.type(stack) == ModEntities.BEETLE.get();
+    }
 
     /** Пойманный эндермит (сачком) — наживка пустоты вместо прежнего предмета «эндермит». */
     public static boolean isCapturedEndermite(ItemStack stack) {
@@ -133,7 +140,7 @@ public final class FishingScore {
         if (bait.isEmpty()) return false;
         if (bait.is(ModTags.BAITS_ANY)) return true;
         ResourceKey<Level> dimension = level.dimension();
-        if (dimension == Level.OVERWORLD) return bait.is(ModTags.BAITS_OVERWORLD);
+        if (dimension == Level.OVERWORLD) return bait.is(ModTags.BAITS_OVERWORLD) || isCapturedBeetle(bait);
         if (dimension == Level.NETHER) return bait.is(ModTags.BAITS_NETHER);
         if (dimension == Level.END) return bait.is(ModTags.BAITS_END) || isCapturedEndermite(bait);
         return false;
