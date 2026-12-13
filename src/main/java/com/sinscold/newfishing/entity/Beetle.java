@@ -116,6 +116,8 @@ public class Beetle extends PathfinderMob {
     private BlockPos home;
     private int trips;
     private boolean fed;
+    /** До какого времени мира жук-убийца сыт и еду не ищет (минута после еды). */
+    private long fullUntil;
 
     // клиент: ориентация и анимация шагов (сглаживаются, чтобы поворот на стену не был рывком)
     public Vec3 upO = new Vec3(0.0, 1.0, 0.0);
@@ -171,6 +173,7 @@ public class Beetle extends PathfinderMob {
         if (home != null) tag.putLong("Home", home.asLong());
         tag.putInt("Trips", trips);
         tag.putBoolean("Fed", fed);
+        tag.putLong("FullUntil", fullUntil);
     }
 
     @Override
@@ -180,6 +183,7 @@ public class Beetle extends PathfinderMob {
         home = tag.contains("Home") ? BlockPos.of(tag.getLong("Home")) : null;
         trips = tag.getInt("Trips");
         fed = tag.getBoolean("Fed");
+        fullUntil = tag.getLong("FullUntil");
     }
 
     @Override
@@ -192,8 +196,21 @@ public class Beetle extends PathfinderMob {
         return false;
     }
 
+    /** Блок-опора одинокий: рядом с ним в плоскости ползания нет других твёрдых блоков. */
+    private boolean onLoneBlock(Direction a) {
+        BlockPos base = supportPos(a);
+        if (level().getBlockState(base).getCollisionShape(level(), base).isEmpty()) return false;
+        for (Direction d : Direction.values()) {
+            if (d.getAxis() == a.getAxis()) continue;
+            BlockPos n = base.relative(d);
+            if (!level().getBlockState(n).getCollisionShape(level(), n).isEmpty()) return false;
+        }
+        return true;
+    }
+
     /** Кого жук-убийца считает добычей: не жуков и не нейтральных к нему скелетов, пауков, кадавров (хасков) и криперов; не тех, кто в воде или лаве. */
     public static boolean isPrey(LivingEntity target) {
+        if (target instanceof net.minecraft.world.entity.player.Player p && (p.isCreative() || p.isSpectator())) return false;
         if (target instanceof Beetle || target instanceof AbstractSkeleton || target instanceof Spider || target instanceof Husk || target instanceof Creeper) return false;
         return !target.isInWater() && !target.isInLava();
     }
@@ -242,6 +259,7 @@ public class Beetle extends PathfinderMob {
 
     /** Выпрыгивает к цели (из песка). */
     public void leapAt(LivingEntity target) {
+        if (isKiller() && !isPrey(target)) return;
         setTarget(target);
         Vec3 to = target.position().subtract(position());
         Vec3 flat = new Vec3(to.x, 0.0, to.z);
@@ -537,6 +555,12 @@ public class Beetle extends PathfinderMob {
 
         // край поверхности: обходим его кругом, брюхо поворачивается на боковую грань
         if (supportBox(pos.add(step), a) == null) {
+            if (supporter == null && onLoneBlock(a)) { // путь идёт по одному блоку: спрыгивает с него
+                Vec3 off = vec(a).scale(-0.2).add(heading.scale(0.12));
+                setDeltaMovement(off);
+                airborne = 10;
+                return;
+            }
             wrap(pos, a, support, supporter, step);
             return;
         }
@@ -999,8 +1023,9 @@ public class Beetle extends PathfinderMob {
                 restTimer = 20 + random.nextInt(40);
                 return;
             }
-            // еда: предметы на земле, потом сундук с едой, потом (с шансом) улей
-            List<ItemEntity> items = level().getEntitiesOfClass(ItemEntity.class, getBoundingBox().inflate(12.0, 4.0, 12.0), e -> isFood(e.getItem()));
+            // еда: предметы на земле, потом сундук с едой (пока не сыт), потом (с шансом) улей
+            boolean hungry = level().getGameTime() >= fullUntil;
+            List<ItemEntity> items = !hungry ? List.of() : level().getEntitiesOfClass(ItemEntity.class, getBoundingBox().inflate(12.0, 4.0, 12.0), e -> isFood(e.getItem()));
             if (!items.isEmpty()) {
                 ItemEntity nearestItem = items.get(0);
                 for (ItemEntity e : items) {
@@ -1009,7 +1034,7 @@ public class Beetle extends PathfinderMob {
                 startTask(Task.TO_FOOD, nearestItem.blockPosition());
                 return;
             }
-            BlockPos chest = findNearest(blockPosition(), 12, 4, 4, (p, st) -> (st.is(Blocks.CHEST) || st.is(Blocks.TRAPPED_CHEST))
+            BlockPos chest = !hungry ? null : findNearest(blockPosition(), 12, 4, 4, (p, st) -> (st.is(Blocks.CHEST) || st.is(Blocks.TRAPPED_CHEST))
                     && level().getBlockEntity(p) instanceof ChestBlockEntity c && hasFood(c));
             if (chest != null) {
                 startTask(Task.TO_CHEST, chest);
@@ -1032,7 +1057,14 @@ public class Beetle extends PathfinderMob {
                     around = mate.blockPosition();
                 }
             }
+            // закопавшихся сородичей (песок с жуком) тоже считаем: те, кто не нашёл куста, зарываются рядом с ними
+            BlockPos buriedMate = findNearest(blockPosition(), 16, 4, 4, (p, st) -> st.is(ModBlocks.BURIED_BEETLE_SAND.get()));
+            if (buriedMate != null && (bestMate == Double.MAX_VALUE || buriedMate.distSqr(blockPosition()) < bestMate)) around = buriedMate;
             BlockPos sand = findNearest(around, 12, 4, 4, (p, st) -> isSand(st) && level().getBlockState(p.above()).is(Blocks.DEAD_BUSH));
+            if (sand == null && buriedMate != null) {
+                BlockPos mate = buriedMate;
+                sand = findNearest(mate, 3, 2, 2, (p, st) -> isSand(st) && level().getBlockState(p.above()).isAir() && !p.equals(mate));
+            }
             if (sand == null) sand = findNearest(around, 12, 4, 4, (p, st) -> isSand(st) && level().getBlockState(p.above()).isAir());
             if (sand != null) startTask(Task.TO_SAND, sand);
             return;
@@ -1104,6 +1136,7 @@ public class Beetle extends PathfinderMob {
         else entity.setItem(rest);
         playSound(SoundEvents.GENERIC_EAT, 0.6F, 1.7F);
         heal(1.0F);
+        fullUntil = level().getGameTime() + 1200;
         if (level() instanceof net.minecraft.server.level.ServerLevel server) {
             server.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, eaten), getX(), getY() + 0.15, getZ(), 5, 0.1, 0.05, 0.1, 0.03);
         }
