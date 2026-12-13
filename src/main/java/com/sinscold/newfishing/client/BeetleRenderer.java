@@ -52,12 +52,14 @@ public class BeetleRenderer extends EntityRenderer<Beetle> {
                 new Vector3f((float) up.x, (float) up.y, (float) up.z),
                 new Vector3f((float) -fwd.x, (float) -fwd.y, (float) -fwd.z));
 
-        // центр коробки; брюхо (y = 1 пиксель модели) лежит на поверхности на расстоянии HALF от центра
-        double lift = Beetle.HALF + 1.0 / 16.0;
+        // центр коробки; брюхо (y = 0 модели, низ скрытого куба hitbox) лежит на поверхности на расстоянии HALF от центра;
+        // центр hitbox по длине смещён на 0,5 пикселя назад (z от -4 до 5), поэтому начало модели чуть впереди центра
+        double lift = Beetle.HALF;
+        double ahead = 0.5 / 16.0;
 
         poseStack.pushPose();
         poseStack.translate(0.0, Beetle.HALF, 0.0);
-        poseStack.translate(-up.x * lift, -up.y * lift, -up.z * lift);
+        poseStack.translate(-up.x * lift + fwd.x * ahead, -up.y * lift + fwd.y * ahead, -up.z * lift + fwd.z * ahead);
         poseStack.mulPose(new Quaternionf().setFromNormalized(basis));
         poseStack.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
 

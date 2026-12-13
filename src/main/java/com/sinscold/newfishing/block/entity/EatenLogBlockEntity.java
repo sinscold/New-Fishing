@@ -32,7 +32,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class EatenLogBlockEntity extends BlockEntity {
     /** Сколько жук сидит в бревне. */
-    public static final int INSIDE_TICKS = 200;
+    public static final int INSIDE_TICKS = 6 * 60 * 20;
     /** Созревание личинки: 3 игровых дня. */
     public static final long LARVA_TICKS = 3 * 24000L;
     private static final int MAX_INSIDE = 2;
@@ -41,6 +41,8 @@ public class EatenLogBlockEntity extends BlockEntity {
     private final List<CompoundTag> inside = new ArrayList<>();
     private long releaseAt;
     private final List<Long> larvae = new ArrayList<>();
+    /** Жук в этом бревне уже бывал: при поломке бревна из него выходит жук. */
+    private boolean beetleSeen;
 
     public EatenLogBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.EATEN_LOG.get(), pos, state);
@@ -56,6 +58,7 @@ public class EatenLogBlockEntity extends BlockEntity {
         tag.remove("Motion");
         if (inside.isEmpty()) releaseAt = server.getGameTime() + INSIDE_TICKS;
         inside.add(tag);
+        beetleSeen = true;
         if (lay && larvae.size() < MAX_LARVAE) larvae.add(server.getGameTime() + LARVA_TICKS);
         setChanged();
         reschedule(server);
@@ -73,6 +76,7 @@ public class EatenLogBlockEntity extends BlockEntity {
             if (now >= larvae.get(i)) {
                 larvae.remove(i);
                 Beetle adult = ModEntities.BEETLE.get().create(server);
+                beetleSeen = true;
                 if (adult != null) place(server, adult); // без дома: сам найдёт дерево
             }
         }
@@ -92,24 +96,37 @@ public class EatenLogBlockEntity extends BlockEntity {
         if (created.isPresent() && created.get() instanceof Beetle beetle) place(server, beetle);
     }
 
-    /** Ставит жука у свободной грани бревна. */
+    /** Ставит жука на свободную грань бревна (брюхом к бревну), а если бревна уже нет — на его место. */
     private void place(ServerLevel server, Beetle beetle) {
-        Vec3 at = Vec3.atCenterOf(worldPosition).add(0.0, 0.7, 0.0);
-        for (Direction d : Direction.values()) {
-            BlockPos next = worldPosition.relative(d);
-            if (server.getBlockState(next).getCollisionShape(server, next).isEmpty()) {
-                at = Vec3.atCenterOf(next);
-                break;
+        if (!server.getBlockState(worldPosition).is(getBlockState().getBlock())) {
+            Vec3 c = Vec3.atCenterOf(worldPosition);
+            beetle.moveTo(c.x, c.y - 0.2, c.z, server.random.nextFloat() * 360.0F, 0.0F);
+        } else {
+            Direction face = Direction.UP;
+            int start = server.random.nextInt(6);
+            for (int i = 0; i < 6; i++) {
+                Direction d = Direction.values()[(start + i) % 6];
+                BlockPos next = worldPosition.relative(d);
+                if (server.getBlockState(next).getCollisionShape(server, next).isEmpty()) {
+                    face = d;
+                    break;
+                }
             }
+            Vec3 hit = Vec3.atCenterOf(worldPosition).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.5));
+            beetle.placeOnFace(worldPosition, face, hit);
         }
-        beetle.moveTo(at.x, at.y - 0.25, at.z, server.random.nextFloat() * 360.0F, 0.0F);
         server.addFreshEntity(beetle);
     }
 
     /** Бревно сломали: жуки выходят, личинки выпадают предметом «личинка» (вместе с обычным дропом бревна). */
     public void dropContents(ServerLevel server) {
+        boolean anyInside = !inside.isEmpty();
         for (CompoundTag tag : inside) spawn(server, tag);
         inside.clear();
+        if (!anyInside && beetleSeen) { // жук тут бывал: из бревна выходит жук
+            Beetle loot = ModEntities.BEETLE.get().create(server);
+            if (loot != null) place(server, loot);
+        }
         for (int i = 0; i < larvae.size(); i++) {
             net.minecraft.world.level.block.Block.popResource(server, worldPosition, new ItemStack(ModItems.FAT_GRUB.get()));
         }
@@ -123,6 +140,7 @@ public class EatenLogBlockEntity extends BlockEntity {
         list.addAll(inside);
         tag.put("Inside", list);
         tag.putLong("ReleaseAt", releaseAt);
+        tag.putBoolean("BeetleSeen", beetleSeen);
         ListTag lv = new ListTag();
         for (long t : larvae) lv.add(LongTag.valueOf(t));
         tag.put("Larvae", lv);
@@ -135,6 +153,7 @@ public class EatenLogBlockEntity extends BlockEntity {
         ListTag list = tag.getList("Inside", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) inside.add(list.getCompound(i));
         releaseAt = tag.getLong("ReleaseAt");
+        beetleSeen = tag.getBoolean("BeetleSeen");
         larvae.clear();
         ListTag lv = tag.getList("Larvae", Tag.TAG_LONG);
         for (int i = 0; i < lv.size(); i++) larvae.add(((LongTag) lv.get(i)).getAsLong());

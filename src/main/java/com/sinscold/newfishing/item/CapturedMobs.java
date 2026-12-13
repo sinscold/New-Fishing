@@ -108,6 +108,7 @@ public final class CapturedMobs {
     public static boolean hasData(CompoundTag tag) {
         if (tag.contains("CustomName") || tag.contains("Owner") || tag.contains("owner") || tag.contains("body_armor_item")) return true;
         if (tag.getBoolean("HasNectar") || tag.getBoolean("HasStung")) return true;
+        if (tag.contains("Home") && "newfishing:beetle".equals(tag.getString("id"))) return true; // жук помнит своё выеденное бревно
         for (String key : new String[] {"ArmorItems", "HandItems"}) {
             ListTag list = tag.getList(key, Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
@@ -142,6 +143,12 @@ public final class CapturedMobs {
 
     /** То же, но выпущенных мобов отталкивает по вектору push (выброшенный игроком предмет: в сторону взгляда). */
     public static int release(ServerLevel level, ItemStack stack, double x, double y, double z, net.minecraft.world.phys.Vec3 push) {
+        return release(level, stack, x, y, z, push, null);
+    }
+
+    /** Если задан place, жуки встают на ту грань блока, на которую смотрел игрок. */
+    public static int release(ServerLevel level, ItemStack stack, double x, double y, double z, net.minecraft.world.phys.Vec3 push,
+            net.minecraft.world.phys.BlockHitResult place) {
         CompoundTag tag = data(stack);
         if (tag == null) return 0;
         int released = 0;
@@ -154,6 +161,9 @@ public final class CapturedMobs {
             entity.setDeltaMovement(push.x * 1.6, 0.1 + Math.max(0.0, push.y) * 0.5, push.z * 1.6);
             if (entity instanceof Mob mob) {
                 mob.setPersistenceRequired(); // пойманный моб не должен тут же исчезнуть
+            }
+            if (place != null && entity instanceof com.sinscold.newfishing.entity.Beetle beetle) {
+                beetle.placeOnFace(place.getBlockPos(), place.getDirection(), place.getLocation());
             }
             if (level.addFreshEntity(entity)) released++;
         }
