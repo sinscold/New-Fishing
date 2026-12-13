@@ -108,11 +108,15 @@ public class Beetle extends PathfinderMob {
     private Entity supportEntity;
 
     // жизненный цикл обычного жука: листва → выеденное бревно (дом) → 3 захода → личинка → новый жук ищет дерево
-    private enum Task { IDLE, TO_LEAVES, EATING, TO_HOME, TO_TREE, BUILDING, TO_SAND, BURROWING, TO_FOOD, TO_CHEST, TO_HIVE, RAIDING }
+    private enum Task { IDLE, TO_LEAVES, EATING, TO_HOME, TO_TREE, BUILDING, TO_SAND, BURROWING, TO_FOOD, TO_CHEST, TO_HIVE, RAIDING, TO_MATE }
     private Task task = Task.IDLE;
     private BlockPos goal;
     private int taskTicks;
     private int planTimer;
+    private int wrapCount;
+    private int wrapStart;
+    private LivingEntity lastTarget;
+    private int lastTargetSeen;
     private BlockPos home;
     private int trips;
     private boolean fed;
@@ -140,6 +144,7 @@ public class Beetle extends PathfinderMob {
                 .add(Attributes.MAX_HEALTH, killer ? 6.0 : 2.0)
                 .add(Attributes.MOVEMENT_SPEED, killer ? KILLER_SPEED : PEACEFUL_SPEED)
                 .add(Attributes.ATTACK_DAMAGE, 1.0)
+                .add(Attributes.FOLLOW_RANGE, killer ? 40.0 : 16.0) // цель не теряется на 16 блоках
                 .add(Attributes.STEP_HEIGHT, 0.0); // подъёмы по стенам считаем сами
     }
 
@@ -488,6 +493,9 @@ public class Beetle extends PathfinderMob {
                     airborne = 10;
                     return;
                 }
+            } else if (!host.getBoundingBox().inflate(0.35).intersects(getBoundingBox())) {
+                host = null; // слез с существа: больше не едет вместе с ним
+                noStick = 100;
             } else {
                 Vec3 d = host.position().subtract(hostLast);
                 hostLast = host.position();
@@ -747,6 +755,22 @@ public class Beetle extends PathfinderMob {
             desired = rotateAround(heading, vec(a), (random.nextBoolean() ? 1.0 : -1.0) * 2.0);
             return;
         }
+        if (tickCount - wrapStart > 120) {
+            wrapStart = tickCount;
+            wrapCount = 0;
+        }
+        if (++wrapCount >= 4 && supporter == null) { // ходит кругами с грани на грань: спрыгивает в сторону дела
+            wrapCount = 0;
+            Vec3 toward = heading;
+            LivingEntity t = getTarget();
+            if (t != null) toward = t.position().subtract(position());
+            else if (goal != null) toward = Vec3.atCenterOf(goal).subtract(position());
+            toward = new Vec3(toward.x, 0.0, toward.z);
+            toward = toward.lengthSqr() > 1.0E-4 ? toward.normalize().scale(0.18) : Vec3.ZERO;
+            setDeltaMovement(toward.x, 0.3, toward.z);
+            airborne = 12;
+            return;
+        }
         Vec3 oldNormal = vec(a);
         setPos(feet.x, feet.y, feet.z);
         heading = oldNormal;
@@ -849,8 +873,22 @@ public class Beetle extends PathfinderMob {
             return;
         }
         LivingEntity target = isKiller() ? getTarget() : null;
+        if (isKiller()) {
+            if (target != null) {
+                lastTarget = target;
+                lastTargetSeen = tickCount;
+            } else if (lastTarget != null) { // цель потеряна проверками целей: помним её ещё 10 секунд
+                if (lastTarget.isAlive() && isPrey(lastTarget) && tickCount - lastTargetSeen < 200 && distanceToSqr(lastTarget) < 40.0 * 40.0) {
+                    setTarget(lastTarget);
+                    target = lastTarget;
+                } else {
+                    lastTarget = null;
+                }
+            }
+        }
         if (target != null && (target.isInWater() || target.isInLava())) { // цель в воде или лаве: теряет её
             setTarget(null);
+            lastTarget = null;
             target = null;
         }
         if (target != null && target.isAlive()) {
@@ -861,6 +899,7 @@ public class Beetle extends PathfinderMob {
                 desired = rotateAround(flat.normalize(), n.scale(-1.0), swing);
                 return;
             }
+            return; // цель прямо над или под жуком: ждёт, а не уходит бродить
         }
         // дела: листва (нужно оказаться на ней), бревно для дома (на нём), своё бревно, песок
         if (task == Task.TO_LEAVES && isLeaf(level().getBlockState(supportPos(a)))) {
@@ -875,6 +914,12 @@ public class Beetle extends PathfinderMob {
                 restTimer = BUILD_TICKS;
                 return;
             }
+        }
+        if (task == Task.TO_MATE && goal != null && (center.distanceToSqr(Vec3.atCenterOf(goal)) < 9.0 || taskTicks > 300)) {
+            task = Task.IDLE;
+            goal = null;
+            planTimer = 20;
+            return;
         }
         if (task == Task.TO_SAND && onSand()) {
             task = Task.BURROWING;
@@ -970,12 +1015,12 @@ public class Beetle extends PathfinderMob {
     }
 
     private boolean onSand() {
-        return attach() == Direction.DOWN && isSand(level().getBlockState(BlockPos.containing(getX(), getY() - 0.1, getZ())));
+        return host == null && isSand(level().getBlockState(supportPos(attach()))); // любая грань блока песка
     }
 
     /** Жук-убийца зарывается в песок: песок под ним становится «подозрительным» (BuriedBeetleSandBlock), жук прячется в нём. */
     private void burrow() {
-        BlockPos below = BlockPos.containing(getX(), getY() - 0.1, getZ());
+        BlockPos below = supportPos(attach());
         BlockState state = level().getBlockState(below);
         if (!isSand(state) || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
         server.setBlock(below, ModBlocks.BURIED_BEETLE_SAND.get().defaultBlockState(), 3);
@@ -1047,15 +1092,20 @@ public class Beetle extends PathfinderMob {
                     return;
                 }
             }
-            // без цели жуки-убийцы сбиваются в кучку: ищут песок рядом с сородичем, под мёртвым кустом им нравится больше
+            // без цели жуки-убийцы держатся вместе: идут к ближайшему сородичу, потом ищут песок рядом с ним, под мёртвым кустом им нравится больше
             BlockPos around = blockPosition();
             double bestMate = Double.MAX_VALUE;
-            for (Beetle mate : level().getEntitiesOfClass(Beetle.class, getBoundingBox().inflate(16.0), b -> b != this && b.isKiller() && b.isAlive())) {
+            for (Beetle mate : level().getEntitiesOfClass(Beetle.class, getBoundingBox().inflate(24.0), b -> b != this && b.isKiller() && b.isAlive())) {
                 double d = mate.distanceToSqr(this);
                 if (d < bestMate) {
                     bestMate = d;
                     around = mate.blockPosition();
                 }
+            }
+            if (bestMate != Double.MAX_VALUE && bestMate > 16.0) {
+                startTask(Task.TO_MATE, around);
+                planTimer = 60;
+                return;
             }
             // закопавшихся сородичей (песок с жуком) тоже считаем: те, кто не нашёл куста, зарываются рядом с ними
             BlockPos buriedMate = findNearest(blockPosition(), 16, 4, 4, (p, st) -> st.is(ModBlocks.BURIED_BEETLE_SAND.get()));
