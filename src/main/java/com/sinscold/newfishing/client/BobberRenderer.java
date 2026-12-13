@@ -54,7 +54,7 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         }
         ItemStack stack = hook.sonarCatch();
         if (stack.isEmpty()) return;
-        net.minecraft.network.chat.Component label = stack.getHoverName();
+        net.minecraft.network.chat.Component label = stack.getHoverName().copy().withStyle(stack.getRarity().getStyleModifier());
         poseStack.pushPose();
         poseStack.translate(0.0F, 0.5F, 0.0F); // сразу над поплавком
         poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
@@ -62,7 +62,7 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         net.minecraft.client.gui.Font font = this.getFont();
         float x = -font.width(label) / 2.0F;
         int background = (int) (mc.options.getBackgroundOpacity(0.25F) * 255.0F) << 24;
-        font.drawInBatch(label, x, 0.0F, 0xFF7FD4FF, false, poseStack.last().pose(), buffer,
+        font.drawInBatch(label, x, 0.0F, 0xFFFFFFFF, false, poseStack.last().pose(), buffer,
                 net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, background, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
         poseStack.popPose();
     }

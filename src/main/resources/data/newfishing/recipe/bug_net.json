@@ -1,19 +1,10 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "minecraft:crafting_shapeless",
   "category": "equipment",
-  "pattern": [
-    " SS",
-    " #S",
-    "#  "
+  "ingredients": [
+    { "item": "minecraft:stick" },
+    { "tag": "minecraft:wool" }
   ],
-  "key": {
-    "S": {
-      "item": "minecraft:string"
-    },
-    "#": {
-      "item": "minecraft:stick"
-    }
-  },
   "result": {
     "count": 1,
     "id": "newfishing:bug_net"

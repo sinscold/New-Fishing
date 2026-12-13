@@ -1,0 +1,179 @@
+package com.sinscold.newfishing.client;
+
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import com.sinscold.newfishing.NewFishing;
+import com.sinscold.newfishing.item.CapturedMobs;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Lighting;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+
+/**
+ * Спрайты пойманных мобов для инвентаря: 128×128, нарисованы один раз на набор данных и хранятся как текстура.
+ * Моб рисуется с заданного ракурса (наклон и поворот по Y), камера центрирована на голове (на высоте глаз),
+ * масштаб подобран так, чтобы вся модель оказалась внутри кадра. Рисование идёт в отдельный буфер кадра в начале
+ * отрисовки интерфейса (а не посреди отрисовки предметов), поэтому в первый кадр спрайта ещё нет.
+ */
+@EventBusSubscriber(modid = NewFishing.MODID, value = Dist.CLIENT)
+public final class CapturedMobSprites {
+    public static final int SIZE = 128;
+    /** Ракурс (градусы): наклон сверху и поворот по Y (прежние 225 + 90). */
+    private static final float PITCH = 30.0F;
+    private static final float YAW = 315.0F;
+
+    private static final Map<String, ResourceLocation> READY = new LinkedHashMap<>(16, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, ResourceLocation> eldest) {
+            if (size() > 96) {
+                Minecraft.getInstance().getTextureManager().release(eldest.getValue());
+                return true;
+            }
+            return false;
+        }
+    };
+    private static final Map<String, CompoundTag> PENDING = new LinkedHashMap<>();
+    private static final Set<String> FAILED = new HashSet<>();
+    private static int counter;
+
+    /** Готовый спрайт или null (тогда он поставлен в очередь и появится со следующего кадра). */
+    public static ResourceLocation get(CompoundTag data) {
+        String key = data.toString();
+        ResourceLocation ready = READY.get(key);
+        if (ready != null) return ready;
+        if (!FAILED.contains(key) && PENDING.size() < 32) PENDING.putIfAbsent(key, data.copy());
+        return null;
+    }
+
+    public static boolean failed(CompoundTag data) {
+        return FAILED.contains(data.toString());
+    }
+
+    @SubscribeEvent
+    static void onScreen(ScreenEvent.Render.Pre event) {
+        process();
+    }
+
+    @SubscribeEvent
+    static void onGui(RenderGuiEvent.Pre event) {
+        process();
+    }
+
+    private static void process() {
+        if (PENDING.isEmpty()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            PENDING.clear();
+            return;
+        }
+        int budget = 2; // не больше пары спрайтов за кадр
+        var it = PENDING.entrySet().iterator();
+        while (it.hasNext() && budget-- > 0) {
+            var entry = it.next();
+            it.remove();
+            try {
+                ResourceLocation sprite = draw(mc, entry.getValue());
+                if (sprite != null) {
+                    READY.put(entry.getKey(), sprite);
+                    continue;
+                }
+            } catch (RuntimeException | LinkageError e) {
+                NewFishing.LOGGER.warn("Не удалось нарисовать спрайт пойманного моба: {}", e.toString());
+            }
+            FAILED.add(entry.getKey());
+        }
+    }
+
+    public static void clear() {
+        Minecraft mc = Minecraft.getInstance();
+        READY.values().forEach(mc.getTextureManager()::release);
+        READY.clear();
+        PENDING.clear();
+        FAILED.clear();
+    }
+
+    private static ResourceLocation draw(Minecraft mc, CompoundTag data) {
+        Entity entity = CapturedMobItemRenderer.entityFor(data);
+        if (entity == null) return null;
+        float eye = Math.max(entity.getEyeHeight(), 0.1F);
+        float height = Math.max(entity.getBbHeight(), 0.1F);
+        float width = Math.max(entity.getBbWidth(), 0.1F);
+        // половина видимой области: от головы до самой далёкой точки (с запасом на ушки, хвост, наклон)
+        float radius = Math.max(Math.max(eye, height - eye), width * 0.8F) * 1.3F;
+        float scale = SIZE / 2.0F / radius;
+
+        RenderTarget target = new TextureTarget(SIZE, SIZE, true, Minecraft.ON_OSX);
+        Matrix4f oldProjection = RenderSystem.getProjectionMatrix();
+        VertexSorting oldSorting = RenderSystem.getVertexSorting();
+        var modelView = RenderSystem.getModelViewStack();
+        var dispatcher = mc.getEntityRenderDispatcher();
+        boolean shadow = mc.options.entityShadows().get();
+        boolean hitBoxes = dispatcher.shouldRenderHitBoxes();
+        NativeImage image = null;
+        try {
+            target.setClearColor(0.0F, 0.0F, 0.0F, 0.0F);
+            target.clear(Minecraft.ON_OSX);
+            target.bindWrite(true);
+            RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0.0F, SIZE, SIZE, 0.0F, -3000.0F, 3000.0F), VertexSorting.ORTHOGRAPHIC_Z);
+            modelView.pushMatrix();
+            modelView.identity();
+            RenderSystem.applyModelViewMatrix();
+            Lighting.setupForEntityInInventory();
+
+            PoseStack pose = new PoseStack();
+            // та же система координат, что у предмета в интерфейсе: x вправо, y вверх, z на зрителя
+            pose.translate(SIZE / 2.0F, SIZE / 2.0F, 0.0F);
+            pose.scale(scale, -scale, scale);
+            pose.mulPose(new Quaternionf().rotationXYZ((float) Math.toRadians(PITCH), (float) Math.toRadians(YAW), 0.0F));
+            pose.translate(0.0F, -eye, 0.0F); // центр кадра — голова
+            dispatcher.setRenderShadow(false);
+            dispatcher.setRenderHitBoxes(false);
+            MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+            dispatcher.render(entity, 0.0, 0.0, 0.0, 0.0F, 1.0F, pose, buffers, 15728880);
+            buffers.endBatch();
+
+            image = new NativeImage(SIZE, SIZE, false);
+            RenderSystem.bindTexture(target.getColorTextureId());
+            image.downloadTexture(0, false);
+            image.flipY();
+        } finally {
+            dispatcher.setRenderShadow(shadow);
+            dispatcher.setRenderHitBoxes(hitBoxes);
+            Lighting.setupFor3DItems();
+            modelView.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.setProjectionMatrix(oldProjection, oldSorting);
+            target.unbindWrite();
+            target.destroyBuffers();
+            mc.getMainRenderTarget().bindWrite(true);
+        }
+        DynamicTexture texture = new DynamicTexture(image);
+        texture.setFilter(true, false);
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "dynamic/captured_mob_" + counter++);
+        mc.getTextureManager().register(id, texture);
+        return id;
+    }
+
+    private CapturedMobSprites() {}
+}

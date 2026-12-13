@@ -88,6 +88,8 @@ public class Beetle extends PathfinderMob {
     private Vec3 desired = new Vec3(0.0, 0.0, -1.0);
     /** Пока > 0, не прилипает к существам. */
     private int noStick;
+    /** Пока на этом жуке ползёт другой жук (игровое время до), сам он на чужие хитбоксы не взбирается. */
+    private long climbedUntil;
     /** Бревно, до которого не получилось добраться (пропускается при поиске). */
     private BlockPos failed;
     /** Пока > 0, жук обходит опасное место и не смотрит на цель/дело. */
@@ -522,6 +524,7 @@ public class Beetle extends PathfinderMob {
         if (supporter != null) {
             // на хитбоксе существа жук закреплён относительно него: брюхом к грани, едет вместе с существом
             press = 0.0;
+            if (supporter instanceof Beetle under) under.climbedUntil = level().getGameTime() + 10;
             if (!(supporter instanceof Beetle) && supporter != host && noStick <= 0) stick(supporter);
             double face = a.getAxisDirection() == Direction.AxisDirection.POSITIVE ? support.min(a.getAxis()) : support.max(a.getAxis());
             double want = face - a.getAxisDirection().getStep() * (HALF + 0.005);
@@ -577,6 +580,10 @@ public class Beetle extends PathfinderMob {
         if (ahead != null && !ahead.getBoundingBox().equals(support)) { // на котором уже ползём, не считается
             Direction wall = dominantTangent(a, heading);
             if (wall == Direction.UP) {
+                desired = rotateAround(heading, n, (random.nextBoolean() ? 1.0 : -1.0) * (1.2 + random.nextDouble()));
+                return;
+            }
+            if (wall != null && level().getGameTime() < climbedUntil) { // на нас уже залезли: сами не лезем, обходим
                 desired = rotateAround(heading, n, (random.nextBoolean() ? 1.0 : -1.0) * (1.2 + random.nextDouble()));
                 return;
             }
@@ -790,6 +797,7 @@ public class Beetle extends PathfinderMob {
             desired = rotateAround(heading, vec(a), (random.nextBoolean() ? 1.0 : -1.0) * 1.5);
             return;
         }
+        if (target instanceof Beetle under) under.climbedUntil = level().getGameTime() + 10;
         setPos(feet.x, feet.y, feet.z);
         heading = vec(a).scale(-1.0);
         desired = heading;

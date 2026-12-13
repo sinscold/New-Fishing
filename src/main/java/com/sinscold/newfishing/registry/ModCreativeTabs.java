@@ -95,6 +95,10 @@ public final class ModCreativeTabs {
             event.accept(ModItems.BEER_CRATE.get());
             event.accept(ModItems.CIGARETTE_PACK.get());
         }
+        // морковка и гриб на палке достаются только командой /give (в удочку они вкладываются как приманка)
+        for (net.minecraft.world.item.Item item : new net.minecraft.world.item.Item[] {Items.CARROT_ON_A_STICK, Items.WARPED_FUNGUS_ON_A_STICK}) {
+            event.remove(new net.minecraft.world.item.ItemStack(item), CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+        }
         // зелье сонара бывает только обычным: ванильные вкладки сами добавляют взрывное, туманное и стрелу, убираем их
         for (net.minecraft.world.item.Item item : new net.minecraft.world.item.Item[] {Items.SPLASH_POTION, Items.LINGERING_POTION, Items.TIPPED_ARROW}) {
             event.remove(PotionContents.createItemStack(item, ModPotions.SONAR), CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);

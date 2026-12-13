@@ -837,15 +837,10 @@ public class NetheriteFishingHook extends FishingHook {
         }
     }
 
-    /** Сообщает предопределённый улов клиенту (для сонара) и, если у владельца сонар, пишет его над хотбаром. */
+    /** Сообщает предопределённый улов клиенту (для сонара). */
     private void showPrediction(Player owner, List<ItemStack> items) {
         List<ItemStack> shown = items.stream().filter(st -> !st.isEmpty()).toList();
         this.getEntityData().set(CATCH, shown.isEmpty() ? ItemStack.EMPTY : shown.get(0).copy());
-        if (owner != null && this.hasSonar(owner)) {
-            owner.displayClientMessage(shown.isEmpty()
-                    ? net.minecraft.network.chat.Component.translatable("message.newfishing.sonar_nothing")
-                    : net.minecraft.network.chat.Component.translatable("message.newfishing.sonar", describe(shown)), true);
-        }
     }
 
     /** Сонар: зелье сонара или эндер-крючок в удочке (с ним зелье не нужно). Для рендерера тоже. */

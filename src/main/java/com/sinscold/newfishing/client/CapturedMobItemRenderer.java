@@ -28,6 +28,15 @@ public class CapturedMobItemRenderer extends BlockEntityWithoutLevelRenderer {
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         CompoundTag data = CapturedMobs.data(stack);
+        if (data != null && context == ItemDisplayContext.GUI && !CapturedMobSprites.failed(data)) {
+            // инвентарь: готовый спрайт 128×128 (в первый кадр его ещё нет, рисуется после генерации)
+            ResourceLocation sprite = CapturedMobSprites.get(data);
+            if (sprite != null) {
+                VertexConsumer sc = buffer.getBuffer(RenderType.entityCutoutNoCull(sprite));
+                quad(sc, poseStack.last(), packedLight, 0.5F, 1.0F);
+            }
+            return;
+        }
         if (data != null && renderEntity(data, context, poseStack, buffer, packedLight)) return;
         ResourceLocation icon = data == null ? CapturedMobIcons.FALLBACK : CapturedMobIcons.iconFor(data);
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(icon));
@@ -45,9 +54,10 @@ public class CapturedMobItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
     };
 
-    private static boolean renderEntity(CompoundTag data, ItemDisplayContext context, PoseStack poseStack, MultiBufferSource buffer, int light) {
+    /** Существо для рисования (создаётся один раз на набор данных), либо null. */
+    static net.minecraft.world.entity.Entity entityFor(CompoundTag data) {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.level == null) return false;
+        if (mc.level == null) return null;
         net.minecraft.world.entity.Entity entity = CACHE.get(data.toString());
         if (entity == null || entity.level() != mc.level) {
             try {
@@ -55,7 +65,7 @@ public class CapturedMobItemRenderer extends BlockEntityWithoutLevelRenderer {
             } catch (RuntimeException e) {
                 entity = null;
             }
-            if (entity == null) return false;
+            if (entity == null) return null;
             entity.setCustomNameVisible(false);
             entity.setYRot(0.0F);
             entity.setXRot(0.0F);
@@ -67,6 +77,14 @@ public class CapturedMobItemRenderer extends BlockEntityWithoutLevelRenderer {
             }
             CACHE.put(data.toString(), entity);
         }
+        return entity;
+    }
+
+    private static boolean renderEntity(CompoundTag data, ItemDisplayContext context, PoseStack poseStack, MultiBufferSource buffer, int light) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.level == null) return false;
+        net.minecraft.world.entity.Entity entity = entityFor(data);
+        if (entity == null) return false;
         float width = Math.max(entity.getBbWidth(), 0.1F);
         float height = Math.max(entity.getBbHeight(), 0.1F);
         boolean frame = context == ItemDisplayContext.FIXED;
