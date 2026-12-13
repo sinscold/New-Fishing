@@ -57,7 +57,27 @@ public class BuriedBeetleSandBlock extends Block {
     }
 
     @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean moving) {
+        if (!level.isClientSide && fromPos.equals(pos.below()) && !isSupported(level, pos)) level.scheduleTick(pos, this, 1);
+    }
+
+    private static boolean isSupported(Level level, BlockPos pos) {
+        BlockState below = level.getBlockState(pos.below());
+        return !below.getCollisionShape(level, pos.below()).isEmpty() || !level.getFluidState(pos.below()).isEmpty();
+    }
+
+    @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!isSupported(level, pos)) { // под песком ничего нет: жук выпрыгивает, песок обычный и падает
+            level.setBlock(pos, Blocks.SAND.defaultBlockState(), 3); // обычный песок сам запланирует падение
+            burst(level, pos);
+            if (state.getValue(LARVA)) {
+                Block.popResource(level, pos, new ItemStack(com.sinscold.newfishing.registry.ModItems.FAT_GRUB.get()));
+            } else {
+                pounce(level, pos, null);
+            }
+            return;
+        }
         if (state.getValue(LARVA)) { // личинка подросла: теперь тут жук-убийца
             level.setBlock(pos, state.setValue(LARVA, false), 3);
             return;
@@ -88,7 +108,7 @@ public class BuriedBeetleSandBlock extends Block {
         if (beetle == null) return;
         beetle.moveTo(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, level.random.nextFloat() * 360.0F, 0.0F);
         level.addFreshEntity(beetle);
-        beetle.leapAt(target);
+        if (target != null) beetle.leapAt(target);
     }
 
     /** Звук удара по песку и разлетающиеся частицы песка: жук выпрыгивает из песка или зарывается в него. */

@@ -584,8 +584,15 @@ public class NetheriteFishingHook extends FishingHook {
                     }
                     float dx = sin * 0.04F;
                     float dz = cos * 0.04F;
-                    serverLevel.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, dz, 0.01, -dx, 1.0);
-                    serverLevel.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, -dz, 0.01, dx, 1.0);
+                    // частицы подплывающей рыбы берутся от жидкости: вода, лава, пустота (портальные частицы)
+                    if (lava) {
+                        serverLevel.sendParticles(ParticleTypes.LAVA, px, py, pz, 1, 0.05, 0.0, 0.05, 0.0);
+                        serverLevel.sendParticles(ParticleTypes.LAVA, px, py, pz, 1, 0.05, 0.0, 0.05, 0.0);
+                    } else {
+                        net.minecraft.core.particles.SimpleParticleType trail = inVoid ? ParticleTypes.PORTAL : ParticleTypes.FISHING;
+                        serverLevel.sendParticles(trail, px, py, pz, 0, dz, 0.01, -dx, 1.0);
+                        serverLevel.sendParticles(trail, px, py, pz, 0, -dz, 0.01, dx, 1.0);
+                    }
                 }
             } else {
                 double y = this.getY() + 0.5;
@@ -660,6 +667,35 @@ public class NetheriteFishingHook extends FishingHook {
         return damage;
     }
 
+    /**
+     * Скорость, с которой брошенный предмет (гравитация 0,04, сопротивление 0,98 за тик) за T тиков долетит из точки from в точку to.
+     * Вертикаль линейна по начальной скорости, поэтому решается по двум пробным расчётам.
+     */
+    public static Vec3 arcVelocity(Vec3 from, Vec3 to) {
+        double dx = to.x - from.x;
+        double dz = to.z - from.z;
+        double dy = to.y - from.y;
+        double flat = Math.sqrt(dx * dx + dz * dz);
+        int ticks = (int) Mth.clamp(10.0 + flat * 1.2, 10.0, 30.0);
+        double sumDrag = (1.0 - Math.pow(0.98, ticks)) / 0.02;
+        double hx = dx / sumDrag;
+        double hz = dz / sumDrag;
+        double y0 = simulateHeight(0.0, ticks);
+        double y1 = simulateHeight(1.0, ticks);
+        double vy = (dy - y0) / (y1 - y0);
+        return new Vec3(hx, vy, hz);
+    }
+
+    private static double simulateHeight(double vy, int ticks) {
+        double y = 0.0;
+        for (int i = 0; i < ticks; i++) {
+            vy -= 0.04;
+            y += vy;
+            vy *= 0.98;
+        }
+        return y;
+    }
+
     /** Выдаёт улов по таблице поклёвки (летит к игроку), тратит наживку. Возвращает урон удочке. */
     private int giveCatch(Player player, ItemStack rod) {
         if (this.predictedLoot == null) {
@@ -670,10 +706,8 @@ public class NetheriteFishingHook extends FishingHook {
         for (ItemStack stack : items) {
             ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), stack);
             itemEntity.setInvulnerable(true);
-            double dx = player.getX() - this.getX();
-            double dy = player.getY() - this.getY();
-            double dz = player.getZ() - this.getZ();
-            itemEntity.setDeltaMovement(dx * 0.1, dy * 0.1 + Math.sqrt(Math.sqrt(dx * dx + dy * dy + dz * dz)) * 0.08, dz * 0.1);
+            // улов летит по дуге на блок, на котором стоит игрок (центр блока под ногами)
+            itemEntity.setDeltaMovement(arcVelocity(this.position(), new Vec3(player.getBlockX() + 0.5, player.getY() + 0.1, player.getBlockZ() + 0.5)));
             this.level().addFreshEntity(itemEntity);
             this.level().addFreshEntity(new ExperienceOrb(this.level(), player.getX(), player.getY() + 0.5, player.getZ() + 0.5, this.random.nextInt(6) + 1));
             if (isFishItem(stack)) {

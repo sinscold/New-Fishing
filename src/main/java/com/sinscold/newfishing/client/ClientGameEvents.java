@@ -90,12 +90,6 @@ public final class ClientGameEvents {
 
     @SubscribeEvent
     static void onGatherTooltip(RenderTooltipEvent.GatherComponents event) {
-        if (com.sinscold.newfishing.registry.ModItems.BAIT_BAG != null && event.getItemStack().is(com.sinscold.newfishing.registry.ModItems.BAIT_BAG.get())) {
-            int index = Math.min(1, event.getTooltipElements().size());
-            event.getTooltipElements().add(index, Either.right(new com.sinscold.newfishing.item.BaitBag.Contents(
-                    com.sinscold.newfishing.item.BaitBag.contents(event.getItemStack()))));
-            return;
-        }
         if (!RodMods.isRod(event.getItemStack())) return;
         // сразу под названием
         int index = Math.min(1, event.getTooltipElements().size());

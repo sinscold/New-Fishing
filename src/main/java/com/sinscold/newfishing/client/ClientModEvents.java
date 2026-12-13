@@ -97,6 +97,10 @@ public final class ClientModEvents {
                     int count = com.sinscold.newfishing.item.CigarettePackItem.count(stack);
                     return count <= 0 ? 2.0F : count >= com.sinscold.newfishing.item.CigarettePackItem.MAX ? 0.0F : 1.0F;
                 }));
+        // сачок во время взмаха рисуется спрайтом bug_net-rotated
+        event.enqueueWork(() -> ItemProperties.register(ModItems.BUG_NET.get(),
+                ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "swinging"),
+                (stack, level, entity, seed) -> entity != null && entity.swinging && entity.getItemInHand(entity.swingingArm) == stack ? 1.0F : 0.0F));
         // вид лески для модели закинутой удочки
         event.enqueueWork(() -> ItemProperties.register(Items.FISHING_ROD,
                 ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "rod_line"),

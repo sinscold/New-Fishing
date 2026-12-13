@@ -28,7 +28,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Трёхлистный клевер: блок из 1–4 частей, как розовые лепестки (ставится в тот же блок, пока частей меньше 4).
- * Одна из частей может быть четырёхлистным клевером (FOUR_LEAF): так он генерируется на лугах (1 к 1000) и так
+ * Одна из частей может быть четырёхлистным клевером (FOUR_LEAF): так он генерируется на лугах (1 к 200) и так
  * ставится предмет четырёхлистного клевера (FourLeafCloverItem) — в пустое место или к трёхлистным в тот же блок.
  * Ломается: трёхлистный клевер по числу частей (одна часть — четырёхлистный, если он есть).
  */
@@ -110,7 +110,22 @@ public class CloverBlock extends BushBlock implements BonemealableBlock {
         if (amount < 4) {
             level.setBlock(pos, state.setValue(AMOUNT, amount + 1), 2);
         } else {
-            popResource(level, pos, new ItemStack(this));
+            // полный блок: клевер сажается на соседний блок, размноженный с шансом 1 к 100 четырёхлистный
+            java.util.List<net.minecraft.core.Direction> dirs = new java.util.ArrayList<>(net.minecraft.core.Direction.Plane.HORIZONTAL.stream().toList());
+            java.util.Collections.shuffle(dirs, new java.util.Random(random.nextLong()));
+            for (net.minecraft.core.Direction d : dirs) {
+                BlockPos target = pos.relative(d);
+                BlockState there = level.getBlockState(target);
+                if (there.is(this) && there.getValue(AMOUNT) < 4) {
+                    level.setBlock(target, there.setValue(AMOUNT, there.getValue(AMOUNT) + 1), 2);
+                    return;
+                }
+                if (there.isAir() && this.canSurvive(this.defaultBlockState(), level, target)) {
+                    boolean four = random.nextInt(100) == 0;
+                    level.setBlock(target, this.defaultBlockState().setValue(FACING, d).setValue(FOUR_LEAF, four), 2);
+                    return;
+                }
+            }
         }
     }
 }

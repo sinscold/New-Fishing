@@ -37,6 +37,14 @@ public final class CuriosCompat {
         if (LOADED && ModItems.BAIT_BAG != null) Impl.registerBaitBagSlot();
     }
 
+    /**
+     * Надевает предмет из руки на пояс (Curios): в свободный слот пояса, а если свободных нет, вместо предмета в первом слоте,
+     * а снятый предмет оказывается в той же руке. Возвращает true, если что-то поменялось.
+     */
+    public static boolean equipToBelt(Player player, net.minecraft.world.InteractionHand hand) {
+        return LOADED && Impl.equip(player, hand);
+    }
+
     /** Уровень «Везучего рыбака» на удочке: ванильный бонус удачи равен уровню. */
     public static int vanillaLuck(ServerLevel level, ItemStack rod) {
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
@@ -70,6 +78,28 @@ public final class CuriosCompat {
                     return map;
                 }
             });
+        }
+
+        static boolean equip(Player player, net.minecraft.world.InteractionHand hand) {
+            ItemStack held = player.getItemInHand(hand);
+            var handler = top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player)
+                    .flatMap(inv -> inv.getStacksHandler("belt")).orElse(null);
+            if (handler == null || held.isEmpty()) return false;
+            var stacks = handler.getStacks();
+            for (int i = 0; i < stacks.getSlots(); i++) {
+                if (stacks.getStackInSlot(i).isEmpty()) {
+                    stacks.setStackInSlot(i, held.copyWithCount(1));
+                    held.shrink(1);
+                    player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER.value(), net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+                    return true;
+                }
+            }
+            if (stacks.getSlots() == 0 || held.getCount() != 1) return false;
+            ItemStack old = stacks.getStackInSlot(0);
+            stacks.setStackInSlot(0, held.copy());
+            player.setItemInHand(hand, old);
+            player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER.value(), net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+            return true;
         }
 
         static ItemStack findBag(Player player) {

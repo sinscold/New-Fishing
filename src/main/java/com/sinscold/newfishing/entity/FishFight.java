@@ -215,7 +215,7 @@ public final class FishFight {
                 if (pull) {
                     // мотаем: рыба ближе, натяжение растёт (у уставшей рыбы слабее); отпустить — спадёт
                     this.tension += 0.009F * this.difficulty * (0.4F + 0.6F * this.stamina);
-                    this.stamina -= 0.0008F * staminaScale;
+                    this.stamina -= 0.0016F * staminaScale; // силы рыбы убывают вдвое быстрее
                     reel = REEL_CALM;
                 } else {
                     this.tension -= 0.02F;
@@ -244,7 +244,7 @@ public final class FishFight {
                 }
                 if (against > 0.25F) {
                     this.tension += (0.002F + 0.004F * effort) * against;
-                    this.stamina -= 0.006F * against * staminaScale;
+                    this.stamina -= 0.012F * against * staminaScale;
                 } else if (against < -0.25F && this.graceTicks <= 0) {
                     this.tension += 0.03F * -against * (0.4F + 0.6F * effort); // удочка на стороне рывка: леску дёргает
                 } else {

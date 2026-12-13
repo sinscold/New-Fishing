@@ -17,7 +17,7 @@ public final class ModItems {
 
     // --- Сумка для наживки (пояс Curios): предмет есть, только если установлен Curios ---
     public static final DeferredItem<Item> BAIT_BAG = net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("curios")
-            ? ITEMS.registerSimpleItem("bait_bag", new Item.Properties().stacksTo(1))
+            ? ITEMS.register("bait_bag", () -> new com.sinscold.newfishing.item.BaitBagItem(new Item.Properties().stacksTo(1)))
             : null;
 
     // --- Рыбы из лавы (не горят: их вылавливают из лавы) ---

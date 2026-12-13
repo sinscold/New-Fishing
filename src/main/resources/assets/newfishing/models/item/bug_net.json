@@ -2,5 +2,13 @@
   "parent": "minecraft:item/handheld",
   "textures": {
     "layer0": "newfishing:item/bug_net"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "newfishing:swinging": 1
+      },
+      "model": "newfishing:item/bug_net_rotated"
+    }
+  ]
 }

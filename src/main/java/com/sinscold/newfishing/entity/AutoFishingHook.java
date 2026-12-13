@@ -272,8 +272,9 @@ public class AutoFishingHook extends Entity {
                     if (!inVoid && this.random.nextFloat() < 0.15F) {
                         level.sendParticles(ParticleTypes.BUBBLE, px, py - 0.1, pz, 1, Mth.sin(angle), 0.1, Mth.cos(angle), 0.0);
                     }
-                    level.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, dz, 0.01, -dx, 1.0);
-                    level.sendParticles(ParticleTypes.FISHING, px, py, pz, 0, -dz, 0.01, dx, 1.0);
+                    net.minecraft.core.particles.SimpleParticleType trail = inVoid ? ParticleTypes.PORTAL : ParticleTypes.FISHING;
+                    level.sendParticles(trail, px, py, pz, 0, dz, 0.01, -dx, 1.0);
+                    level.sendParticles(trail, px, py, pz, 0, -dz, 0.01, dx, 1.0);
                 }
             } else {
                 // поклёвка

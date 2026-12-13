@@ -38,6 +38,13 @@ public class TrinketPouchItem extends BundleItem {
     /** ПКМ мешочком в руке высыпает содержимое: бонус пересчитывается. */
     @Override
     public net.minecraft.world.InteractionResultHolder<ItemStack> use(net.minecraft.world.level.Level level, Player player, net.minecraft.world.InteractionHand hand) {
+        // ПКМ надевает мешочек на пояс; присев — высыпает содержимое, как мешок
+        if (!player.isShiftKeyDown()) {
+            if (!level.isClientSide && com.sinscold.newfishing.compat.CuriosCompat.equipToBelt(player, hand)) {
+                return net.minecraft.world.InteractionResultHolder.success(player.getItemInHand(hand));
+            }
+            return net.minecraft.world.InteractionResultHolder.pass(player.getItemInHand(hand));
+        }
         var result = super.use(level, player, hand);
         LuckBonus.updatePouch(player.getItemInHand(hand));
         return result;
