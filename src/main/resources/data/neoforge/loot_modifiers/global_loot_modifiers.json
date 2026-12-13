@@ -11,6 +11,8 @@
     "newfishing:dig_worm_dirt",
     "newfishing:killer_beetles_desert",
     "newfishing:killer_beetles_jungle",
-    "newfishing:killer_beetles_fortress"
+    "newfishing:killer_beetles_fortress",
+    "newfishing:killer_beetles_mineshaft",
+    "newfishing:killer_beetles_husk"
   ]
 }

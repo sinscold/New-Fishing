@@ -42,8 +42,13 @@ public final class BeetleEvents {
     /** Кошки охотятся на жуков (жуки их боятся, см. Beetle.scanCats). */
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
-        if (event.getLevel().isClientSide || !(event.getEntity() instanceof Cat cat)) return;
-        cat.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(cat, Beetle.class, true));
+        if (event.getLevel().isClientSide) return;
+        if (event.getEntity() instanceof Cat cat) {
+            cat.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(cat, Beetle.class, true));
+        } else if (event.getEntity() instanceof net.minecraft.world.entity.animal.IronGolem || event.getEntity() instanceof net.minecraft.world.entity.animal.SnowGolem) {
+            net.minecraft.world.entity.Mob golem = (net.minecraft.world.entity.Mob) event.getEntity(); // големы нападают на жуков-убийц
+            golem.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(golem, Beetle.class, 10, true, false, e -> e instanceof Beetle b && b.isKiller()));
+        }
     }
 
     /** Кистью песок с личинкой или жуком очищается примерно за 1,5 секунды: личинка возвращается предметом, жук-убийца попадает в инвентарь пойманным. */

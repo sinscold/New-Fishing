@@ -1,10 +1,12 @@
 {
-  "type": "neoforge:add_table",
+  "type": "newfishing:killer_beetles",
   "conditions": [
     {
       "condition": "neoforge:loot_table_id",
       "loot_table_id": "minecraft:chests/desert_pyramid"
     }
   ],
-  "table": "newfishing:chests/killer_beetles"
+  "chance": 0.4,
+  "min": 1,
+  "max": 4
 }

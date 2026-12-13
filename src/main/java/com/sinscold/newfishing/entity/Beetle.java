@@ -31,7 +31,19 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.animal.Cat;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BeehiveBlock;
+import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
@@ -96,7 +108,7 @@ public class Beetle extends PathfinderMob {
     private Entity supportEntity;
 
     // жизненный цикл обычного жука: листва → выеденное бревно (дом) → 3 захода → личинка → новый жук ищет дерево
-    private enum Task { IDLE, TO_LEAVES, EATING, TO_HOME, TO_TREE, BUILDING, TO_SAND, BURROWING }
+    private enum Task { IDLE, TO_LEAVES, EATING, TO_HOME, TO_TREE, BUILDING, TO_SAND, BURROWING, TO_FOOD, TO_CHEST, TO_HIVE, RAIDING }
     private Task task = Task.IDLE;
     private BlockPos goal;
     private int taskTicks;
@@ -148,7 +160,7 @@ public class Beetle extends PathfinderMob {
         // жук-убийца нападает на всех, кроме жуков; игроки в творческом режиме отсеиваются условиями цели
         if (isKiller()) {
             targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, false, false,
-                    target -> !(target instanceof Beetle) && !target.isInWater() && !target.isInLava()));
+                    Beetle::isPrey));
         }
     }
 
@@ -177,6 +189,24 @@ public class Beetle extends PathfinderMob {
 
     @Override
     public boolean isPushable() {
+        return false;
+    }
+
+    /** Кого жук-убийца считает добычей: не жуков и не нейтральных к нему скелетов, пауков, кадавров (хасков) и криперов; не тех, кто в воде или лаве. */
+    public static boolean isPrey(LivingEntity target) {
+        if (target instanceof Beetle || target instanceof AbstractSkeleton || target instanceof Spider || target instanceof Husk || target instanceof Creeper) return false;
+        return !target.isInWater() && !target.isInLava();
+    }
+
+    /** Еда жуков-убийц: кожа, любое мясо и гнилая плоть. */
+    public static boolean isFood(ItemStack stack) {
+        return !stack.isEmpty() && (stack.is(Items.LEATHER) || stack.is(Items.ROTTEN_FLESH) || stack.is(ItemTags.MEAT));
+    }
+
+    private static boolean hasFood(Container container) {
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            if (isFood(container.getItem(i))) return true;
+        }
         return false;
     }
 
@@ -573,7 +603,7 @@ public class Beetle extends PathfinderMob {
         fleeDir = position().subtract(nearest.position());
         fleeTicks = 40;
         restTimer = 0;
-        if (task == Task.EATING || task == Task.BUILDING || task == Task.BURROWING) task = Task.IDLE;
+        if (task == Task.EATING || task == Task.BUILDING || task == Task.BURROWING || task == Task.RAIDING) task = Task.IDLE;
     }
 
     /** В воде и лаве жук плещется у поверхности (в лаве горит как обычно). */
@@ -728,7 +758,7 @@ public class Beetle extends PathfinderMob {
     }
 
     private void bite(LivingEntity target) {
-        if (!isKiller() || attackCooldown > 0 || target instanceof Beetle) return;
+        if (!isKiller() || attackCooldown > 0 || !isPrey(target)) return;
         attackCooldown = 20;
         Vec3 motion = target.getDeltaMovement();
         target.hurt(damageSources().mobAttack(this), 1.0F);
@@ -767,6 +797,9 @@ public class Beetle extends PathfinderMob {
                     server.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, log), getX(), getY() + 0.1, getZ(), 4, 0.1, 0.1, 0.1, 0.02);
                 }
                 if (restTimer == 0) finishBuilding(server);
+            }
+            case RAIDING -> {
+                if (restTimer == 0) raidPulse(server);
             }
             case BURROWING -> {
                 if (restTimer == 0) {
@@ -837,6 +870,16 @@ public class Beetle extends PathfinderMob {
             if (flatC.length() < 0.3) heading = desired; // вблизи не кружит
             return;
         }
+        if (task == Task.TO_FOOD && eatNearbyFood()) return;
+        if (task == Task.TO_CHEST && goal != null && supportPos(a).equals(goal)) {
+            enterChest();
+            return;
+        }
+        if (task == Task.TO_HIVE && goal != null && (supportPos(a).equals(goal) || center.distanceTo(Vec3.atCenterOf(goal)) < 1.0)) {
+            task = Task.RAIDING;
+            restTimer = 20;
+            return;
+        }
         if (task != Task.IDLE && goal != null) {
             Vec3 to = Vec3.atCenterOf(goal).subtract(center);
             if (++taskTicks > 3000) {
@@ -846,7 +889,10 @@ public class Beetle extends PathfinderMob {
                 planTimer = 400;
             } else {
                 Vec3 flat = to.subtract(n.scale(to.dot(n)));
-                if (flat.lengthSqr() > 0.01) {
+                if (task == Task.TO_FOOD && flat.lengthSqr() < 0.09) { // добрался, а еды уже нет
+                    task = Task.IDLE;
+                    goal = null;
+                } else if (flat.lengthSqr() > 0.01) {
                     desired = flat.normalize();
                     return;
                 }
@@ -953,6 +999,29 @@ public class Beetle extends PathfinderMob {
                 restTimer = 20 + random.nextInt(40);
                 return;
             }
+            // еда: предметы на земле, потом сундук с едой, потом (с шансом) улей
+            List<ItemEntity> items = level().getEntitiesOfClass(ItemEntity.class, getBoundingBox().inflate(12.0, 4.0, 12.0), e -> isFood(e.getItem()));
+            if (!items.isEmpty()) {
+                ItemEntity nearestItem = items.get(0);
+                for (ItemEntity e : items) {
+                    if (e.distanceToSqr(this) < nearestItem.distanceToSqr(this)) nearestItem = e;
+                }
+                startTask(Task.TO_FOOD, nearestItem.blockPosition());
+                return;
+            }
+            BlockPos chest = findNearest(blockPosition(), 12, 4, 4, (p, st) -> (st.is(Blocks.CHEST) || st.is(Blocks.TRAPPED_CHEST))
+                    && level().getBlockEntity(p) instanceof ChestBlockEntity c && hasFood(c));
+            if (chest != null) {
+                startTask(Task.TO_CHEST, chest);
+                return;
+            }
+            if (random.nextFloat() < 0.5F) {
+                BlockPos hive = findNearest(blockPosition(), 16, 6, 6, (p, st) -> st.is(BlockTags.BEEHIVES) && st.hasProperty(BeehiveBlock.HONEY_LEVEL));
+                if (hive != null) {
+                    startTask(Task.TO_HIVE, hive);
+                    return;
+                }
+            }
             // без цели жуки-убийцы сбиваются в кучку: ищут песок рядом с сородичем, под мёртвым кустом им нравится больше
             BlockPos around = blockPosition();
             double bestMate = Double.MAX_VALUE;
@@ -991,6 +1060,7 @@ public class Beetle extends PathfinderMob {
     private BlockPos findNearest(BlockPos around, int radius, int down, int up, BiPredicate<BlockPos, BlockState> test) {
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
+        if (!level().hasChunksAt(around.offset(-radius, -down, -radius), around.offset(radius, up, radius))) return null; // чанки не загружены: не грузим их ради поиска
         for (BlockPos p : BlockPos.betweenClosed(around.offset(-radius, -down, -radius), around.offset(radius, up, radius))) {
             if (!test.test(p, level().getBlockState(p))) continue;
             double d = p.distSqr(blockPosition());
@@ -1020,6 +1090,83 @@ public class Beetle extends PathfinderMob {
             }
         }
         goal = null;
+    }
+
+    /** Съедает кусок еды, лежащей рядом. */
+    private boolean eatNearbyFood() {
+        List<ItemEntity> items = level().getEntitiesOfClass(ItemEntity.class, getBoundingBox().inflate(0.6), e -> isFood(e.getItem()));
+        if (items.isEmpty()) return false;
+        ItemEntity entity = items.get(0);
+        ItemStack eaten = entity.getItem().copy();
+        ItemStack rest = eaten.copy();
+        rest.shrink(1);
+        if (rest.isEmpty()) entity.discard();
+        else entity.setItem(rest);
+        playSound(SoundEvents.GENERIC_EAT, 0.6F, 1.7F);
+        heal(1.0F);
+        if (level() instanceof net.minecraft.server.level.ServerLevel server) {
+            server.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, eaten), getX(), getY() + 0.15, getZ(), 5, 0.1, 0.05, 0.1, 0.03);
+        }
+        task = Task.IDLE;
+        goal = null;
+        restTimer = 30;
+        return true;
+    }
+
+    /** Забирается в сундук с едой: съедает всю еду, а сам остаётся внутри пойманным (при открытии сундука выйдет). */
+    private void enterChest() {
+        BlockPos pos = goal;
+        task = Task.IDLE;
+        goal = null;
+        if (pos == null || !(level() instanceof net.minecraft.server.level.ServerLevel server) || !(server.getBlockEntity(pos) instanceof ChestBlockEntity chest)) return;
+        boolean ate = false;
+        for (int i = 0; i < chest.getContainerSize(); i++) {
+            if (isFood(chest.getItem(i))) {
+                chest.setItem(i, ItemStack.EMPTY);
+                ate = true;
+            }
+        }
+        if (!ate) return;
+        ItemStack me = com.sinscold.newfishing.item.CapturedMobs.plain(ModEntities.KILLER_BEETLE.get(), null);
+        for (int i = 0; i < chest.getContainerSize() && !me.isEmpty(); i++) {
+            ItemStack in = chest.getItem(i);
+            if (!in.isEmpty() && ItemStack.isSameItemSameComponents(in, me) && in.getCount() < in.getMaxStackSize()) {
+                in.grow(1);
+                me = ItemStack.EMPTY;
+            }
+        }
+        for (int i = 0; i < chest.getContainerSize() && !me.isEmpty(); i++) {
+            if (chest.getItem(i).isEmpty()) {
+                chest.setItem(i, me);
+                me = ItemStack.EMPTY;
+            }
+        }
+        chest.setChanged();
+        playSound(SoundEvents.GENERIC_EAT, 0.6F, 1.5F);
+        discard();
+    }
+
+    /** Разоряет улей: выпускает пчёл (их жук-убийца кусает сам) и снижает уровень мёда на 1 раз в 2 секунды, пока мёд не кончится. */
+    private void raidPulse(net.minecraft.server.level.ServerLevel server) {
+        BlockPos hive = goal;
+        BlockState state = hive == null ? Blocks.AIR.defaultBlockState() : server.getBlockState(hive);
+        if (!state.is(BlockTags.BEEHIVES) || !state.hasProperty(BeehiveBlock.HONEY_LEVEL)) {
+            task = Task.IDLE;
+            goal = null;
+            return;
+        }
+        if (server.getBlockEntity(hive) instanceof BeehiveBlockEntity be && !be.isEmpty()) {
+            be.emptyAllLivingFromHive(null, state, BeehiveBlockEntity.BeeReleaseStatus.EMERGENCY);
+        }
+        int honey = state.getValue(BeehiveBlock.HONEY_LEVEL);
+        if (honey > 0) {
+            server.setBlock(hive, state.setValue(BeehiveBlock.HONEY_LEVEL, honey - 1), 3);
+            server.sendParticles(ParticleTypes.DRIPPING_HONEY, getX(), getY() + 0.2, getZ(), 6, 0.2, 0.1, 0.2, 0.0);
+            restTimer = 40;
+        } else {
+            task = Task.IDLE;
+            goal = null;
+        }
     }
 
     /** Десять секунд простучав бревно, жук превращает его в выеденное и сразу забирается внутрь. */

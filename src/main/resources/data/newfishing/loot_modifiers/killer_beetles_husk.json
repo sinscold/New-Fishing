@@ -1,0 +1,13 @@
+{
+  "type": "newfishing:killer_beetles",
+  "conditions": [
+    {
+      "condition": "neoforge:loot_table_id",
+      "loot_table_id": "minecraft:entities/husk"
+    }
+  ],
+  "chance": 0.165,
+  "min": 1,
+  "max": 2,
+  "ignore_food": true
+}

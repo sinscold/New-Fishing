@@ -54,6 +54,7 @@ public final class EatenLogs {
             state = state.setValue(RotatedPillarBlock.AXIS, log.getValue(RotatedPillarBlock.AXIS));
         }
         level.setBlock(pos, state, flags);
+        if (level.getBlockEntity(pos) instanceof com.sinscold.newfishing.block.entity.EatenLogBlockEntity be) be.markSeen();
         return true;
     }
 

@@ -67,6 +67,12 @@ public class EatenLogBlockEntity extends BlockEntity {
         return true;
     }
 
+    /** Бревно, созданное при генерации: в нём жил жук, поэтому при поломке выпадет жук. */
+    public void markSeen() {
+        beetleSeen = true;
+        setChanged();
+    }
+
     /** Отложенный тик блока: выпускает вышедших жуков и вылупившихся личинок. */
     public void process(ServerLevel server) {
         long now = server.getGameTime();

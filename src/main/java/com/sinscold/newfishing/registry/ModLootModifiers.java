@@ -24,5 +24,8 @@ public final class ModLootModifiers {
     public static final DeferredHolder<MapCodec<? extends IGlobalLootModifier>, MapCodec<com.sinscold.newfishing.loot.LuckyDropsModifier>> LUCKY_DROPS =
             LOOT_MODIFIERS.register("lucky_drops", () -> com.sinscold.newfishing.loot.LuckyDropsModifier.CODEC);
 
+    public static final DeferredHolder<MapCodec<? extends IGlobalLootModifier>, MapCodec<com.sinscold.newfishing.loot.KillerBeetleModifier>> KILLER_BEETLES =
+            LOOT_MODIFIERS.register("killer_beetles", () -> com.sinscold.newfishing.loot.KillerBeetleModifier.CODEC);
+
     private ModLootModifiers() {}
 }

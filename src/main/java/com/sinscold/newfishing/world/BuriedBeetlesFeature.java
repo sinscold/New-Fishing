@@ -58,9 +58,11 @@ public class BuriedBeetlesFeature extends Feature<NoneFeatureConfiguration> {
 
     /** Деревня в пределах ~48 блоков (проверка сеткой точек по частям структуры). */
     private static boolean nearVillage(WorldGenLevel level, BlockPos origin) {
+        // менеджер структур привязан к региону генерации, иначе обращение к полному миру может зависнуть в потоке генерации
         net.minecraft.world.level.StructureManager manager = level.getLevel().structureManager();
-        for (int dx = -48; dx <= 48; dx += 24) {
-            for (int dz = -48; dz <= 48; dz += 24) {
+        if (level instanceof net.minecraft.server.level.WorldGenRegion region) manager = manager.forWorldGenRegion(region);
+        for (int dx = -16; dx <= 16; dx += 16) {
+            for (int dz = -16; dz <= 16; dz += 16) {
                 if (manager.getStructureWithPieceAt(origin.offset(dx, 0, dz), net.minecraft.tags.StructureTags.VILLAGE).isValid()) return true;
             }
         }
