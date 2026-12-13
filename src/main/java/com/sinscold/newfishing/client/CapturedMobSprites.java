@@ -18,7 +18,7 @@ import com.sinscold.newfishing.NewFishing;
 import com.sinscold.newfishing.item.CapturedMobs;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.Lighting;
+import com.mojang.blaze3d.platform.Lighting;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.nbt.CompoundTag;
