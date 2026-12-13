@@ -32,9 +32,11 @@ import net.minecraft.world.phys.Vec3;
  */
 public class EatenLogBlockEntity extends BlockEntity {
     /** Сколько жук сидит в бревне. */
-    public static final int INSIDE_TICKS = 6 * 60 * 20;
-    /** Созревание личинки: 3 игровых дня. */
-    public static final long LARVA_TICKS = 3 * 24000L;
+    public static final int INSIDE_TICKS = 3 * 60 * 20;
+    /** Откладывание личинки: игровой день, потом рост до жука ещё день. */
+    public static final long LAY_TICKS = 24000L;
+    public static final long GROW_TICKS = 24000L;
+    public static final long LARVA_TICKS = LAY_TICKS + GROW_TICKS;
     private static final int MAX_INSIDE = 2;
     private static final int MAX_LARVAE = 3;
 
@@ -127,8 +129,11 @@ public class EatenLogBlockEntity extends BlockEntity {
             Beetle loot = ModEntities.BEETLE.get().create(server);
             if (loot != null) place(server, loot);
         }
-        for (int i = 0; i < larvae.size(); i++) {
-            net.minecraft.world.level.block.Block.popResource(server, worldPosition, new ItemStack(ModItems.FAT_GRUB.get()));
+        long now = server.getGameTime();
+        for (long hatch : larvae) {
+            if (hatch - now <= GROW_TICKS) { // личинка уже отложена (идёт рост); неотложенной ещё нет
+                net.minecraft.world.level.block.Block.popResource(server, worldPosition, new ItemStack(ModItems.FAT_GRUB.get()));
+            }
         }
         larvae.clear();
     }

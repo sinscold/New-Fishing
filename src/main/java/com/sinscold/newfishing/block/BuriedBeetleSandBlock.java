@@ -6,44 +6,81 @@ import com.sinscold.newfishing.entity.Beetle;
 import com.sinscold.newfishing.registry.ModEntities;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.AABB;
 
 /**
  * Песок с зарытым жуком-убийцей (выглядит как подозрительный песок). Раз в полсекунды (отложенный тик, не каждый тик) смотрит,
- * не проходит ли рядом существо (кроме жуков): тогда песок рассыпается обычным, а жук выпрыгивает и нападает. Если песок сломать,
- * жук выпрыгивает на того, кто сломал.
+ * не проходит ли рядом существо (кроме жуков; крадущихся игроков, творческих и наблюдателей жук не замечает): тогда песок рассыпается
+ * обычным, жук выпрыгивает и нападает, а по цепочке выпрыгивают и жуки соседних блоков до 5 блоков от этого. Если песок сломать,
+ * жук выпрыгивает на того, кто сломал (кроме крадущегося). Свойство {@link #LARVA}: в песок посадили личинку, через игровой день из неё созреет жук.
+ * Кистью песок очищается: личинка возвращается предметом, жук-убийца попадает в инвентарь пойманным (см. BeetleEvents).
  */
 public class BuriedBeetleSandBlock extends Block {
+    public static final BooleanProperty LARVA = BooleanProperty.create("larva");
     private static final int POLL_TICKS = 10;
+    private static final int LARVA_TICKS = 24000;
+    private static final int CHAIN_RADIUS = 5;
 
     public BuriedBeetleSandBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(LARVA, false));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(LARVA);
     }
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
-        if (!level.isClientSide) level.scheduleTick(pos, this, POLL_TICKS);
+        if (!level.isClientSide) level.scheduleTick(pos, this, state.getValue(LARVA) ? LARVA_TICKS : POLL_TICKS);
+    }
+
+    private static boolean notices(LivingEntity e) {
+        if (!e.isAlive() || e instanceof Beetle || e.isSpectator()) return false;
+        return !(e instanceof Player p && (p.isCreative() || p.isShiftKeyDown()));
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        AABB area = new AABB(pos).inflate(2.0, 0.5, 2.0).expandTowards(0.0, 1.5, 0.0);
-        List<LivingEntity> near = level.getEntitiesOfClass(LivingEntity.class, area,
-                e -> e.isAlive() && !(e instanceof Beetle) && !e.isSpectator() && !(e instanceof Player p && p.isCreative()));
+        if (state.getValue(LARVA)) { // личинка подросла: теперь тут жук-убийца
+            level.setBlock(pos, state.setValue(LARVA, false), 3);
+            return;
+        }
+        AABB area = new AABB(pos).inflate(3.5, 1.0, 3.5).expandTowards(0.0, 1.5, 0.0);
+        List<LivingEntity> near = level.getEntitiesOfClass(LivingEntity.class, area, BuriedBeetleSandBlock::notices);
         if (near.isEmpty()) {
             level.scheduleTick(pos, this, POLL_TICKS);
             return;
         }
+        LivingEntity target = near.get(0);
+        wake(level, pos, target);
+        // цепочка: ближайшие жуки в песке выбираются следом
+        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-CHAIN_RADIUS, -2, -CHAIN_RADIUS), pos.offset(CHAIN_RADIUS, 2, CHAIN_RADIUS))) {
+            BlockState other = level.getBlockState(p);
+            if (!p.equals(pos) && other.is(this) && !other.getValue(LARVA)) wake(level, p.immutable(), target);
+        }
+    }
+
+    private static void wake(ServerLevel level, BlockPos pos, LivingEntity target) {
         level.setBlock(pos, Blocks.SAND.defaultBlockState(), 3);
-        pounce(level, pos, near.get(0));
+        burst(level, pos);
+        pounce(level, pos, target);
     }
 
     private static void pounce(ServerLevel level, BlockPos pos, LivingEntity target) {
@@ -54,9 +91,23 @@ public class BuriedBeetleSandBlock extends Block {
         beetle.leapAt(target);
     }
 
+    /** Звук удара по песку и разлетающиеся частицы песка: жук выпрыгивает из песка или зарывается в него. */
+    public static void burst(ServerLevel level, BlockPos pos) {
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SAND.defaultBlockState()),
+                pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 24, 0.25, 0.1, 0.25, 0.15);
+        level.playSound(null, pos, SoundEvents.SAND_HIT, SoundSource.BLOCKS, 1.0F, 0.7F);
+    }
+
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (level instanceof ServerLevel server && !player.isCreative()) pounce(server, pos, player);
+        if (level instanceof ServerLevel server && !player.isCreative()) {
+            if (state.getValue(LARVA)) {
+                Block.popResource(server, pos, new ItemStack(com.sinscold.newfishing.registry.ModItems.FAT_GRUB.get()));
+            } else if (!player.isShiftKeyDown()) {
+                burst(server, pos);
+                pounce(server, pos, player);
+            }
+        }
         return super.playerWillDestroy(level, pos, state, player);
     }
 }

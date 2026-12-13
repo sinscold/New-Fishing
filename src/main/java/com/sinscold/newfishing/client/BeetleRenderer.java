@@ -45,6 +45,11 @@ public class BeetleRenderer extends EntityRenderer<Beetle> {
         up = up.lengthSqr() > 1.0E-6 ? up.normalize() : new Vec3(0, 1, 0);
         fwd = fwd.subtract(up.scale(fwd.dot(up)));
         fwd = fwd.lengthSqr() > 1.0E-6 ? fwd.normalize() : new Vec3(0, 0, -1);
+        if (entity.deathTime > 0) { // смерть, как у паука: переворачивается кверху брюхом
+            float f = Math.min((float) Math.sqrt((entity.deathTime + partialTick - 1.0F) / 20.0F * 1.6F), 1.0F);
+            double angle = f * Math.PI;
+            up = up.scale(Math.cos(angle)).add(fwd.cross(up).scale(Math.sin(angle)));
+        }
         // оси модели Blockbench: +X, +Y (вверх, от брюха), +Z (назад: нос смотрит в −Z)
         Vec3 xAxis = fwd.cross(up);
         Matrix3f basis = new Matrix3f(

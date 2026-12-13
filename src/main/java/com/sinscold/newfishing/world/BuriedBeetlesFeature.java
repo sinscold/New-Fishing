@@ -25,6 +25,7 @@ public class BuriedBeetlesFeature extends Feature<NoneFeatureConfiguration> {
         WorldGenLevel level = context.level();
         RandomSource random = context.random();
         BlockPos origin = context.origin();
+        if (nearVillage(level, origin)) return false; // у деревень таких куч нет
         int wanted = 4 + random.nextInt(2);
         int placed = 0;
         for (int i = 0; i < 14 && placed < wanted; i++) {
@@ -39,6 +40,30 @@ public class BuriedBeetlesFeature extends Feature<NoneFeatureConfiguration> {
                 placed++;
             }
         }
+        if (placed > 0) { // до двух мёртвых кустов на соседних блоках песка
+            int bushes = 1 + random.nextInt(2);
+            for (int i = 0; i < 16 && bushes > 0; i++) {
+                int x = origin.getX() + random.nextInt(9) - 4;
+                int z = origin.getZ() + random.nextInt(9) - 4;
+                BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z) - 1, z);
+                BlockState below = level.getBlockState(pos);
+                if ((below.is(Blocks.SAND) || below.is(Blocks.RED_SAND)) && level.getBlockState(pos.above()).isAir()) {
+                    level.setBlock(pos.above(), Blocks.DEAD_BUSH.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    bushes--;
+                }
+            }
+        }
         return placed > 0;
+    }
+
+    /** Деревня в пределах ~48 блоков (проверка сеткой точек по частям структуры). */
+    private static boolean nearVillage(WorldGenLevel level, BlockPos origin) {
+        net.minecraft.world.level.StructureManager manager = level.getLevel().structureManager();
+        for (int dx = -48; dx <= 48; dx += 24) {
+            for (int dz = -48; dz <= 48; dz += 24) {
+                if (manager.getStructureWithPieceAt(origin.offset(dx, 0, dz), net.minecraft.tags.StructureTags.VILLAGE).isValid()) return true;
+            }
+        }
+        return false;
     }
 }
