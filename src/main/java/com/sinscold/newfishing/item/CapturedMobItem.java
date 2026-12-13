@@ -47,7 +47,7 @@ public class CapturedMobItem extends Item {
         ItemStack stack = context.getItemInHand();
         Vec3 at = Vec3.atCenterOf(context.getClickedPos().relative(context.getClickedFace())).add(0.0, -0.5, 0.0);
         ItemStack one = stack.copyWithCount(1);
-        if (CapturedMobs.release(level, one, at.x, at.y, at.z, Vec3.ZERO, context.getHitResult()) > 0 && (context.getPlayer() == null || !context.getPlayer().getAbilities().instabuild)) {
+        if (CapturedMobs.release(level, one, at.x, at.y, at.z, Vec3.ZERO, new net.minecraft.world.phys.BlockHitResult(context.getClickLocation(), context.getClickedFace(), context.getClickedPos(), context.isInside())) > 0 && (context.getPlayer() == null || !context.getPlayer().getAbilities().instabuild)) {
             stack.shrink(1);
         }
         return InteractionResult.CONSUME;
