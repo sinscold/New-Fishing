@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "newfishing:block/buried_beetle_red_sand"
+  }
+}

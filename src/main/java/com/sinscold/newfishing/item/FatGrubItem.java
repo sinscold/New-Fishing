@@ -26,7 +26,8 @@ public class FatGrubItem extends Item {
         BlockState state = level.getBlockState(pos);
         if (!state.is(Blocks.SAND) && !state.is(Blocks.RED_SAND)) return InteractionResult.PASS;
         if (!level.isClientSide) {
-            level.setBlock(pos, ModBlocks.BURIED_BEETLE_SAND.get().defaultBlockState().setValue(BuriedBeetleSandBlock.LARVA, true), 3);
+            net.minecraft.world.level.block.Block buried = (state.is(Blocks.RED_SAND) ? ModBlocks.BURIED_BEETLE_RED_SAND : ModBlocks.BURIED_BEETLE_SAND).get();
+            level.setBlock(pos, buried.defaultBlockState().setValue(BuriedBeetleSandBlock.LARVA, true), 3);
             level.playSound(null, pos, SoundEvents.SAND_PLACE, SoundSource.BLOCKS, 1.0F, 0.9F);
             context.getItemInHand().consume(1, context.getPlayer());
         }

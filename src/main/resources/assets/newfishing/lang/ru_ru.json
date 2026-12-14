@@ -168,5 +168,6 @@
   "entity.newfishing.killer_beetle": "Жук-убийца",
   "item.newfishing.beetle_spawn_egg": "Яйцо призыва жука",
   "item.newfishing.killer_beetle_spawn_egg": "Яйцо призыва жука-убийцы",
-  "block.newfishing.buried_beetle_sand": "Песок с жуком"
+  "block.newfishing.buried_beetle_sand": "Песок с жуком",
+  "block.newfishing.buried_beetle_red_sand": "Красный песок с жуком"
 }

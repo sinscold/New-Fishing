@@ -34,7 +34,7 @@ public class BuriedBeetlesFeature extends Feature<NoneFeatureConfiguration> {
             BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z) - 1, z);
             BlockState state = level.getBlockState(pos);
             if (state.is(Blocks.SAND) || state.is(Blocks.RED_SAND)) {
-                Block buried = ModBlocks.BURIED_BEETLE_SAND.get();
+                Block buried = (state.is(Blocks.RED_SAND) ? ModBlocks.BURIED_BEETLE_RED_SAND : ModBlocks.BURIED_BEETLE_SAND).get();
                 level.setBlock(pos, buried.defaultBlockState(), Block.UPDATE_CLIENTS);
                 level.scheduleTick(pos, buried, 10 + random.nextInt(10)); // при генерации onPlace не вызывается
                 placed++;

@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "newfishing:buried_beetle_sand"
+    "newfishing:buried_beetle_sand",
+    "newfishing:buried_beetle_red_sand"
   ]
 }

@@ -36,8 +36,11 @@ public class BuriedBeetleSandBlock extends Block {
     private static final int LARVA_TICKS = 24000;
     private static final int CHAIN_RADIUS = 5;
 
-    public BuriedBeetleSandBlock(Properties properties) {
+    private final boolean red;
+
+    public BuriedBeetleSandBlock(Properties properties, boolean red) {
         super(properties);
+        this.red = red;
         registerDefaultState(stateDefinition.any().setValue(LARVA, false));
     }
 
@@ -49,6 +52,11 @@ public class BuriedBeetleSandBlock extends Block {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
         if (!level.isClientSide) level.scheduleTick(pos, this, state.getValue(LARVA) ? LARVA_TICKS : POLL_TICKS);
+    }
+
+    /** Обычный песок того же цвета, во что рассыпается этот блок. */
+    public static BlockState plainOf(BlockState buried) {
+        return buried.getBlock() instanceof BuriedBeetleSandBlock b && b.red ? Blocks.RED_SAND.defaultBlockState() : Blocks.SAND.defaultBlockState();
     }
 
     private static boolean notices(LivingEntity e) {
@@ -69,8 +77,8 @@ public class BuriedBeetleSandBlock extends Block {
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (!isSupported(level, pos)) { // под песком ничего нет: жук выпрыгивает, песок обычный и падает
-            level.setBlock(pos, Blocks.SAND.defaultBlockState(), 3); // обычный песок сам запланирует падение
-            burst(level, pos);
+            level.setBlock(pos, plainOf(state), 3); // обычный песок сам запланирует падение
+            burst(level, pos, plainOf(state));
             if (state.getValue(LARVA)) {
                 Block.popResource(level, pos, new ItemStack(com.sinscold.newfishing.registry.ModItems.FAT_GRUB.get()));
             } else {
@@ -93,13 +101,14 @@ public class BuriedBeetleSandBlock extends Block {
         // цепочка: ближайшие жуки в песке выбираются следом
         for (BlockPos p : BlockPos.betweenClosed(pos.offset(-CHAIN_RADIUS, -2, -CHAIN_RADIUS), pos.offset(CHAIN_RADIUS, 2, CHAIN_RADIUS))) {
             BlockState other = level.getBlockState(p);
-            if (!p.equals(pos) && other.is(this) && !other.getValue(LARVA)) wake(level, p.immutable(), target);
+            if (!p.equals(pos) && other.getBlock() instanceof BuriedBeetleSandBlock && !other.getValue(LARVA)) wake(level, p.immutable(), target);
         }
     }
 
     private static void wake(ServerLevel level, BlockPos pos, LivingEntity target) {
-        level.setBlock(pos, Blocks.SAND.defaultBlockState(), 3);
-        burst(level, pos);
+        BlockState plain = plainOf(level.getBlockState(pos));
+        level.setBlock(pos, plain, 3);
+        burst(level, pos, plain);
         pounce(level, pos, target);
     }
 
@@ -113,7 +122,12 @@ public class BuriedBeetleSandBlock extends Block {
 
     /** Звук удара по песку и разлетающиеся частицы песка: жук выпрыгивает из песка или зарывается в него. */
     public static void burst(ServerLevel level, BlockPos pos) {
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SAND.defaultBlockState()),
+        BlockState now = level.getBlockState(pos);
+        burst(level, pos, now.getBlock() instanceof BuriedBeetleSandBlock ? plainOf(now) : now.is(Blocks.RED_SAND) ? now : Blocks.SAND.defaultBlockState());
+    }
+
+    public static void burst(ServerLevel level, BlockPos pos, BlockState plain) {
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, plain),
                 pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 24, 0.25, 0.1, 0.25, 0.15);
         level.playSound(null, pos, SoundEvents.SAND_HIT, SoundSource.BLOCKS, 1.0F, 0.7F);
     }
@@ -124,7 +138,7 @@ public class BuriedBeetleSandBlock extends Block {
             if (state.getValue(LARVA)) {
                 Block.popResource(server, pos, new ItemStack(com.sinscold.newfishing.registry.ModItems.FAT_GRUB.get()));
             } else if (!player.isShiftKeyDown()) {
-                burst(server, pos);
+                burst(server, pos, plainOf(state));
                 pounce(server, pos, player);
             }
         }

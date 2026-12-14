@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "larva=false": {
+      "model": "newfishing:block/buried_beetle_red_sand"
+    },
+    "larva=true": {
+      "model": "newfishing:block/buried_beetle_red_sand"
+    }
+  }
+}

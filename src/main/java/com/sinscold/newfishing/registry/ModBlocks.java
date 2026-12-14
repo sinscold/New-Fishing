@@ -36,7 +36,12 @@ public final class ModBlocks {
 
     /** Песок, в котором зарылся жук-убийца (выглядит как подозрительный песок): жук выпрыгивает на проходящего рядом. */
     public static final DeferredBlock<com.sinscold.newfishing.block.BuriedBeetleSandBlock> BURIED_BEETLE_SAND = BLOCKS.register("buried_beetle_sand",
-            () -> new com.sinscold.newfishing.block.BuriedBeetleSandBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.SUSPICIOUS_SAND)));
+            () -> new com.sinscold.newfishing.block.BuriedBeetleSandBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.SUSPICIOUS_SAND), false));
+
+    /** То же для красного песка (выглядит как «подозрительный красный песок», рассыпается в красный песок). */
+    public static final DeferredBlock<com.sinscold.newfishing.block.BuriedBeetleSandBlock> BURIED_BEETLE_RED_SAND = BLOCKS.register("buried_beetle_red_sand",
+            () -> new com.sinscold.newfishing.block.BuriedBeetleSandBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.SUSPICIOUS_SAND)
+                    .mapColor(net.minecraft.world.level.material.MapColor.COLOR_ORANGE), true));
 
     private ModBlocks() {}
 }

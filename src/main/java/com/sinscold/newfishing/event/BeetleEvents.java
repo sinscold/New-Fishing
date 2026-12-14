@@ -60,8 +60,8 @@ public final class BeetleEvents {
         if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK) return;
         BlockPos pos = block.getBlockPos();
         BlockState state = player.serverLevel().getBlockState(pos);
-        if (!state.is(ModBlocks.BURIED_BEETLE_SAND.get())) return;
-        player.serverLevel().setBlock(pos, Blocks.SAND.defaultBlockState(), 3);
+        if (!(state.getBlock() instanceof BuriedBeetleSandBlock)) return;
+        player.serverLevel().setBlock(pos, BuriedBeetleSandBlock.plainOf(state), 3);
         ItemStack reward = state.getValue(BuriedBeetleSandBlock.LARVA)
                 ? new ItemStack(ModItems.FAT_GRUB.get())
                 : CapturedMobs.plain(ModEntities.KILLER_BEETLE.get(), null);

@@ -104,6 +104,7 @@ public final class ModItems {
     public static final DeferredItem<Item> FAT_GRUB = ITEMS.register("fat_grub", () -> new com.sinscold.newfishing.item.FatGrubItem(new Item.Properties()));
     public static final DeferredItem<Item> WORM = ITEMS.registerSimpleItem("worm");
     public static final DeferredItem<net.minecraft.world.item.BlockItem> BURIED_BEETLE_SAND = ITEMS.registerSimpleBlockItem("buried_beetle_sand", ModBlocks.BURIED_BEETLE_SAND);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> BURIED_BEETLE_RED_SAND = ITEMS.registerSimpleBlockItem("buried_beetle_red_sand", ModBlocks.BURIED_BEETLE_RED_SAND);
 
     /** Яйца призыва жука и жука-убийцы (прежний предмет «жук» заменён существом). */
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> BEETLE_SPAWN_EGG = ITEMS.register("beetle_spawn_egg",

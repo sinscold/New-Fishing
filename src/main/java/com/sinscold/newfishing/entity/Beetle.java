@@ -89,6 +89,10 @@ public class Beetle extends PathfinderMob {
     /** Пока > 0, не прилипает к существам. */
     private int noStick;
     private int jumpCooldown;
+    private Vec3 stuckPos;
+    private int stuckCount;
+    private Vec3 stepLast;
+    private double stepDist;
     private int noWallUntil;
     /** Пока на этом жуке ползёт другой жук (игровое время до), сам он на чужие хитбоксы не взбирается. */
     private long climbedUntil;
@@ -480,6 +484,15 @@ public class Beetle extends PathfinderMob {
 
     private void crawl() {
         if (noStick > 0) noStick--;
+        if (isKiller()) { // шаги убийцы: ускоренный звук ходьбы паука раз в ~0,7 блока пути
+            Vec3 now = position();
+            if (stepLast != null) stepDist += now.distanceTo(stepLast);
+            stepLast = now;
+            if (stepDist > 0.7) {
+                stepDist = 0.0;
+                if (airborne <= 0) playSound(SoundEvents.SPIDER_STEP, 0.2F, 1.8F + random.nextFloat() * 0.4F);
+            }
+        }
         boolean inFluid = isInWater() || isInLava();
         if (inFluid && isInWater() && tickCount % 25 == 0) super.hurt(damageSources().drown(), 1.0F); // в воде задыхается
         if (airborne > 0) {
@@ -561,8 +574,32 @@ public class Beetle extends PathfinderMob {
             return;
         }
         steer(pos, a);
-        if (isRemoved() || restTimer > 0) return;
+        if (isRemoved() || restTimer > 0) {
+            stuckPos = null;
+            return;
+        }
         Vec3 n = vec(a);
+        if (tickCount % 20 == 0) { // раз в секунду: если почти не сдвинулся с места, хотя идёт, — застрял в петле
+            Vec3 here = position();
+            double expected = (isKiller() ? KILLER_SPEED : PEACEFUL_SPEED) * 20.0 * 0.2;
+            if (stuckPos != null && here.distanceToSqr(stuckPos) < expected * expected && host == null) {
+                if (++stuckCount >= 2) {
+                    stuckCount = 0;
+                    stuckPos = null;
+                    Vec3 dir = rotateAround(heading, n, (random.nextDouble() - 0.5) * 3.0);
+                    Vec3 hop = n.scale(-0.28).add(dir.scale(0.12));
+                    setDeltaMovement(hop);
+                    airborne = 12;
+                    noWallUntil = tickCount + 200;
+                    desired = dir;
+                    heading = dir;
+                    return;
+                }
+            } else {
+                stuckCount = 0;
+            }
+            stuckPos = here;
+        }
         turnHeading(n);
         double speed = (isKiller() ? KILLER_SPEED : PEACEFUL_SPEED) * (fleeTicks > 0 ? 1.5 : 1.0);
         Vec3 step = heading.scale(speed);
@@ -626,6 +663,11 @@ public class Beetle extends PathfinderMob {
         Vec3 before = position();
         move(MoverType.SELF, step.add(vec(a).scale(press)));
         Vec3 moved = position().subtract(before);
+        Vec3 along = moved.subtract(n.scale(moved.dot(n)));
+        if (along.lengthSqr() > 1.6E-5 && along.dot(heading) < 0.0) { // сдвинуло назад (вытолкнуло из блока): курс по факту, чтобы не шёл задом
+            heading = along.normalize();
+            desired = heading;
+        }
         // уткнулись в стену (по оси, которая не нормаль поверхности): ползём по ней вверх
         Direction blocked = null;
         double worst = 0.0;
@@ -1096,7 +1138,7 @@ public class Beetle extends PathfinderMob {
         BlockPos below = supportPos(attach());
         BlockState state = level().getBlockState(below);
         if (!isSand(state) || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
-        server.setBlock(below, ModBlocks.BURIED_BEETLE_SAND.get().defaultBlockState(), 3);
+        server.setBlock(below, (state.is(Blocks.RED_SAND) ? ModBlocks.BURIED_BEETLE_RED_SAND : ModBlocks.BURIED_BEETLE_SAND).get().defaultBlockState(), 3);
         com.sinscold.newfishing.block.BuriedBeetleSandBlock.burst(server, below);
         discard();
     }
@@ -1181,7 +1223,7 @@ public class Beetle extends PathfinderMob {
                 return;
             }
             // закопавшихся сородичей (песок с жуком) тоже считаем: те, кто не нашёл куста, зарываются рядом с ними
-            BlockPos buriedMate = findNearest(blockPosition(), 16, 4, 4, (p, st) -> st.is(ModBlocks.BURIED_BEETLE_SAND.get()));
+            BlockPos buriedMate = findNearest(blockPosition(), 16, 4, 4, (p, st) -> st.getBlock() instanceof com.sinscold.newfishing.block.BuriedBeetleSandBlock);
             if (buriedMate != null && (bestMate == Double.MAX_VALUE || buriedMate.distSqr(blockPosition()) < bestMate)) around = buriedMate;
             BlockPos sand = findNearest(around, 12, 4, 4, (p, st) -> isSand(st) && level().getBlockState(p.above()).is(Blocks.DEAD_BUSH));
             if (sand == null && buriedMate != null) {
