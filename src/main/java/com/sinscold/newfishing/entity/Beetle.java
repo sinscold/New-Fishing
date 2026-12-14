@@ -612,6 +612,17 @@ public class Beetle extends PathfinderMob {
                 return;
             }
         }
+        // низкий уступ (тропинка рядом с травой, снег, ковёр: до двух пикселей) жук просто переступает, а не считает стеной
+        if (supporter == null && !level().noCollision(this, getBoundingBox().move(step))) {
+            for (double lift : new double[] {0.07, 0.13}) {
+                Vec3 up = vec(a).scale(-lift);
+                AABB raised = getBoundingBox().move(up);
+                if (level().noCollision(this, raised) && level().noCollision(this, raised.move(step))) {
+                    setPos(getX() + up.x, getY() + up.y, getZ() + up.z);
+                    break;
+                }
+            }
+        }
         Vec3 before = position();
         move(MoverType.SELF, step.add(vec(a).scale(press)));
         Vec3 moved = position().subtract(before);
