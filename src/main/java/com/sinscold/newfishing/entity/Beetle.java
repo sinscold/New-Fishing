@@ -88,6 +88,8 @@ public class Beetle extends PathfinderMob {
     private Vec3 desired = new Vec3(0.0, 0.0, -1.0);
     /** Пока > 0, не прилипает к существам. */
     private int noStick;
+    private int jumpCooldown;
+    private int noWallUntil;
     /** Пока на этом жуке ползёт другой жук (игровое время до), сам он на чужие хитбоксы не взбирается. */
     private long climbedUntil;
     /** Бревно, до которого не получилось добраться (пропускается при поиске). */
@@ -168,8 +170,9 @@ public class Beetle extends PathfinderMob {
     protected void registerGoals() {
         // жук-убийца нападает на всех, кроме жуков; игроки в творческом режиме отсеиваются условиями цели
         if (isKiller()) {
+            // выбирает цель не дальше 16 блоков (дальность слежения 40 только для уже взятой цели)
             targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, false, false,
-                    Beetle::isPrey));
+                    e -> isPrey(e) && e.distanceToSqr(this) < 16.0 * 16.0));
         }
     }
 
@@ -262,6 +265,17 @@ public class Beetle extends PathfinderMob {
             if (task == Task.BUILDING || task == Task.BURROWING) task = Task.IDLE;
         }
         return hurt;
+    }
+
+    @Override
+    public void setTarget(@javax.annotation.Nullable LivingEntity target) {
+        if (target != null && isKiller() && !isPrey(target)) target = null; // креатив, наблюдатель, жуки и т. д. целью не бывают
+        super.setTarget(target);
+    }
+
+    @Override
+    public boolean canAttack(LivingEntity target) {
+        return super.canAttack(target) && (!isKiller() || isPrey(target));
     }
 
     /** Выпрыгивает к цели (из песка). */
@@ -472,6 +486,11 @@ public class Beetle extends PathfinderMob {
             airborne--;
             host = null;
             fall();
+            if (isKiller()) { // в прыжке кусает того, кого задел
+                if (attackCooldown > 0) attackCooldown--;
+                LivingEntity touching = attackCooldown <= 0 ? livingIn(getBoundingBox().inflate(0.15)) : null;
+                if (touching != null) bite(touching);
+            }
             return;
         }
         Vec3 pos = position().add(0.0, HALF, 0.0); // центр коробки
@@ -554,13 +573,13 @@ public class Beetle extends PathfinderMob {
             if (hazardAhead(pos, a, HALF + 0.12)) {
                 if (detour <= 0) {
                     desired = rotateAround(heading, n, side * (1.6 + random.nextDouble()));
-                    detour = 40;
+                    detour = 20;
                 }
                 return;
             }
             if (detour <= 0 && hazardAhead(pos, a, HALF + 0.45)) {
                 desired = rotateAround(heading, n, side * (1.0 + random.nextDouble() * 0.8));
-                detour = 40;
+                detour = 20;
             }
         }
 
@@ -609,6 +628,18 @@ public class Beetle extends PathfinderMob {
             }
         }
         if (blocked != null) {
+            if (tickCount - wrapStart > 120) {
+                wrapStart = tickCount;
+                wrapCount = 0;
+            }
+            if (++wrapCount >= 6 && supporter == null) { // мечется между стеной и полом: отпрыгивает от стены и не ищет стены 20 секунд
+                wrapCount = 0;
+                noWallUntil = tickCount + 400;
+                Vec3 off = vec(a).scale(-0.12).add(vec(blocked).scale(-0.12));
+                setDeltaMovement(off.x, 0.3, off.z);
+                airborne = 12;
+                return;
+            }
             heading = vec(a).scale(-1.0);
             attachTo(blocked);
             turnTimer = 20 + random.nextInt(60);
@@ -633,6 +664,7 @@ public class Beetle extends PathfinderMob {
 
     /** Кошки рядом: жук убегает от ближайшей. */
     private void scanCats() {
+        if (isKiller() && getTarget() != null) return; // убийца с целью кошек не боится
         List<Cat> cats = level().getEntitiesOfClass(Cat.class, getBoundingBox().inflate(7.0));
         if (cats.isEmpty()) return;
         Cat nearest = cats.get(0);
@@ -894,6 +926,27 @@ public class Beetle extends PathfinderMob {
                 }
             }
         }
+        if (target != null && isKiller() && !isPrey(target)) { // цель стала неподходящей (режим игры сменили и т. п.)
+            setTarget(null);
+            lastTarget = null;
+            target = null;
+        }
+        if (jumpCooldown > 0) jumpCooldown--;
+        if (target != null && isKiller() && a == Direction.DOWN && jumpCooldown <= 0 && airborne <= 0) {
+            double up = target.getY() - getY();
+            double dx = target.getX() - getX();
+            double dz = target.getZ() - getZ();
+            double dist = Math.sqrt(dx * dx + dz * dz);
+            if (up > 0.9 && up < 6.0 && dist < 4.0) { // цель в воздухе над жуком (пчела): прыгает за ней
+                double vy = Mth.clamp(Math.sqrt(0.08 * (up + 0.6)) * 1.1, 0.3, 0.65);
+                double vh = Math.min(0.35, dist * 0.1 + 0.03);
+                Vec3 flatDir = dist > 1.0E-3 ? new Vec3(dx / dist, 0.0, dz / dist) : Vec3.ZERO;
+                setDeltaMovement(flatDir.x * vh, vy, flatDir.z * vh);
+                airborne = 26;
+                jumpCooldown = 30;
+                return;
+            }
+        }
         if (target != null && (target.isInWater() || target.isInLava())) { // цель в воде или лаве: теряет её
             setTarget(null);
             lastTarget = null;
@@ -995,10 +1048,11 @@ public class Beetle extends PathfinderMob {
             Vec3 wanted = null;
             if (a.getAxis() != Direction.Axis.Y) {
                 if (random.nextFloat() < 0.7F) wanted = new Vec3(0.0, 1.0, 0.0); // на стене тянется к потолку
-            } else if (a == Direction.DOWN && random.nextFloat() < 0.6F) {
+            } else if (a == Direction.DOWN && tickCount >= noWallUntil && random.nextFloat() < 0.6F) {
                 wanted = findWall(); // на полу ищет стену, чтобы забраться
             }
             desired = wanted != null ? wanted : rotateAround(heading, n, (random.nextDouble() - 0.5) * 3.2);
+            if (a.getAxis() != Direction.Axis.Y && desired.y < -0.3) desired = new Vec3(desired.x, -desired.y, desired.z).normalize(); // со стены вниз не спускается
         }
     }
 

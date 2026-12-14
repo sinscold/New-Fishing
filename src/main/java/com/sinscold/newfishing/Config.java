@@ -49,9 +49,9 @@ public final class Config {
     static {
         BUILDER.push("crate_catch");
         WATER_CRATE_CHANCE = BUILDER.comment("Шанс, что выловленное «сокровище» превратится в водяной ящик (иначе исчезнет).")
-                .defineInRange("waterCrateChance", 1.0, 0.0, 1.0);
+                .defineInRange("waterCrateChance", 0.5, 0.0, 1.0);
         LAVA_CRATE_CHANCE = BUILDER.comment("Шанс выловить лавовый ящик при любой удачной поклёвке в лаве.")
-                .defineInRange("lavaCrateChance", 0.10, 0.0, 1.0);
+                .defineInRange("lavaCrateChance", 0.05, 0.0, 1.0);
         BEER_CRATE_CHANCE = BUILDER.comment("Шанс выловить ящик пива при любой удачной поклёвке в воде.")
                 .defineInRange("beerCrateChance", 0.01, 0.0, 1.0);
         BUILDER.pop();
@@ -123,7 +123,7 @@ public final class Config {
         try {
             return WATER_CRATE_CHANCE.get();
         } catch (IllegalStateException e) {
-            return 1.0;
+            return 0.5;
         }
     }
 
@@ -171,7 +171,7 @@ public final class Config {
         try {
             return LAVA_CRATE_CHANCE.get();
         } catch (IllegalStateException e) {
-            return 0.10;
+            return 0.05;
         }
     }
 
