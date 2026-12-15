@@ -764,7 +764,7 @@ public class Beetle extends PathfinderMob {
         return false;
     }
 
-    /** Подтягивает курс к желаемому не быстрее, чем позволяет поворот (жук идёт вперёд и поворачивает дугой). */
+    /** Подтягивает курс к желаемому: жук может развернуться на месте. */
     private void turnHeading(Vec3 n) {
         Vec3 h = heading.subtract(n.scale(heading.dot(n)));
         heading = h.lengthSqr() > 1.0E-6 ? h.normalize() : anyTangent(n);
@@ -772,7 +772,7 @@ public class Beetle extends PathfinderMob {
         if (d.lengthSqr() < 1.0E-6) return;
         d = d.normalize();
         double angle = Math.atan2(n.dot(heading.cross(d)), heading.dot(d));
-        double max = isKiller() ? 0.3 : 0.1;
+        double max = isKiller() ? 0.9 : 0.6; // разворачивается на месте, без дуг (быстро, но не мгновенно)
         heading = rotateAround(heading, n, Mth.clamp(angle, -max, max));
     }
 

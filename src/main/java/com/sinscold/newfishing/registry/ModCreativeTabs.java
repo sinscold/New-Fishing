@@ -29,6 +29,10 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.KILLER_BEETLE_SPAWN_EGG.get());
                         output.accept(ModItems.FISHING_LINE.get());
                         output.accept(ModItems.FISHING_HOOK.get());
+                        output.accept(ModItems.GARLAND_LINE.get());
+                        output.accept(ModItems.ORNAMENT_HOOK.get());
+                        output.accept(ModItems.CANDY_CANE.get());
+                        output.accept(ModItems.GINGERBREAD_MAN.get());
                         output.accept(ModItems.NETHERITE_HOOK.get());
                         output.accept(ModItems.WHITE_PEARL_HOOK.get());
                         output.accept(ModItems.BLACK_PEARL_HOOK.get());

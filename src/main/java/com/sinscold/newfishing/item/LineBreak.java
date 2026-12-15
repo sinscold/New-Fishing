@@ -24,7 +24,7 @@ public final class LineBreak {
     public static boolean shouldSnap(Player player) {
         ItemStack rod = rodOf(player);
         if (rod.isEmpty()) return false;
-        return RodMods.get(rod).line().is(ModItems.FISHING_LINE.get()) && player.getRandom().nextInt(ONE_IN) == 0;
+        return (RodMods.get(rod).line().is(ModItems.FISHING_LINE.get()) || RodMods.get(rod).line().is(ModItems.GARLAND_LINE.get())) && player.getRandom().nextInt(ONE_IN) == 0;
     }
 
     /** Звук и сообщение (вызывать на сервере). */

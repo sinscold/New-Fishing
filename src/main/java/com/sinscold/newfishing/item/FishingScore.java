@@ -48,6 +48,8 @@ public final class FishingScore {
                     // леска и крючок
                     Map.entry(ModItems.FISHING_HOOK.get(), 1.0),
                     Map.entry(ModItems.FISHING_LINE.get(), 1.0),
+                    Map.entry(ModItems.GARLAND_LINE.get(), 1.0),
+                    Map.entry(ModItems.ORNAMENT_HOOK.get(), 1.0),
                     Map.entry(ModItems.NETHERITE_HOOK.get(), 2.0),
                     Map.entry(ModItems.NETHERITE_LINE.get(), 2.0),
                     Map.entry(ModItems.ENDER_HOOK.get(), 3.0),

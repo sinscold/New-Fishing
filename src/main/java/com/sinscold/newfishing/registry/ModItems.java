@@ -65,6 +65,18 @@ public final class ModItems {
     // --- Детали удочки (механика установки — этап 2) ---
     public static final DeferredItem<Item> FISHING_LINE = ITEMS.registerSimpleItem("fishing_line");
     public static final DeferredItem<Item> FISHING_HOOK = ITEMS.registerSimpleItem("fishing_hook");
+
+    // --- Новогодние предметы (подарки): еда и рескины лески и крючка ---
+    public static final DeferredItem<Item> CANDY_CANE = ITEMS.registerSimpleItem("candy_cane",
+            new Item.Properties().food(new FoodProperties.Builder().nutrition(3).saturationModifier(0.3f).fast().build()));
+    public static final DeferredItem<Item> GINGERBREAD_MAN = ITEMS.registerSimpleItem("gingerbread_man",
+            new Item.Properties().food(new FoodProperties.Builder().nutrition(5).saturationModifier(0.5f).build()));
+    /** Гирляндовая леска: рескин обычной лески (свойства те же), редкая. */
+    public static final DeferredItem<Item> GARLAND_LINE = ITEMS.registerSimpleItem("garland_line",
+            new Item.Properties().rarity(Rarity.RARE));
+    /** Ёлочная игрушка: рескин обычного крючка (свойства те же, поплавок рисуется шаром), редкая. */
+    public static final DeferredItem<Item> ORNAMENT_HOOK = ITEMS.registerSimpleItem("ornament_hook",
+            new Item.Properties().rarity(Rarity.RARE));
     public static final DeferredItem<Item> NETHERITE_HOOK = ITEMS.registerSimpleItem("netherite_hook",
             new Item.Properties().fireResistant().rarity(Rarity.UNCOMMON));
     /** Перламутровые крючки: сила рыбалки 2, эффект «Удача» на рыбалке сильнее на 15% / 30% / 50%. */

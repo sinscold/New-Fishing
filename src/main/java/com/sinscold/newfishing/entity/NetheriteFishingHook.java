@@ -285,6 +285,15 @@ public class NetheriteFishingHook extends FishingHook {
         this.getEntityData().set(PARTS, this.getEntityData().get(PARTS) | (16 << pearl));
     }
 
+    /** Ёлочная игрушка (рескин обычного крючка): бит 128 в PARTS. */
+    public void setOrnament(boolean ornament) {
+        if (ornament) this.getEntityData().set(PARTS, this.getEntityData().get(PARTS) | 128);
+    }
+
+    public boolean isOrnament() {
+        return (this.getEntityData().get(PARTS) & 128) != 0;
+    }
+
     public int pearlKind() {
         int parts = this.getEntityData().get(PARTS);
         for (int i = 0; i < 3; i++) {
