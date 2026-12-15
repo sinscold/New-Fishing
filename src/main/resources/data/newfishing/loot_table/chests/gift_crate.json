@@ -73,6 +73,32 @@
           "weight": 2
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.2
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "newfishing:wreath",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "newfishing:santa_hat",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "newfishing:ugly_sweater",
+          "weight": 2
+        }
+      ]
     }
   ]
 }

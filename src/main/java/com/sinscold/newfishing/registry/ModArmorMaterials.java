@@ -25,5 +25,12 @@ public final class ModArmorMaterials {
                     List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "horseshoes"))),
                     0.0F, 0.0F));
 
+    /** Уродливый свитер: одежда без защиты (текстура на игроке textures/models/armor/ugly_sweater_layer_1.png). */
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> UGLY_SWEATER = MATERIALS.register("ugly_sweater",
+            () -> new ArmorMaterial(Map.of(ArmorItem.Type.CHESTPLATE, 0), 15, SoundEvents.ARMOR_EQUIP_LEATHER,
+                    () -> Ingredient.of(net.minecraft.world.item.Items.RED_WOOL),
+                    List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "ugly_sweater"))),
+                    0.0F, 0.0F));
+
     private ModArmorMaterials() {}
 }

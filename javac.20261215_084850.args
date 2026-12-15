@@ -1,0 +1,6 @@
+-proc:none
+-Xmaxerrs
+3000
+-d
+/tmp/o
+src/main/java/com/sinscold/newfishing/block/WreathBlock.java

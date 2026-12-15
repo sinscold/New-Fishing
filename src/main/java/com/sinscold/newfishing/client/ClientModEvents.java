@@ -45,6 +45,29 @@ public final class ClientModEvents {
         }, ModItems.WATER_CRATE.get(), ModItems.LAVA_CRATE.get(), ModItems.GIFT_CRATE.get(), ModItems.LOCKED_WATER_CRATE.get(), ModItems.LOCKED_LAVA_CRATE.get());
     }
 
+    /** Колпак питомцам: слой модели и добавление слоя в рендереры кошки, собаки и лошади. */
+    @SubscribeEvent
+    static void onRegisterHatLayer(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(SantaHatLayer.LAYER, SantaHatLayer::createLayer);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SubscribeEvent
+    static void onAddHatLayers(net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers event) {
+        for (net.minecraft.world.entity.EntityType<?> type : java.util.List.of(net.minecraft.world.entity.EntityType.CAT,
+                net.minecraft.world.entity.EntityType.WOLF, net.minecraft.world.entity.EntityType.HORSE)) {
+            if (event.getRenderer(type) instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer renderer) {
+                renderer.addLayer(new SantaHatLayer(renderer, event.getEntityModels().bakeLayer(SantaHatLayer.LAYER)));
+            }
+        }
+    }
+
+    /** При выходе из мира забываем, у кого был колпак. */
+    @SubscribeEvent
+    static void onLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        com.sinscold.newfishing.event.SantaHats.clearClient();
+    }
+
     /** Пойманный моб рисуется значком из головы моба. */
     @SubscribeEvent
     static void onRegisterCapturedMob(RegisterClientExtensionsEvent event) {

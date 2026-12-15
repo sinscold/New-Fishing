@@ -31,6 +31,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.FISHING_HOOK.get());
                         output.accept(ModItems.candyRod());
                         output.accept(ModItems.GIFT_CRATE.get());
+                        output.accept(ModItems.WREATH.get());
+                        output.accept(ModItems.SANTA_HAT.get());
+                        output.accept(ModItems.UGLY_SWEATER.get());
                         output.accept(ModItems.GARLAND_LINE.get());
                         output.accept(ModItems.ORNAMENT_HOOK.get());
                         output.accept(ModItems.CANDY_CANE.get());

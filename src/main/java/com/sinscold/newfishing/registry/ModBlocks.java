@@ -21,6 +21,11 @@ public final class ModBlocks {
     public static final DeferredBlock<CrateBlock> GIFT_CRATE = BLOCKS.register("gift_crate",
             () -> new CrateBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED).strength(1.0F).sound(SoundType.WOOD).noOcclusion(), "gift_crate"));
 
+    /** Новогодний венок (настенный). */
+    public static final DeferredBlock<com.sinscold.newfishing.block.WreathBlock> WREATH = BLOCKS.register("wreath",
+            () -> new com.sinscold.newfishing.block.WreathBlock(BlockBehaviour.Properties.of().mapColor(MapColor.PLANT).strength(0.2F)
+                    .sound(SoundType.AZALEA_LEAVES).noCollission().noOcclusion().pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+
     public static final DeferredBlock<com.sinscold.newfishing.block.BeerCrateBlock> BEER_CRATE = BLOCKS.register("beer_crate",
             () -> new com.sinscold.newfishing.block.BeerCrateBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(0.5F).sound(SoundType.WOOD).noOcclusion()));
 

@@ -177,5 +177,8 @@
   "block.newfishing.gift_crate": "Подарок",
   "item.newfishing.candy_rod": "Карамельная удочка",
   "newfishing.configuration.giftChance": "Шанс подарка (ивент)",
-  "newfishing.configuration.newYearAlways": "Новогодний ивент всегда"
+  "newfishing.configuration.newYearAlways": "Новогодний ивент всегда",
+  "block.newfishing.wreath": "Новогодний венок",
+  "item.newfishing.santa_hat": "Новогодний колпак",
+  "item.newfishing.ugly_sweater": "Уродливый свитер"
 }

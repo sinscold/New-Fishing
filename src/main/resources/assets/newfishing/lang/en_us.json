@@ -177,5 +177,8 @@
   "block.newfishing.gift_crate": "Gift",
   "item.newfishing.candy_rod": "Candy Cane Rod",
   "newfishing.configuration.giftChance": "Gift chance (event)",
-  "newfishing.configuration.newYearAlways": "New Year event always on"
+  "newfishing.configuration.newYearAlways": "New Year event always on",
+  "block.newfishing.wreath": "Christmas Wreath",
+  "item.newfishing.santa_hat": "Santa Hat",
+  "item.newfishing.ugly_sweater": "Ugly Sweater"
 }

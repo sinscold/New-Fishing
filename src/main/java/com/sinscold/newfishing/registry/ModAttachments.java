@@ -1,0 +1,21 @@
+package com.sinscold.newfishing.registry;
+
+import java.util.function.Supplier;
+
+import com.mojang.serialization.Codec;
+import com.sinscold.newfishing.NewFishing;
+
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+
+/** Данные, прикрепляемые к существам и сохраняемые вместе с ними. */
+public final class ModAttachments {
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, NewFishing.MODID);
+
+    /** На существе надет новогодний колпак (кошка, собака, лошадь). Клиенту сообщает {@link com.sinscold.newfishing.network.SantaHatPayload}. */
+    public static final Supplier<AttachmentType<Boolean>> SANTA_HAT = ATTACHMENTS.register("santa_hat",
+            () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
+
+    private ModAttachments() {}
+}

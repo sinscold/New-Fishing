@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "newfishing:block/wreath"
+    },
+    "facing=west": {
+      "model": "newfishing:block/wreath",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "newfishing:block/wreath",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "newfishing:block/wreath",
+      "y": 270
+    }
+  }
+}
