@@ -32,5 +32,12 @@ public final class ModArmorMaterials {
                     List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "ugly_sweater"))),
                     0.0F, 0.0F));
 
+    /** Новогодний колпак на голове игрока (текстура textures/models/armor/santa_hat_layer_1.png); защиты нет. */
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> SANTA_HAT = MATERIALS.register("santa_hat",
+            () -> new ArmorMaterial(Map.of(ArmorItem.Type.HELMET, 0), 15, SoundEvents.ARMOR_EQUIP_LEATHER,
+                    () -> Ingredient.of(net.minecraft.world.item.Items.RED_WOOL),
+                    List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "santa_hat"))),
+                    0.0F, 0.0F));
+
     private ModArmorMaterials() {}
 }

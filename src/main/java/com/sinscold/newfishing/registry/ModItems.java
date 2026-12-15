@@ -164,8 +164,10 @@ public final class ModItems {
     /** Венок на стену, новогодний колпак для питомцев, уродливый свитер для игрока (всё из подарков). */
     public static final DeferredItem<BlockItem> WREATH = ITEMS.registerSimpleBlockItem("wreath", ModBlocks.WREATH,
             new Item.Properties().rarity(Rarity.UNCOMMON));
-    public static final DeferredItem<Item> SANTA_HAT = ITEMS.registerSimpleItem("santa_hat",
-            new Item.Properties().rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<Item> SANTA_HAT = ITEMS.register("santa_hat",
+            () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.SANTA_HAT, net.minecraft.world.item.ArmorItem.Type.HELMET,
+                    new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)
+                            .durability(net.minecraft.world.item.ArmorItem.Type.HELMET.getDurability(15))));
     public static final DeferredItem<Item> UGLY_SWEATER = ITEMS.register("ugly_sweater",
             () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.UGLY_SWEATER, net.minecraft.world.item.ArmorItem.Type.CHESTPLATE,
                     new Item.Properties().stacksTo(1).rarity(Rarity.RARE)
