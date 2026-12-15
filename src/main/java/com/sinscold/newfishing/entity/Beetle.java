@@ -83,6 +83,10 @@ public class Beetle extends PathfinderMob {
     private static final double KILLER_SPEED = 0.2;
 
     /** Куда ползёт (единичный вектор в плоскости поверхности); только на сервере, клиент выводит из движения. */
+    /** Тиков свободного падения подряд: в падении жук цепляется за грань только в первые 2 тика (чтобы не липнуть к стволу на лету). */
+    private int fallTicks;
+    /** Жук едет на хитбоксе другого существа (в том числе жука): на такого другие жуки не взбираются, кучи не растут. */
+    private boolean riding;
     private Vec3 heading = new Vec3(0.0, 0.0, -1.0);
     /** Куда хочет повернуть: курс подтягивается к нему понемногу (жуки не разворачиваются на месте и не ходят задом). */
     private Vec3 desired = new Vec3(0.0, 0.0, -1.0);
@@ -541,8 +545,11 @@ public class Beetle extends PathfinderMob {
         }
         AABB support = supportBox(pos, a);
         Entity supporter = supportEntity;
+        riding = support != null && supporter != null;
+        if (support != null) fallTicks = 0;
         if (support == null) {
             for (Direction d : Direction.values()) {
+                if (fallTicks > 2) break; // падает: сбоку ни за что не цепляется, пока не приземлится
                 if (d != a && supportBox(pos, d) != null) {
                     attachTo(d);
                     return;
@@ -636,6 +643,10 @@ public class Beetle extends PathfinderMob {
         if (ahead != null && !ahead.getBoundingBox().equals(support)) { // на котором уже ползём, не считается
             Direction wall = dominantTangent(a, heading);
             if (wall == Direction.UP) {
+                desired = rotateAround(heading, n, (random.nextBoolean() ? 1.0 : -1.0) * (1.2 + random.nextDouble()));
+                return;
+            }
+            if (wall != null && ahead instanceof Beetle other && (other.riding || other.attach() != Direction.DOWN || a != Direction.DOWN)) { // куч из жуков не строим: на жука, который сам на стене или на ком-то, не лезем
                 desired = rotateAround(heading, n, (random.nextBoolean() ? 1.0 : -1.0) * (1.2 + random.nextDouble()));
                 return;
             }
@@ -785,6 +796,7 @@ public class Beetle extends PathfinderMob {
     }
 
     private void fall() {
+        fallTicks++;
         entityData.set(ATTACH, Direction.DOWN);
         Vec3 d = getDeltaMovement();
         d = new Vec3(d.x * 0.9, (d.y - 0.04) * 0.98, d.z * 0.9);
