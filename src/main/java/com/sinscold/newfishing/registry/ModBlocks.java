@@ -17,6 +17,10 @@ public final class ModBlocks {
     public static final DeferredBlock<CrateBlock> LAVA_CRATE = BLOCKS.register("lava_crate",
             () -> new CrateBlock(BlockBehaviour.Properties.of().mapColor(MapColor.NETHER).strength(1.0F).sound(SoundType.NETHER_BRICKS).noOcclusion(), "lava_crate"));
 
+    /** Новогодний подарок: ящик с таблицей chests/gift_crate.json (вылавливается в период ивента вместо водяного ящика). */
+    public static final DeferredBlock<CrateBlock> GIFT_CRATE = BLOCKS.register("gift_crate",
+            () -> new CrateBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED).strength(1.0F).sound(SoundType.WOOD).noOcclusion(), "gift_crate"));
+
     public static final DeferredBlock<com.sinscold.newfishing.block.BeerCrateBlock> BEER_CRATE = BLOCKS.register("beer_crate",
             () -> new com.sinscold.newfishing.block.BeerCrateBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(0.5F).sound(SoundType.WOOD).noOcclusion()));
 

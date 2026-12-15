@@ -35,6 +35,14 @@ public class FishingModifier extends LootModifier {
                 || (stack.is(Items.FISHING_ROD) && stack.isEnchanted());
     }
 
+    /** Водяной ящик, а в новогодний период с шансом {@link Config#giftChance()} подарок. */
+    private static ItemStack crateOrGift(LootContext context) {
+        if (com.sinscold.newfishing.event.NewYear.isActive() && context.getRandom().nextDouble() < Config.giftChance()) {
+            return new ItemStack(ModItems.GIFT_CRATE.get());
+        }
+        return new ItemStack(ModItems.LOCKED_WATER_CRATE.get());
+    }
+
     private static boolean isFish(ItemStack stack) {
         return stack.is(Items.COD) || stack.is(Items.SALMON) || stack.is(Items.PUFFERFISH) || stack.is(Items.TROPICAL_FISH);
     }
@@ -63,14 +71,14 @@ public class FishingModifier extends LootModifier {
         int luck = LuckBonus.level(owner);
         if (luck > 0 && generatedLoot.stream().noneMatch(FishingModifier::isTreasure)
                 && context.getRandom().nextDouble() < LuckBonus.crateBonus(luck) * LuckBonus.fishingMultiplier(owner)) {
-            result.add(new ItemStack(ModItems.LOCKED_WATER_CRATE.get()));
+            result.add(crateOrGift(context));
             return result;
         }
         for (ItemStack stack : generatedLoot) {
             if (!isTreasure(stack)) {
                 result.add(stack);
             } else if (context.getRandom().nextDouble() < Config.waterCrateChance()) {
-                result.add(new ItemStack(ModItems.LOCKED_WATER_CRATE.get()));
+                result.add(crateOrGift(context));
             }
         }
         this.addSeaUrchin(result, context);

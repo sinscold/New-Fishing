@@ -173,5 +173,9 @@
   "item.newfishing.candy_cane": "Карамельная трость",
   "item.newfishing.gingerbread_man": "Имбирный пряник",
   "item.newfishing.garland_line": "Гирляндовая леска",
-  "item.newfishing.ornament_hook": "Ёлочная игрушка"
+  "item.newfishing.ornament_hook": "Ёлочная игрушка",
+  "block.newfishing.gift_crate": "Подарок",
+  "item.newfishing.candy_rod": "Карамельная удочка",
+  "newfishing.configuration.giftChance": "Шанс подарка (ивент)",
+  "newfishing.configuration.newYearAlways": "Новогодний ивент всегда"
 }

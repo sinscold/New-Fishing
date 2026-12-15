@@ -38,8 +38,8 @@ STATES = {
 }
 
 
-def layers(kind, line, hook):
-    parts = ['empty'] + [p for p in (line, hook) if p]
+def layers(kind, line, hook, body='empty'):
+    parts = [body] + [p for p in (line, hook) if p]
     return {f'layer{i}': f'newfishing:item/fishing_rod_{p}_part-{kind}' for i, p in enumerate(parts)}
 
 
@@ -70,20 +70,41 @@ def upscale_missing_models():
 def main():
     upscale_missing_models()
     write_iron()
-    for name, (line, hook) in STATES.items():
-        sprite = layers('sprite', line, hook)
-        model = layers('model', line, hook)
-        model['particle'] = 'newfishing:item/fishing_rod_empty_part-sprite'
-        data = {
-            'loader': 'neoforge:separate_transforms',
-            'gui_light': 'front',
-            'base': {'parent': 'newfishing:item/rod_hand', 'textures': model},
-            'perspectives': {k: {'parent': 'minecraft:item/generated', 'textures': dict(sprite)} for k in ('gui', 'ground', 'fixed')},
-        }
-        with open(os.path.join(ROOT, f'fishing_rod_{name}.json'), 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=2)
-            f.write('\n')
-    print(len(STATES), '+', len(IRON_STATES), 'моделей записано')
+    # карамельная удочка (новогодний рескин, custom_model_data 1): те же виды с телом empty_candy, модели fishing_rod_candy_<вид>
+    for skin, body in (('', 'empty'), ('candy_', 'empty_candy')):
+        for name, (line, hook) in STATES.items():
+            sprite = layers('sprite', line, hook, body)
+            model = layers('model', line, hook, body)
+            model['particle'] = f'newfishing:item/fishing_rod_{body}_part-sprite'
+            data = {
+                'loader': 'neoforge:separate_transforms',
+                'gui_light': 'front',
+                'base': {'parent': 'newfishing:item/rod_hand', 'textures': model},
+                'perspectives': {k: {'parent': 'minecraft:item/generated', 'textures': dict(sprite)} for k in ('gui', 'ground', 'fixed')},
+            }
+            with open(os.path.join(ROOT, f'fishing_rod_{skin}{name}.json'), 'w', encoding='utf-8') as f:
+                json.dump(data, f, indent=2)
+                f.write('\n')
+    write_candy_overrides()
+    print(len(STATES) * 2, '+', len(IRON_STATES), 'моделей записано')
+
+
+def write_candy_overrides():
+    """Добавляет в minecraft:item/fishing_rod переопределения для карамельной удочки (после обычных: последнее подходящее побеждает)."""
+    path = os.path.join(ROOT, '..', '..', '..', 'minecraft', 'models', 'item', 'fishing_rod.json')
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    data['overrides'] = [o for o in data['overrides'] if 'custom_model_data' not in o['predicate']]
+    extra = []
+    for o in data['overrides']:
+        pred = dict(o['predicate'])
+        pred['custom_model_data'] = 1
+        extra.append({'predicate': pred, 'model': o['model'].replace('item/fishing_rod_', 'item/fishing_rod_candy_')})
+    base = {'predicate': {'custom_model_data': 1}, 'model': 'newfishing:item/fishing_rod_candy_empty'}
+    data['overrides'] = [base] + data['overrides'] + extra
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(data, f, indent=2)
+        f.write('\n')
 
 
 def write_iron():

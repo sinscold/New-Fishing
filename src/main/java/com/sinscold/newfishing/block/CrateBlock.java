@@ -165,7 +165,9 @@ public class CrateBlock extends BaseEntityBlock {
         if (entity instanceof CrateBlockEntity crate && !crate.wasOpened() && crate.hasContents()) {
             boolean lava = state.is(com.sinscold.newfishing.registry.ModBlocks.LAVA_CRATE.get());
             crate.unpackLootTable(null);
-            ItemStack stack = new ItemStack(state.getValue(LOCKED)
+            ItemStack stack = state.is(com.sinscold.newfishing.registry.ModBlocks.GIFT_CRATE.get())
+                    ? new ItemStack(com.sinscold.newfishing.registry.ModItems.GIFT_CRATE.get())
+                    : new ItemStack(state.getValue(LOCKED)
                     ? (lava ? com.sinscold.newfishing.registry.ModItems.LOCKED_LAVA_CRATE.get() : com.sinscold.newfishing.registry.ModItems.LOCKED_WATER_CRATE.get())
                     : (lava ? com.sinscold.newfishing.registry.ModItems.LAVA_CRATE.get() : com.sinscold.newfishing.registry.ModItems.WATER_CRATE.get()));
             stack.set(net.minecraft.core.component.DataComponents.CONTAINER, crate.contents());

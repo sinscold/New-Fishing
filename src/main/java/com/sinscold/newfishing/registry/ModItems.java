@@ -157,6 +157,19 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> LAVA_CRATE = ITEMS.registerSimpleBlockItem("lava_crate", ModBlocks.LAVA_CRATE,
             new Item.Properties().stacksTo(16).fireResistant());
 
+    /** Новогодний подарок (ящик с таблицей chests/gift_crate.json, не запертый). */
+    public static final DeferredItem<BlockItem> GIFT_CRATE = ITEMS.registerSimpleBlockItem("gift_crate", ModBlocks.GIFT_CRATE,
+            new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
+
+    /** Карамельная удочка: обычная удочка с custom_model_data 1 (рескин, свойства те же). */
+    public static net.minecraft.world.item.ItemStack candyRod() {
+        net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FISHING_ROD);
+        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA, new net.minecraft.world.item.component.CustomModelData(1));
+        stack.set(net.minecraft.core.component.DataComponents.ITEM_NAME, net.minecraft.network.chat.Component.translatable("item.newfishing.candy_rod"));
+        stack.set(net.minecraft.core.component.DataComponents.RARITY, Rarity.RARE);
+        return stack;
+    }
+
     /** Запертые ящики: их и вылавливают; замок снимается ПКМ топором после установки. */
     public static final DeferredItem<Item> LOCKED_WATER_CRATE = ITEMS.register("locked_water_crate",
             () -> new com.sinscold.newfishing.item.LockedCrateItem(ModBlocks.WATER_CRATE.get(), new Item.Properties().stacksTo(1)));

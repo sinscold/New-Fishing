@@ -42,7 +42,7 @@ public final class ClientModEvents {
                 }
                 return renderer;
             }
-        }, ModItems.WATER_CRATE.get(), ModItems.LAVA_CRATE.get(), ModItems.LOCKED_WATER_CRATE.get(), ModItems.LOCKED_LAVA_CRATE.get());
+        }, ModItems.WATER_CRATE.get(), ModItems.LAVA_CRATE.get(), ModItems.GIFT_CRATE.get(), ModItems.LOCKED_WATER_CRATE.get(), ModItems.LOCKED_LAVA_CRATE.get());
     }
 
     /** Пойманный моб рисуется значком из головы моба. */

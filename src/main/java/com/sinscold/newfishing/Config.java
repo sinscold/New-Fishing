@@ -34,6 +34,8 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue WATER_CRATE_CHANCE;
     public static final ModConfigSpec.DoubleValue LAVA_CRATE_CHANCE;
     public static final ModConfigSpec.DoubleValue BEER_CRATE_CHANCE;
+    public static final ModConfigSpec.DoubleValue GIFT_CHANCE;
+    public static final ModConfigSpec.BooleanValue NEW_YEAR_ALWAYS;
     public static final ModConfigSpec.BooleanValue REQUIRE_LIGHTER;
     public static final ModConfigSpec.DoubleValue SEA_URCHIN_CHANCE;
     public static final ModConfigSpec.BooleanValue MINI_GAME_ENABLED;
@@ -54,6 +56,10 @@ public final class Config {
                 .defineInRange("lavaCrateChance", 0.05, 0.0, 1.0);
         BEER_CRATE_CHANCE = BUILDER.comment("Шанс выловить ящик пива при любой удачной поклёвке в воде.")
                 .defineInRange("beerCrateChance", 0.01, 0.0, 1.0);
+        GIFT_CHANCE = BUILDER.comment("Новогодний ивент (20 декабря — 10 января): шанс, что вместо водяного ящика выловится подарок.")
+                .defineInRange("giftChance", 0.5, 0.0, 1.0);
+        NEW_YEAR_ALWAYS = BUILDER.comment("Считать, что новогодний ивент идёт всегда (для проверки).")
+                .define("newYearAlways", false);
         BUILDER.pop();
 
         BUILDER.push("fishing");
@@ -124,6 +130,22 @@ public final class Config {
             return WATER_CRATE_CHANCE.get();
         } catch (IllegalStateException e) {
             return 0.5;
+        }
+    }
+
+    public static double giftChance() {
+        try {
+            return GIFT_CHANCE.get();
+        } catch (IllegalStateException e) {
+            return 0.5;
+        }
+    }
+
+    public static boolean newYearAlways() {
+        try {
+            return NEW_YEAR_ALWAYS.get();
+        } catch (IllegalStateException e) {
+            return false;
         }
     }
 

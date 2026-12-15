@@ -34,7 +34,7 @@ public class CrateRenderer implements BlockEntityRenderer<CrateBlockEntity> {
         poseStack.pushPose();
         poseStack.translate(0.5F, 0.0F, 0.5F);
         poseStack.mulPose(Axis.YP.rotationDegrees(-state.getValue(CrateBlock.FACING).toYRot()));
-        ResourceLocation texture = CrateBlock.isGiftName(crate.getCustomName()) ? GIFT : state.is(ModBlocks.LAVA_CRATE.get()) ? LAVA : WATER;
+        ResourceLocation texture = (CrateBlock.isGiftName(crate.getCustomName()) || state.is(ModBlocks.GIFT_CRATE.get())) ? GIFT : state.is(ModBlocks.LAVA_CRATE.get()) ? LAVA : WATER;
         CrateGeometry.render(poseStack, buffer.getBuffer(RenderType.entityCutoutNoCull(texture)), packedLight, packedOverlay, crate.getOpenNess(partialTick));
         poseStack.popPose();
     }

@@ -31,6 +31,12 @@
   "overrides": [
     {
       "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_empty"
+    },
+    {
+      "predicate": {
         "newfishing:rod_state": 1
       },
       "model": "newfishing:item/fishing_rod_line"
@@ -211,6 +217,219 @@
         "newfishing:rod_line": 3
       },
       "model": "newfishing:item/fishing_rod_phantom_used"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 1,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_line"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 2,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_full"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 3,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_lava_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 4,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_netherite_line"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 5,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_netherite_line_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 6,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_netherite_full"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 7,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_with_carrot"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 8,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_with_warped_fungus"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 9,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_netherite_with_carrot"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 10,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_netherite_with_warped_fungus"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 11,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_phantom_line"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 12,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_phantom_and_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 13,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_phantom_and_netherite"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 14,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_phantom_with_carrot"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 15,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_phantom_with_warped_fungus"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 16,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_line_and_ender"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 17,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_netherite_line_ender"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 18,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_phantom_and_ender"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 19,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_white_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 20,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_black_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 21,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_pink_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 22,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_netherite_white_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 23,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_netherite_black_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 24,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_netherite_pink_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 25,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_phantom_white_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 26,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_phantom_black_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 27,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_phantom_pink_float"
+    },
+    {
+      "predicate": {
+        "cast": 1,
+        "newfishing:rod_line": 1,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_used"
+    },
+    {
+      "predicate": {
+        "cast": 1,
+        "newfishing:rod_line": 2,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_netherite_used"
+    },
+    {
+      "predicate": {
+        "cast": 1,
+        "newfishing:rod_line": 3,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_phantom_used"
     }
   ]
 }
