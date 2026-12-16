@@ -12,8 +12,6 @@ import com.sinscold.newfishing.network.BeetlePaths;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -48,20 +46,13 @@ public final class BeetlePathDebug {
             BeetlePathPayload path = entry.getValue();
             PoseStack.Pose pose = poseStack.last();
             Vec3 prev = null;
-            for (int i = 0; i < path.cells().size(); i++) {
-                BlockPos cell = BlockPos.of(path.cells().get(i));
-                int side = path.sides().get(i);
-                Vec3 p = Vec3.atCenterOf(cell);
-                if (side >= 0) {
-                    Direction a = Direction.from3DDataValue(side);
-                    p = p.add(a.getStepX() * 0.3, a.getStepY() * 0.3, a.getStepZ() * 0.3);
-                } else {
-                    cross(lines, pose, p.subtract(cam), 0.25, 1.0F, 0.1F, 0.1F);
-                    if (prev != null) line(lines, pose, prev.subtract(cam), p.subtract(cam), 1.0F, 0.4F, 0.1F);
-                    continue;
-                }
-                if (prev != null) line(lines, pose, prev.subtract(cam), p.subtract(cam), 0.1F, 1.0F, 0.2F);
-                cross(lines, pose, p.subtract(cam), 0.05, 0.1F, 1.0F, 0.2F);
+            for (int i = 0; i < path.kinds().size(); i++) {
+                Vec3 p = new Vec3(path.xyz().get(i * 3), path.xyz().get(i * 3 + 1), path.xyz().get(i * 3 + 2));
+                int kind = path.kinds().get(i);
+                if (prev != null) line(lines, pose, prev.subtract(cam), p.subtract(cam), kind == 2 ? 1.0F : 0.1F, kind == 2 ? 0.4F : 1.0F, kind == 2 ? 0.1F : 0.2F);
+                if (kind == 2) cross(lines, pose, p.subtract(cam), 0.25, 1.0F, 0.1F, 0.1F);
+                else if (kind == 1) cross(lines, pose, p.subtract(cam), 0.1, 0.1F, 0.9F, 1.0F); // угол блока
+                else cross(lines, pose, p.subtract(cam), 0.05, 0.1F, 1.0F, 0.2F);
                 prev = p;
             }
         }

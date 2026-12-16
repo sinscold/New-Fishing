@@ -137,6 +137,10 @@ public class Beetle extends PathfinderMob {
     private List<Surf> path = new ArrayList<>();
     private BlockPos pathGoal;
     private int pathTick = -1000;
+    /** Точки маршрута: центры клеток и углы блоков на стыках граней; {@code wpOwner} — номер шага пути, которому точка принадлежит. */
+    private List<Vec3> wps = new ArrayList<>();
+    private List<Integer> wpKind = new ArrayList<>();
+    private List<Integer> wpOwner = new ArrayList<>();
     private int wrapCount;
     /** Смена грани: где и когда жук перешёл на новую грань. Пока он не прошёл по ней полблока, курс не меняется и маршрут не строится. */
     private Vec3 faceEntry = Vec3.ZERO;
@@ -1051,7 +1055,7 @@ public class Beetle extends PathfinderMob {
         }
         if (target != null && target.isAlive()) {
             Vec3 to = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0).subtract(center);
-            if (a != Direction.DOWN) { // на стене и потолке идёт по рассчитанному маршруту, а не «напрямую» (иначе мечется между плоскостями)
+            { // идёт по рассчитанному маршруту (на стене, потолке и полу), а не «напрямую» (иначе мечется между плоскостями)
                 Vec3 routed = route(center, a, target.blockPosition());
                 if (routed != null) {
                     desired = routed;
@@ -1122,7 +1126,7 @@ public class Beetle extends PathfinderMob {
                 goal = null;
                 planTimer = 400;
             } else {
-                Vec3 routed = a != Direction.DOWN ? route(center, a, goal) : null;
+                Vec3 routed = route(center, a, goal);
                 if (routed != null) {
                     desired = routed;
                     return;
@@ -1263,11 +1267,25 @@ public class Beetle extends PathfinderMob {
             pathGoal = goalPos.immutable();
             path = supportAt(cur.support()) ? findPath(cur, goalPos) : List.of();
             index = path.isEmpty() ? -1 : 0;
-            if (Config.debugBeetlePaths() && !level().isClientSide) sendPath(goalPos);
+            if (path.isEmpty()) pathTick = tickCount + 30; // пути нет: следующая попытка не раньше чем через 40 тиков
+            buildWaypoints(goalPos);
+            if (Config.debugBeetlePaths() && !level().isClientSide) sendPath(center);
         }
         if (index < 0 || index + 1 >= path.size()) return null;
         Surf next = path.get(index + 1);
         Vec3 n = vec(a);
+        // ближайшая непройденная точка этого шага: угол блока на стыке граней, затем центр следующей клетки
+        Vec3 wp = null;
+        for (int i = 0; i < wps.size(); i++) {
+            if (wpOwner.get(i) != index) continue;
+            wp = wps.get(i);
+            if (center.distanceToSqr(wp) > 0.04) break;
+        }
+        if (wp != null) {
+            Vec3 d = wp.subtract(center);
+            d = d.subtract(n.scale(d.dot(n)));
+            if (d.lengthSqr() > 1.0E-4) return d.normalize();
+        }
         Vec3 t;
         if (next.a() == a) {
             t = Vec3.atLowerCornerOf(next.cell().subtract(cur.cell()));
@@ -1284,17 +1302,56 @@ public class Beetle extends PathfinderMob {
         return t.add(side.scale(1.5)).normalize();
     }
 
-    /** Отладка: отправляет рассчитанный маршрут игрокам рядом (рисует {@code client/BeetlePathDebug}, включается настройкой). */
-    private void sendPath(BlockPos goalPos) {
-        List<Long> cells = new ArrayList<>(path.size() + 1);
-        List<Integer> sides = new ArrayList<>(path.size() + 1);
-        for (Surf s : path) {
-            cells.add(s.cell().asLong());
-            sides.add(s.a().get3DDataValue());
+    /** Центр жука, прижатого брюхом к опоре состояния {@code s}. */
+    private static Vec3 bellyCenter(Surf s) {
+        return Vec3.atCenterOf(s.cell()).add(vec(s.a()).scale(0.5 - HALF));
+    }
+
+    /**
+     * Строит точки маршрута: центр клетки каждого следующего состояния и, на стыках граней, угол блока (край, который надо огибать,
+     * или линия стыка со стеной). Углы уточняют путь: жук идёт к самому краю, а не срезает его.
+     */
+    private void buildWaypoints(BlockPos goalPos) {
+        wps = new ArrayList<>();
+        wpKind = new ArrayList<>();
+        wpOwner = new ArrayList<>();
+        for (int i = 0; i + 1 < path.size(); i++) {
+            Surf cur = path.get(i);
+            Surf next = path.get(i + 1);
+            if (next.a() != cur.a()) {
+                Vec3 c = bellyCenter(cur);
+                Direction t = next.cell().equals(cur.cell()) ? next.a() : next.a().getOpposite();
+                wps.add(c.add(vec(t).scale(next.cell().equals(cur.cell()) ? 0.5 - HALF : 0.5)));
+                wpKind.add(1);
+                wpOwner.add(i);
+            }
+            wps.add(bellyCenter(next));
+            wpKind.add(0);
+            wpOwner.add(i);
         }
-        cells.add(goalPos.asLong());
-        sides.add(-1);
-        PacketDistributor.sendToPlayersTrackingEntity(this, new BeetlePathPayload(getId(), cells, sides));
+        if (!path.isEmpty()) {
+            wps.add(Vec3.atCenterOf(goalPos));
+            wpKind.add(2);
+            wpOwner.add(path.size() - 1);
+        }
+    }
+
+    /** Отладка: отправляет точки маршрута игрокам рядом (рисует {@code client/BeetlePathDebug}, включается настройкой). */
+    private void sendPath(Vec3 center) {
+        List<Float> xyz = new ArrayList<>((wps.size() + 1) * 3);
+        List<Integer> kinds = new ArrayList<>(wps.size() + 1);
+        xyz.add((float) center.x);
+        xyz.add((float) center.y);
+        xyz.add((float) center.z);
+        kinds.add(0);
+        for (int i = 0; i < wps.size(); i++) {
+            Vec3 p = wps.get(i);
+            xyz.add((float) p.x);
+            xyz.add((float) p.y);
+            xyz.add((float) p.z);
+            kinds.add(wpKind.get(i));
+        }
+        PacketDistributor.sendToPlayersTrackingEntity(this, new BeetlePathPayload(getId(), xyz, kinds));
     }
 
     /** Направление к ближайшей стене в пяти блоках по горизонтали (случайное из найденных) или null. */
