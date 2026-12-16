@@ -148,6 +148,8 @@ public class Beetle extends PathfinderMob {
     private int routeTick = -1000;
     /** Последний расчёт маршрута не дошёл до цели (пути нет или только к ближайшей доступной грани). */
     private boolean pathFailed;
+    /** Блоки-цели, до которых не нашёлся маршрут: время, до которого их не выбирать. */
+    private final Map<BlockPos, Integer> unreachable = new java.util.LinkedHashMap<>();
     /** Цель, замурованная блоками со всех сторон: жук-убийца её бросает и до {@code sealedUntil} не выбирает. */
     private LivingEntity sealedTarget;
     private int sealedUntil;
@@ -1147,6 +1149,16 @@ public class Beetle extends PathfinderMob {
                 planTimer = 400;
             } else {
                 Vec3 routed = route(center, a, goal);
+                boolean failedGoal = pathFailed;
+                pathFailed = false;
+                if (failedGoal && solidAt(goal)) { // до грани блока-цели не дойти (закрыт или открытая часть не на нашем пути): ищем другую цель
+                    markUnreachable(goal);
+                    if (task == Task.TO_TREE) failed = goal;
+                    task = Task.IDLE;
+                    goal = null;
+                    planTimer = 20;
+                    return;
+                }
                 if (routed != null) {
                     desired = routed;
                     return;
@@ -1234,8 +1246,9 @@ public class Beetle extends PathfinderMob {
     }
 
     /** Нужно ли считать цель достигнутой в состоянии {@code s}: опора — сам блок цели или клетка жука рядом с ней. */
-    private static boolean atGoal(Surf s, BlockPos goal) {
+    private boolean atGoal(Surf s, BlockPos goal) {
         if (s.support().equals(goal)) return true;
+        if (solidAt(goal)) return false; // цель — блок: дойти значит встать на его грань, «рядом» не считается
         return Math.max(Math.abs(s.cell().getX() - goal.getX()), Math.max(Math.abs(s.cell().getY() - goal.getY()), Math.abs(s.cell().getZ() - goal.getZ()))) <= 1;
     }
 
@@ -1299,17 +1312,22 @@ public class Beetle extends PathfinderMob {
                     wpIndex++;
                     continue;
                 }
-                if (wpAttach.get(wpIndex) != a) { // грань сменилась раньше точки (угол обошёл чуть в стороне): берём точку на новой грани
-                    int skip = -1;
+                if (wpAttach.get(wpIndex) != a) {
+                    Direction before = wpIndex > 0 ? wpAttach.get(wpIndex - 1) : path.get(wpOwner.get(wpIndex)).a();
+                    if (before == a) break; // точка уже на следующей грани: жук ещё не перешёл, ведём его к стыку (см. ниже)
+                    int skip = -1; // грань сменилась раньше точки (угол обошёл чуть в стороне): берём точку на новой грани
                     for (int j = wpIndex + 1; j < Math.min(wps.size(), wpIndex + 3); j++) {
                         if (wpKind.get(j) != 2 && wpAttach.get(j) == a) {
                             skip = j;
                             break;
                         }
                     }
-                    if (skip < 0) replan = true; // сошёл с маршрута на чужую грань
-                    else wpIndex = skip;
-                    if (skip >= 0) continue;
+                    if (skip < 0) {
+                        replan = true; // сошёл с маршрута на чужую грань
+                        break;
+                    }
+                    wpIndex = skip;
+                    continue;
                 }
                 break;
             }
@@ -1344,6 +1362,20 @@ public class Beetle extends PathfinderMob {
         }
         if (wpIndex >= wps.size() || wpKind.get(wpIndex) == 2) return null; // маршрут пройден: дальше прямо к цели
         Vec3 n = vec(a);
+        if (wpAttach.get(wpIndex) != a) {
+            // переход на другую грань ещё не случился: идём прямо в стену (у внутреннего угла) или за край (у внешнего), пока жук не перейдёт
+            int owner = wpOwner.get(wpIndex);
+            if (owner + 1 < path.size()) {
+                Surf from = path.get(owner);
+                Surf to = path.get(owner + 1);
+                Vec3 t = to.cell().equals(from.cell()) ? vec(to.a()) : vec(to.a()).scale(-1.0);
+                t = t.subtract(n.scale(t.dot(n)));
+                if (t.lengthSqr() > 1.0E-4) {
+                    routeTick = tickCount;
+                    return t.normalize();
+                }
+            }
+        }
         Vec3 d = wps.get(wpIndex).subtract(center);
         d = d.subtract(n.scale(d.dot(n)));
         if (d.lengthSqr() < 1.0E-4) return null;
@@ -1426,7 +1458,8 @@ public class Beetle extends PathfinderMob {
             wpAttach.add(next.a());
         }
         if (!path.isEmpty()) {
-            wps.add(Vec3.atCenterOf(goalPos));
+            // цель-блок: точка на его грани, где жук окажется (а не в середине блока); иначе центр клетки цели
+            wps.add(solidAt(goalPos) ? bellyCenter(path.get(path.size() - 1)) : Vec3.atCenterOf(goalPos));
             wpKind.add(2);
             wpOwner.add(path.size() - 1);
             wpAttach.add(path.get(path.size() - 1).a());
@@ -1596,12 +1629,33 @@ public class Beetle extends PathfinderMob {
     }
 
     /** Ближайший к жуку блок по условию в коробке вокруг точки (раз в несколько секунд, поэтому дёшево). */
+    /** У блока есть хотя бы одна открытая грань (соседняя клетка свободна). */
+    private boolean hasOpenFace(BlockPos p) {
+        for (Direction d : Direction.values()) {
+            if (freeAt(p.relative(d))) return true;
+        }
+        return false;
+    }
+
+    private boolean isUnreachable(BlockPos p) {
+        Integer until = unreachable.get(p);
+        return until != null && tickCount < until;
+    }
+
+    /** Запоминает блок, до грани которого маршрут не нашёлся: минуту его не выбирает (не больше 16 блоков). */
+    private void markUnreachable(BlockPos p) {
+        unreachable.entrySet().removeIf(e -> tickCount >= e.getValue());
+        if (unreachable.size() >= 16) unreachable.remove(unreachable.keySet().iterator().next());
+        unreachable.put(p.immutable(), tickCount + 1200);
+    }
+
     private BlockPos findNearest(BlockPos around, int radius, int down, int up, BiPredicate<BlockPos, BlockState> test) {
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
         if (!level().hasChunksAt(around.offset(-radius, -down, -radius), around.offset(radius, up, radius))) return null; // чанки не загружены: не грузим их ради поиска
         for (BlockPos p : BlockPos.betweenClosed(around.offset(-radius, -down, -radius), around.offset(radius, up, radius))) {
             if (!test.test(p, level().getBlockState(p))) continue;
+            if (isUnreachable(p) || solidAt(p) && !hasOpenFace(p)) continue; // блок закрыт со всех сторон или до него не дойти
             double d = p.distSqr(blockPosition());
             if (d < bestDist) {
                 bestDist = d;
