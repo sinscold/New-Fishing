@@ -1056,7 +1056,7 @@ public class Beetle extends PathfinderMob {
         if (target != null && target.isAlive()) {
             Vec3 to = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0).subtract(center);
             { // идёт по рассчитанному маршруту (на стене, потолке и полу), а не «напрямую» (иначе мечется между плоскостями)
-                Vec3 routed = route(center, a, target.blockPosition());
+                Vec3 routed = route(center, a, target.getOnPos()); // сначала до блока, на котором стоит цель, дальше (маршрут кончился) — прямо к ней
                 if (routed != null) {
                     desired = routed;
                     return;
@@ -1321,7 +1321,8 @@ public class Beetle extends PathfinderMob {
             if (next.a() != cur.a()) {
                 Vec3 c = bellyCenter(cur);
                 Direction t = next.cell().equals(cur.cell()) ? next.a() : next.a().getOpposite();
-                wps.add(c.add(vec(t).scale(next.cell().equals(cur.cell()) ? 0.5 - HALF : 0.5)));
+                // угол на равном расстоянии (HALF) от плоскостей обеих граней: у внутреннего угла со стеной внутрь, у края блока наружу
+                wps.add(c.add(vec(t).scale(next.cell().equals(cur.cell()) ? 0.5 - HALF : 0.5 + HALF)));
                 wpKind.add(1);
                 wpOwner.add(i);
             }
