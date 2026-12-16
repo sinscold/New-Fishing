@@ -45,6 +45,7 @@
   "newfishing.configuration.section.newfishing.common.toml": "Settings",
   "newfishing.configuration.section.newfishing.common.toml.title": "Settings",
   "newfishing.configuration.crate_catch": "Catching crates",
+  "newfishing.configuration.debug": "Debug",
   "newfishing.configuration.waterCrateChance": "Water crate chance (instead of treasure)",
   "newfishing.configuration.lavaCrateChance": "Lava crate chance (in the Nether)",
   "newfishing.configuration.crate_loot_chances": "Crate loot chances",
@@ -178,6 +179,7 @@
   "item.newfishing.candy_rod": "Candy Cane Rod",
   "newfishing.configuration.giftChance": "Gift chance (event)",
   "newfishing.configuration.newYearAlways": "New Year event always on",
+  "newfishing.configuration.debugBeetlePaths": "Show beetle paths (debug)",
   "block.newfishing.wreath": "Christmas Wreath",
   "item.newfishing.santa_hat": "Santa Hat",
   "item.newfishing.ugly_sweater": "Ugly Sweater"

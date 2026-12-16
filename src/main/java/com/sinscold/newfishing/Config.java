@@ -36,6 +36,7 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue BEER_CRATE_CHANCE;
     public static final ModConfigSpec.DoubleValue GIFT_CHANCE;
     public static final ModConfigSpec.BooleanValue NEW_YEAR_ALWAYS;
+    public static final ModConfigSpec.BooleanValue DEBUG_BEETLE_PATHS;
     public static final ModConfigSpec.BooleanValue REQUIRE_LIGHTER;
     public static final ModConfigSpec.DoubleValue SEA_URCHIN_CHANCE;
     public static final ModConfigSpec.BooleanValue MINI_GAME_ENABLED;
@@ -60,6 +61,11 @@ public final class Config {
                 .defineInRange("giftChance", 0.5, 0.0, 1.0);
         NEW_YEAR_ALWAYS = BUILDER.comment("Считать, что новогодний ивент идёт всегда (для проверки).")
                 .define("newYearAlways", false);
+        BUILDER.pop();
+
+        BUILDER.push("debug");
+        DEBUG_BEETLE_PATHS = BUILDER.comment("Отладка: рисовать маршруты жуков по стенам (линия по клеткам пути; зелёная — путь, красная точка — цель). Для одиночной игры и сервера.")
+                .define("debugBeetlePaths", false);
         BUILDER.pop();
 
         BUILDER.push("fishing");
@@ -138,6 +144,14 @@ public final class Config {
             return GIFT_CHANCE.get();
         } catch (IllegalStateException e) {
             return 0.5;
+        }
+    }
+
+    public static boolean debugBeetlePaths() {
+        try {
+            return DEBUG_BEETLE_PATHS.get();
+        } catch (IllegalStateException e) {
+            return false;
         }
     }
 

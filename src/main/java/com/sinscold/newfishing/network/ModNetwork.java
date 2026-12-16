@@ -13,6 +13,7 @@ public final class ModNetwork {
     static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToServer(FightInputPayload.TYPE, FightInputPayload.STREAM_CODEC, FightInputPayload::handle);
         event.registrar("1").playToClient(SantaHatPayload.TYPE, SantaHatPayload.STREAM_CODEC, SantaHatPayload::handle);
+        event.registrar("1").playToClient(BeetlePathPayload.TYPE, BeetlePathPayload.STREAM_CODEC, BeetlePathPayload::handle);
     }
 
     private ModNetwork() {}

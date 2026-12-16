@@ -6,6 +6,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+
+import com.sinscold.newfishing.Config;
+import com.sinscold.newfishing.network.BeetlePathPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.function.BiPredicate;
 
 import com.sinscold.newfishing.registry.ModEntities;
@@ -134,6 +138,10 @@ public class Beetle extends PathfinderMob {
     private BlockPos pathGoal;
     private int pathTick = -1000;
     private int wrapCount;
+    /** Смена грани: где и когда жук перешёл на новую грань. Пока он не прошёл по ней полблока, курс не меняется и маршрут не строится. */
+    private Vec3 faceEntry = Vec3.ZERO;
+    private int faceTick = -1000;
+    private Direction faceAttach = Direction.DOWN;
     private int wrapStart;
     private LivingEntity lastTarget;
     private int lastTargetSeen;
@@ -795,11 +803,25 @@ public class Beetle extends PathfinderMob {
         heading = rotateAround(heading, n, Mth.clamp(angle, -max, max));
     }
 
+    /** Запоминает смену грани: следующие полблока жук идёт прямо вдоль новой грани (см. {@link #settling}). */
+    private void markFace(Direction newAttach) {
+        faceEntry = position();
+        faceTick = tickCount;
+        faceAttach = newAttach;
+    }
+
+    /** Жук только что перешёл на грань и ещё не прошёл по ней полблока (не дольше 2 секунд): курс не трогаем, маршрут не строим. */
+    private boolean settling(Direction a) {
+        return a == faceAttach && tickCount - faceTick < 40 && position().distanceToSqr(faceEntry) < 0.25;
+    }
+
     private void attachTo(Direction d) {
         entityData.set(ATTACH, d);
         Vec3 n = vec(d);
         Vec3 h = heading.subtract(n.scale(heading.dot(n)));
         heading = h.lengthSqr() < 1.0E-4 ? anyTangent(n) : h.normalize();
+        desired = heading;
+        markFace(d);
         desired = heading;
     }
 
@@ -888,6 +910,7 @@ public class Beetle extends PathfinderMob {
         heading = oldNormal;
         desired = heading;
         entityData.set(ATTACH, out.getOpposite());
+        markFace(out.getOpposite());
         turnTimer = 20 + random.nextInt(60);
     }
 
@@ -975,6 +998,7 @@ public class Beetle extends PathfinderMob {
     /** Выбирает курс: убийца идёт на цель зигзагом; обычный жук занят делом (листва, дом, дерево) или бродит, останавливаясь отдохнуть. */
     private void steer(Vec3 center, Direction a) {
         Vec3 n = vec(a);
+        if (settling(a)) return; // после смены грани идёт прямо, пока не пройдёт полблока (предложение Синса)
         if (fleeTicks > 0) {
             fleeTicks--;
             Vec3 away = fleeDir.subtract(n.scale(fleeDir.dot(n)));
@@ -1239,6 +1263,7 @@ public class Beetle extends PathfinderMob {
             pathGoal = goalPos.immutable();
             path = supportAt(cur.support()) ? findPath(cur, goalPos) : List.of();
             index = path.isEmpty() ? -1 : 0;
+            if (Config.debugBeetlePaths() && !level().isClientSide) sendPath(goalPos);
         }
         if (index < 0 || index + 1 >= path.size()) return null;
         Surf next = path.get(index + 1);
@@ -1257,6 +1282,19 @@ public class Beetle extends PathfinderMob {
         Vec3 off = Vec3.atCenterOf(cur.cell()).subtract(center);
         Vec3 side = off.subtract(n.scale(off.dot(n))).subtract(t.scale(off.dot(t)));
         return t.add(side.scale(1.5)).normalize();
+    }
+
+    /** Отладка: отправляет рассчитанный маршрут игрокам рядом (рисует {@code client/BeetlePathDebug}, включается настройкой). */
+    private void sendPath(BlockPos goalPos) {
+        List<Long> cells = new ArrayList<>(path.size() + 1);
+        List<Integer> sides = new ArrayList<>(path.size() + 1);
+        for (Surf s : path) {
+            cells.add(s.cell().asLong());
+            sides.add(s.a().get3DDataValue());
+        }
+        cells.add(goalPos.asLong());
+        sides.add(-1);
+        PacketDistributor.sendToPlayersTrackingEntity(this, new BeetlePathPayload(getId(), cells, sides));
     }
 
     /** Направление к ближайшей стене в пяти блоках по горизонтали (случайное из найденных) или null. */

@@ -45,6 +45,7 @@
   "newfishing.configuration.section.newfishing.common.toml": "Настройки",
   "newfishing.configuration.section.newfishing.common.toml.title": "Настройки",
   "newfishing.configuration.crate_catch": "Вылавливание ящиков",
+  "newfishing.configuration.debug": "Отладка",
   "newfishing.configuration.waterCrateChance": "Шанс водяного ящика (вместо сокровища)",
   "newfishing.configuration.lavaCrateChance": "Шанс лавового ящика (в Незере)",
   "newfishing.configuration.crate_loot_chances": "Шансы лута ящиков",
@@ -178,6 +179,7 @@
   "item.newfishing.candy_rod": "Карамельная удочка",
   "newfishing.configuration.giftChance": "Шанс подарка (ивент)",
   "newfishing.configuration.newYearAlways": "Новогодний ивент всегда",
+  "newfishing.configuration.debugBeetlePaths": "Показывать пути жуков (отладка)",
   "block.newfishing.wreath": "Новогодний венок",
   "item.newfishing.santa_hat": "Новогодний колпак",
   "item.newfishing.ugly_sweater": "Уродливый свитер"
