@@ -141,6 +141,16 @@ public class Beetle extends PathfinderMob {
     private List<Vec3> wps = new ArrayList<>();
     private List<Integer> wpKind = new ArrayList<>();
     private List<Integer> wpOwner = new ArrayList<>();
+    /** Сторона опоры, с которой жук идёт к точке маршрута; {@code wpIndex} — следующая непройденная точка (точки проходятся по порядку). */
+    private List<Direction> wpAttach = new ArrayList<>();
+    private int wpIndex;
+    /** Когда жук в последний раз шёл по маршруту: пока идёт, спрыгивания «от кругов» и «правило полблока» не действуют. */
+    private int routeTick = -1000;
+    /** Последний расчёт маршрута не дошёл до цели (пути нет или только к ближайшей доступной грани). */
+    private boolean pathFailed;
+    /** Цель, замурованная блоками со всех сторон: жук-убийца её бросает и до {@code sealedUntil} не выбирает. */
+    private LivingEntity sealedTarget;
+    private int sealedUntil;
     private int wrapCount;
     /** Смена грани: где и когда жук перешёл на новую грань. Пока он не прошёл по ней полблока, курс не меняется и маршрут не строится. */
     private Vec3 faceEntry = Vec3.ZERO;
@@ -200,7 +210,7 @@ public class Beetle extends PathfinderMob {
         if (isKiller()) {
             // выбирает цель не дальше 16 блоков (дальность слежения 40 только для уже взятой цели)
             targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, false, false,
-                    e -> isPrey(e) && e.distanceToSqr(this) < 16.0 * 16.0));
+                    e -> isPrey(e) && e.distanceToSqr(this) < 16.0 * 16.0 && !isSealedOff(e)));
         }
     }
 
@@ -297,7 +307,7 @@ public class Beetle extends PathfinderMob {
 
     @Override
     public void setTarget(@javax.annotation.Nullable LivingEntity target) {
-        if (target != null && isKiller() && !isPrey(target)) target = null; // креатив, наблюдатель, жуки и т. д. целью не бывают
+        if (target != null && isKiller() && (!isPrey(target) || isSealedOff(target))) target = null; // креатив, наблюдатель, жуки и т. д. целью не бывают
         super.setTarget(target);
     }
 
@@ -649,7 +659,7 @@ public class Beetle extends PathfinderMob {
 
         // край поверхности: обходим его кругом, брюхо поворачивается на боковую грань
         if (supportBox(pos.add(step), a) == null) {
-            if (supporter == null && onLoneBlock(a)) { // путь идёт по одному блоку: спрыгивает с него
+            if (supporter == null && !following() && onLoneBlock(a)) { // путь идёт по одному блоку: спрыгивает с него
                 Vec3 off = vec(a).scale(-0.2).add(heading.scale(0.12));
                 setDeltaMovement(off);
                 airborne = 10;
@@ -716,7 +726,7 @@ public class Beetle extends PathfinderMob {
                 wrapStart = tickCount;
                 wrapCount = 0;
             }
-            if (++wrapCount >= 6 && supporter == null) { // мечется между стеной и полом: отпрыгивает от стены и не ищет стены 20 секунд
+            if (++wrapCount >= 6 && supporter == null && !following()) { // мечется между стеной и полом: отпрыгивает от стены и не ищет стены 20 секунд
                 wrapCount = 0;
                 noWallUntil = tickCount + 400;
                 Vec3 off = vec(a).scale(-0.12).add(vec(blocked).scale(-0.12));
@@ -897,7 +907,7 @@ public class Beetle extends PathfinderMob {
             wrapStart = tickCount;
             wrapCount = 0;
         }
-        if (++wrapCount >= 4 && supporter == null) { // ходит кругами с грани на грань: спрыгивает в сторону дела
+        if (++wrapCount >= 4 && supporter == null && !following()) { // ходит кругами с грани на грань: спрыгивает в сторону дела
             wrapCount = 0;
             Vec3 toward = heading;
             LivingEntity t = getTarget();
@@ -1002,7 +1012,7 @@ public class Beetle extends PathfinderMob {
     /** Выбирает курс: убийца идёт на цель зигзагом; обычный жук занят делом (листва, дом, дерево) или бродит, останавливаясь отдохнуть. */
     private void steer(Vec3 center, Direction a) {
         Vec3 n = vec(a);
-        if (settling(a)) return; // после смены грани идёт прямо, пока не пройдёт полблока (предложение Синса)
+        if (settling(a) && !following()) return; // после смены грани идёт прямо, пока не пройдёт полблока (предложение Синса)
         if (fleeTicks > 0) {
             fleeTicks--;
             Vec3 away = fleeDir.subtract(n.scale(fleeDir.dot(n)));
@@ -1058,6 +1068,15 @@ public class Beetle extends PathfinderMob {
             Vec3 to = head.subtract(center);
             { // идёт по рассчитанному маршруту (на стене, потолке и полу), а не «напрямую» (иначе мечется между плоскостями)
                 Vec3 routed = route(center, a, BlockPos.containing(head)); // курс на голову цели
+                boolean failed = pathFailed;
+                pathFailed = false; // проверка замурованности — один раз на каждый неудачный расчёт маршрута
+                if (failed && isSealed(target)) { // цель замурована со всех сторон: меняет цель
+                    sealedTarget = target;
+                    sealedUntil = tickCount + 400;
+                    setTarget(null);
+                    lastTarget = null;
+                    return;
+                }
                 if (routed != null) {
                     desired = routed;
                     return;
@@ -1270,56 +1289,109 @@ public class Beetle extends PathfinderMob {
      * или цель уже рядом: тогда остаётся прежнее поведение.
      */
     private Vec3 route(Vec3 center, Direction a, BlockPos goalPos) {
-        Surf cur = new Surf(BlockPos.containing(center), a);
-        int index = path.indexOf(cur);
-        boolean stale = pathGoal == null || pathGoal.distManhattan(goalPos) > 2 || tickCount - pathTick > 100;
-        if (index >= 0 && index + 1 < path.size()) { // следующая грань пути стала недоступна (блок сломали, поставили): ищем путь заново
-            Surf step = path.get(index + 1);
-            if (!freeAt(step.cell()) || !supportAt(step.support())) {
-                stale = true;
-                pathTick = Math.min(pathTick, tickCount - 10);
+        boolean replan = pathGoal == null || pathGoal.distManhattan(goalPos) > 2 || wps.isEmpty();
+        if (!replan) {
+            // точки проходятся строго по порядку: следующая берётся, только когда жук дошёл до текущей (или уже перешёл на её грань дальше)
+            while (wpIndex < wps.size() && wpKind.get(wpIndex) != 2) {
+                Vec3 wp = wps.get(wpIndex);
+                double d2 = center.distanceToSqr(wp);
+                if (d2 < 0.04 || d2 < 0.25 && passed(center, wpIndex)) {
+                    wpIndex++;
+                    continue;
+                }
+                if (wpAttach.get(wpIndex) != a) { // грань сменилась раньше точки (угол обошёл чуть в стороне): берём точку на новой грани
+                    int skip = -1;
+                    for (int j = wpIndex + 1; j < Math.min(wps.size(), wpIndex + 3); j++) {
+                        if (wpKind.get(j) != 2 && wpAttach.get(j) == a) {
+                            skip = j;
+                            break;
+                        }
+                    }
+                    if (skip < 0) replan = true; // сошёл с маршрута на чужую грань
+                    else wpIndex = skip;
+                    if (skip >= 0) continue;
+                }
+                break;
             }
-        } else if (index >= 0 && !atGoal(cur, goalPos)) {
-            stale = true; // дошли до конца запасного пути, а цели нет: ищем дальше
+            if (!replan && wpIndex < wps.size() && wpKind.get(wpIndex) != 2) {
+                int owner = wpOwner.get(wpIndex);
+                if (owner + 1 < path.size()) { // грань пути стала недоступна (блок сломали или поставили): ищем путь заново
+                    Surf step = path.get(owner + 1);
+                    if (!freeAt(step.cell()) || !supportAt(step.support())) {
+                        replan = true;
+                        pathTick = Math.min(pathTick, tickCount - 10);
+                    }
+                }
+                if (center.distanceToSqr(wps.get(wpIndex)) > 3.0 * 3.0) replan = true; // унесло далеко от маршрута
+            }
+            if (!replan && (wpIndex >= wps.size() || wpKind.get(wpIndex) == 2)
+                    && (path.isEmpty() || !atGoal(path.get(path.size() - 1), goalPos) || center.distanceToSqr(Vec3.atCenterOf(goalPos)) > 3.0 * 3.0)) {
+                replan = true; // дошли до конца запасного пути, а цели нет (или ушли от неё): ищем дальше
+            }
         }
-        if ((index < 0 || stale) && tickCount - pathTick >= 10) {
+        if (replan && tickCount - pathTick >= 10) {
+            Surf cur = new Surf(BlockPos.containing(center), a);
             pathTick = tickCount;
             pathGoal = goalPos.immutable();
             path = supportAt(cur.support()) ? findPath(cur, goalPos) : List.of();
-            index = path.isEmpty() ? -1 : 0;
+            pathFailed = path.isEmpty() || !atGoal(path.get(path.size() - 1), goalPos);
             if (path.isEmpty()) pathTick = tickCount + 30; // пути нет: следующая попытка не раньше чем через 40 тиков
             buildWaypoints(goalPos);
+            wpIndex = 0;
             if (Config.debugBeetlePaths() && !level().isClientSide) sendPath(center);
+        } else if (replan) {
+            return null;
         }
-        if (index < 0 || index + 1 >= path.size()) return null;
-        Surf next = path.get(index + 1);
+        if (wpIndex >= wps.size() || wpKind.get(wpIndex) == 2) return null; // маршрут пройден: дальше прямо к цели
         Vec3 n = vec(a);
-        // ближайшая непройденная точка этого шага: угол блока на стыке граней, затем центр следующей клетки
-        Vec3 wp = null;
-        for (int i = 0; i < wps.size(); i++) {
-            if (wpOwner.get(i) != index) continue;
-            wp = wps.get(i);
-            if (center.distanceToSqr(wp) > 0.04) break;
+        Vec3 d = wps.get(wpIndex).subtract(center);
+        d = d.subtract(n.scale(d.dot(n)));
+        if (d.lengthSqr() < 1.0E-4) return null;
+        routeTick = tickCount;
+        return d.normalize();
+    }
+
+    /** Жук уже прошёл точку {@code i} вдоль отрезка от предыдущей точки (не кружит вокруг неё, если чуть промахнулся). */
+    private boolean passed(Vec3 center, int i) {
+        Vec3 from = i > 0 ? wps.get(i - 1) : position();
+        Vec3 seg = wps.get(i).subtract(from);
+        return seg.lengthSqr() > 1.0E-4 && center.subtract(wps.get(i)).dot(seg) > 0.0;
+    }
+
+    /** Жук сейчас идёт по маршруту. */
+    private boolean following() {
+        return tickCount - routeTick <= 2;
+    }
+
+    private boolean isSealedOff(LivingEntity e) {
+        return e == sealedTarget && tickCount < sealedUntil;
+    }
+
+    /**
+     * Цель замурована блоками со всех сторон: заливка по свободным клеткам от ног цели упирается в стены (не больше 64 клеток), и жука в
+     * этом пространстве нет. Считается только когда маршрут до цели не нашёлся.
+     */
+    private boolean isSealed(LivingEntity target) {
+        BlockPos startPos = target.blockPosition();
+        if (!freeAt(startPos)) startPos = BlockPos.containing(target.getEyePosition());
+        if (!freeAt(startPos)) return true;
+        BlockPos me = blockPosition();
+        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
+        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+        seen.add(startPos);
+        queue.add(startPos);
+        while (!queue.isEmpty()) {
+            BlockPos p = queue.poll();
+            if (p.equals(me)) return false;
+            for (Direction d : Direction.values()) {
+                BlockPos q = p.relative(d);
+                if (seen.contains(q) || !freeAt(q)) continue;
+                if (seen.size() >= 64) return false; // пространство большое: не замурована
+                seen.add(q);
+                queue.add(q);
+            }
         }
-        if (wp != null) {
-            Vec3 d = wp.subtract(center);
-            d = d.subtract(n.scale(d.dot(n)));
-            if (d.lengthSqr() > 1.0E-4) return d.normalize();
-        }
-        Vec3 t;
-        if (next.a() == a) {
-            t = Vec3.atLowerCornerOf(next.cell().subtract(cur.cell()));
-        } else if (next.cell().equals(cur.cell())) {
-            t = vec(next.a()); // переход на стену впереди
-        } else {
-            t = vec(next.a()).scale(-1.0); // огибаем край
-        }
-        if (t.lengthSqr() < 1.0E-6) return null;
-        t = t.normalize();
-        // небольшая поправка к середине клетки поперёк движения, чтобы не съезжать с узкой дорожки
-        Vec3 off = Vec3.atCenterOf(cur.cell()).subtract(center);
-        Vec3 side = off.subtract(n.scale(off.dot(n))).subtract(t.scale(off.dot(t)));
-        return t.add(side.scale(1.5)).normalize();
+        return true;
     }
 
     /** Центр жука, прижатого брюхом к опоре состояния {@code s}. */
@@ -1335,6 +1407,7 @@ public class Beetle extends PathfinderMob {
         wps = new ArrayList<>();
         wpKind = new ArrayList<>();
         wpOwner = new ArrayList<>();
+        wpAttach = new ArrayList<>();
         for (int i = 0; i + 1 < path.size(); i++) {
             Surf cur = path.get(i);
             Surf next = path.get(i + 1);
@@ -1345,15 +1418,18 @@ public class Beetle extends PathfinderMob {
                 wps.add(c.add(vec(t).scale(next.cell().equals(cur.cell()) ? 0.5 - HALF : 0.5 + HALF)));
                 wpKind.add(1);
                 wpOwner.add(i);
+                wpAttach.add(cur.a());
             }
             wps.add(bellyCenter(next));
             wpKind.add(0);
             wpOwner.add(i);
+            wpAttach.add(next.a());
         }
         if (!path.isEmpty()) {
             wps.add(Vec3.atCenterOf(goalPos));
             wpKind.add(2);
             wpOwner.add(path.size() - 1);
+            wpAttach.add(path.get(path.size() - 1).a());
         }
     }
 
