@@ -1054,9 +1054,10 @@ public class Beetle extends PathfinderMob {
             target = null;
         }
         if (target != null && target.isAlive()) {
-            Vec3 to = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0).subtract(center);
+            Vec3 head = target.getEyePosition();
+            Vec3 to = head.subtract(center);
             { // идёт по рассчитанному маршруту (на стене, потолке и полу), а не «напрямую» (иначе мечется между плоскостями)
-                Vec3 routed = route(center, a, target.getOnPos()); // сначала до блока, на котором стоит цель, дальше (маршрут кончился) — прямо к ней
+                Vec3 routed = route(center, a, BlockPos.containing(head)); // курс на голову цели
                 if (routed != null) {
                     desired = routed;
                     return;
@@ -1229,14 +1230,16 @@ public class Beetle extends PathfinderMob {
         open.add(new Entry(start, 0, start.cell().distManhattan(goal)));
         List<Surf> nb = new ArrayList<>(8);
         int expanded = 0;
+        Surf closest = start; // ближайшая к цели достижимая поверхность: если до самой цели пути нет, идём к ней
+        int closestH = start.cell().distManhattan(goal);
         while (!open.isEmpty() && expanded++ < 1500) {
             Entry e = open.poll();
             if (e.g() > best.getOrDefault(e.s(), Integer.MAX_VALUE)) continue;
-            if (atGoal(e.s(), goal)) {
-                List<Surf> result = new ArrayList<>();
-                for (Surf at = e.s(); at != null; at = from.get(at)) result.add(at);
-                Collections.reverse(result);
-                return result;
+            if (atGoal(e.s(), goal)) return unwind(from, e.s());
+            int h = e.s().cell().distManhattan(goal);
+            if (h < closestH) {
+                closestH = h;
+                closest = e.s();
             }
             nb.clear();
             addNeighbours(e.s(), nb);
@@ -1249,7 +1252,15 @@ public class Beetle extends PathfinderMob {
                 }
             }
         }
-        return List.of();
+        // нужная грань недоступна: другая подходящая — ближайшая к цели из достижимых (если она ближе, чем сам жук)
+        return closest.equals(start) ? List.of() : unwind(from, closest);
+    }
+
+    private static List<Surf> unwind(Map<Surf, Surf> from, Surf end) {
+        List<Surf> result = new ArrayList<>();
+        for (Surf at = end; at != null; at = from.get(at)) result.add(at);
+        Collections.reverse(result);
+        return result;
     }
 
     /**
@@ -1262,6 +1273,15 @@ public class Beetle extends PathfinderMob {
         Surf cur = new Surf(BlockPos.containing(center), a);
         int index = path.indexOf(cur);
         boolean stale = pathGoal == null || pathGoal.distManhattan(goalPos) > 2 || tickCount - pathTick > 100;
+        if (index >= 0 && index + 1 < path.size()) { // следующая грань пути стала недоступна (блок сломали, поставили): ищем путь заново
+            Surf step = path.get(index + 1);
+            if (!freeAt(step.cell()) || !supportAt(step.support())) {
+                stale = true;
+                pathTick = Math.min(pathTick, tickCount - 10);
+            }
+        } else if (index >= 0 && !atGoal(cur, goalPos)) {
+            stale = true; // дошли до конца запасного пути, а цели нет: ищем дальше
+        }
         if ((index < 0 || stale) && tickCount - pathTick >= 10) {
             pathTick = tickCount;
             pathGoal = goalPos.immutable();
