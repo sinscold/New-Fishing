@@ -1,7 +1,11 @@
 package com.sinscold.newfishing.entity;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.function.BiPredicate;
 
 import com.sinscold.newfishing.registry.ModEntities;
@@ -125,6 +129,10 @@ public class Beetle extends PathfinderMob {
     private BlockPos goal;
     private int taskTicks;
     private int planTimer;
+    /** Маршрут по поверхностям (см. {@link #route}): цепочка состояний «клетка + сторона опоры», цель маршрута и время расчёта. */
+    private List<Surf> path = new ArrayList<>();
+    private BlockPos pathGoal;
+    private int pathTick = -1000;
     private int wrapCount;
     private int wrapStart;
     private LivingEntity lastTarget;
@@ -1019,6 +1027,13 @@ public class Beetle extends PathfinderMob {
         }
         if (target != null && target.isAlive()) {
             Vec3 to = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0).subtract(center);
+            if (a != Direction.DOWN) { // на стене и потолке идёт по рассчитанному маршруту, а не «напрямую» (иначе мечется между плоскостями)
+                Vec3 routed = route(center, a, target.blockPosition());
+                if (routed != null) {
+                    desired = routed;
+                    return;
+                }
+            }
             Vec3 flat = to.subtract(n.scale(to.dot(n)));
             if (flat.lengthSqr() > 0.01) {
                 double swing = ((tickCount / 5) % 2 == 0 ? 1.0 : -1.0) * 0.8; // петляет: ±45°
@@ -1083,6 +1098,11 @@ public class Beetle extends PathfinderMob {
                 goal = null;
                 planTimer = 400;
             } else {
+                Vec3 routed = a != Direction.DOWN ? route(center, a, goal) : null;
+                if (routed != null) {
+                    desired = routed;
+                    return;
+                }
                 Vec3 flat = to.subtract(n.scale(to.dot(n)));
                 if (task == Task.TO_FOOD && flat.lengthSqr() < 0.09) { // добрался, а еды уже нет
                     task = Task.IDLE;
@@ -1119,6 +1139,124 @@ public class Beetle extends PathfinderMob {
             desired = wanted != null ? wanted : rotateAround(heading, n, (random.nextDouble() - 0.5) * 3.2);
             if (a.getAxis() != Direction.Axis.Y && desired.y < -0.3) desired = new Vec3(desired.x, -desired.y, desired.z).normalize(); // со стены вниз не спускается
         }
+    }
+
+    // ---------------------------------------------------------------- маршрут по поверхностям (несколько точек вместо «напрямую»)
+
+    /** Состояние жука для поиска пути: клетка воздуха, в которой лежит жук, и сторона, куда прижато брюхо (опора — соседний блок на этой стороне). */
+    private record Surf(BlockPos cell, Direction a) {
+        BlockPos support() {
+            return cell.relative(a);
+        }
+    }
+
+    private boolean solidAt(BlockPos p) {
+        return !level().getBlockState(p).getCollisionShape(level(), p).isEmpty();
+    }
+
+    /** В клетке жук поместится: загружена, пуста, без жидкости и огня. */
+    private boolean freeAt(BlockPos p) {
+        if (!level().hasChunkAt(p)) return false;
+        BlockState state = level().getBlockState(p);
+        return state.getCollisionShape(level(), p).isEmpty() && state.getFluidState().isEmpty() && !state.is(BlockTags.FIRE);
+    }
+
+    /** Опорой подходит твёрдый блок без магмы. */
+    private boolean supportAt(BlockPos p) {
+        return level().hasChunkAt(p) && solidAt(p) && !level().getBlockState(p).is(Blocks.MAGMA_BLOCK);
+    }
+
+    private void addNeighbours(Surf s, List<Surf> out) {
+        for (Direction t : Direction.values()) {
+            if (t.getAxis() == s.a().getAxis()) continue;
+            BlockPos next = s.cell().relative(t);
+            if (solidAt(next)) {
+                // стена впереди: переходим на неё (брюхо к стене), клетка та же
+                if (supportAt(next)) out.add(new Surf(s.cell(), t));
+            } else if (freeAt(next)) {
+                if (supportAt(next.relative(s.a()))) {
+                    out.add(new Surf(next, s.a())); // ровная поверхность дальше
+                } else {
+                    // край: огибаем его, брюхо поворачивается на боковую грань блока под нами
+                    BlockPos around = next.relative(s.a());
+                    if (freeAt(around)) out.add(new Surf(around, t.getOpposite()));
+                }
+            }
+        }
+    }
+
+    /** Нужно ли считать цель достигнутой в состоянии {@code s}: опора — сам блок цели или клетка жука рядом с ней. */
+    private static boolean atGoal(Surf s, BlockPos goal) {
+        if (s.support().equals(goal)) return true;
+        return Math.max(Math.abs(s.cell().getX() - goal.getX()), Math.max(Math.abs(s.cell().getY() - goal.getY()), Math.abs(s.cell().getZ() - goal.getZ()))) <= 1;
+    }
+
+    /** A* по состояниям поверхности: до 1500 раскрытых состояний. Пустой список — пути нет. */
+    private List<Surf> findPath(Surf start, BlockPos goal) {
+        record Entry(Surf s, int g, int f) {}
+        PriorityQueue<Entry> open = new PriorityQueue<>((x, y) -> Integer.compare(x.f(), y.f()));
+        Map<Surf, Surf> from = new HashMap<>();
+        Map<Surf, Integer> best = new HashMap<>();
+        best.put(start, 0);
+        open.add(new Entry(start, 0, start.cell().distManhattan(goal)));
+        List<Surf> nb = new ArrayList<>(8);
+        int expanded = 0;
+        while (!open.isEmpty() && expanded++ < 1500) {
+            Entry e = open.poll();
+            if (e.g() > best.getOrDefault(e.s(), Integer.MAX_VALUE)) continue;
+            if (atGoal(e.s(), goal)) {
+                List<Surf> result = new ArrayList<>();
+                for (Surf at = e.s(); at != null; at = from.get(at)) result.add(at);
+                Collections.reverse(result);
+                return result;
+            }
+            nb.clear();
+            addNeighbours(e.s(), nb);
+            for (Surf n : nb) {
+                int g = e.g() + 1;
+                if (g < best.getOrDefault(n, Integer.MAX_VALUE)) {
+                    best.put(n, g);
+                    from.put(n, e.s());
+                    open.add(new Entry(n, g, g + n.cell().distManhattan(goal)));
+                }
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * Курс к цели по маршруту из нескольких точек: жук на стене или потолке идёт по цепочке поверхностей (вверх по стволу, через край, по
+     * кроне), а не «напрямую» по текущей плоскости, где лучший курс в каждой плоскости свой и жук мечется (идея другого разработчика).
+     * Маршрут считается редко (не чаще раза в 10 тиков, при смене цели или раз в 5 секунд) и хранится. Возвращает null, если пути нет
+     * или цель уже рядом: тогда остаётся прежнее поведение.
+     */
+    private Vec3 route(Vec3 center, Direction a, BlockPos goalPos) {
+        Surf cur = new Surf(BlockPos.containing(center), a);
+        int index = path.indexOf(cur);
+        boolean stale = pathGoal == null || pathGoal.distManhattan(goalPos) > 2 || tickCount - pathTick > 100;
+        if ((index < 0 || stale) && tickCount - pathTick >= 10) {
+            pathTick = tickCount;
+            pathGoal = goalPos.immutable();
+            path = supportAt(cur.support()) ? findPath(cur, goalPos) : List.of();
+            index = path.isEmpty() ? -1 : 0;
+        }
+        if (index < 0 || index + 1 >= path.size()) return null;
+        Surf next = path.get(index + 1);
+        Vec3 n = vec(a);
+        Vec3 t;
+        if (next.a() == a) {
+            t = Vec3.atLowerCornerOf(next.cell().subtract(cur.cell()));
+        } else if (next.cell().equals(cur.cell())) {
+            t = vec(next.a()); // переход на стену впереди
+        } else {
+            t = vec(next.a()).scale(-1.0); // огибаем край
+        }
+        if (t.lengthSqr() < 1.0E-6) return null;
+        t = t.normalize();
+        // небольшая поправка к середине клетки поперёк движения, чтобы не съезжать с узкой дорожки
+        Vec3 off = Vec3.atCenterOf(cur.cell()).subtract(center);
+        Vec3 side = off.subtract(n.scale(off.dot(n))).subtract(t.scale(off.dot(t)));
+        return t.add(side.scale(1.5)).normalize();
     }
 
     /** Направление к ближайшей стене в пяти блоках по горизонтали (случайное из найденных) или null. */
