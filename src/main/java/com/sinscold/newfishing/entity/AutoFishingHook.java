@@ -119,7 +119,7 @@ public class AutoFishingHook extends Entity {
     /** Очки рыбалки и наживка из удочки (при забросе и при периодической проверке). Встроенная сумка даёт +1 очко. */
     private void readRod(ItemStack rod) {
         RodMods mods = RodMods.get(rod);
-        double score = FishingScore.score(null, rod, true);
+        double score = FishingScore.score(null, rod, true) + FishingScore.weatherPower(this.level(), this.blockPosition());
         this.lootLuck = FishingScore.lootLuck(score);
         this.waitFactor = FishingScore.waitFactor(score);
         this.baitWorks = FishingScore.baitWorks(mods.bait(), this.level());

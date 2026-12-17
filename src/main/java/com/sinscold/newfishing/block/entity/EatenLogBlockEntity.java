@@ -67,6 +67,11 @@ public class EatenLogBlockEntity extends BlockEntity {
         return true;
     }
 
+    /** В бревне сейчас сидит жук: другие жуки селятся в другое. */
+    public boolean isOccupied() {
+        return !inside.isEmpty();
+    }
+
     /** Бревно, созданное при генерации: в нём жил жук, поэтому при поломке выпадет жук. */
     public void markSeen() {
         beetleSeen = true;
@@ -101,7 +106,10 @@ public class EatenLogBlockEntity extends BlockEntity {
 
     private void spawn(ServerLevel server, CompoundTag tag) {
         Optional<Entity> created = EntityType.create(tag, server);
-        if (created.isPresent() && created.get() instanceof Beetle beetle) place(server, beetle);
+        if (created.isPresent() && created.get() instanceof Beetle beetle) {
+            place(server, beetle);
+            server.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.BEEHIVE_EXIT, net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 1.0F);
+        }
     }
 
     /** Ставит жука на свободную грань бревна (брюхом к бревну), а если бревна уже нет — на его место. */

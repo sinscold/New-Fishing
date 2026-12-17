@@ -161,6 +161,16 @@ public class Beetle extends PathfinderMob {
     private int wrapStart;
     private LivingEntity lastTarget;
     private int lastTargetSeen;
+    /** Путь по земле, как у чешуйницы и эндермита (ванильная навигация): по полу жук идёт по нему, по стенам и потолкам — по своему маршруту. */
+    private net.minecraft.world.level.pathfinder.Path groundPath;
+    private BlockPos groundGoal;
+    private int groundTick = -1000;
+    /** В этом тике жук идёт по земному пути; {@code groundNext} — следующая точка пути (ноги). */
+    private boolean groundMode;
+    private Vec3 groundNext;
+    /** Средняя дистанция до сородичей: идёт к ним, если дальше {@code MATE_FAR}, останавливается ближе {@code MATE_NEAR}. */
+    private static final double MATE_FAR = 7.0;
+    private static final double MATE_NEAR = 4.5;
     private BlockPos home;
     private int trips;
     private boolean fed;
@@ -708,6 +718,13 @@ public class Beetle extends PathfinderMob {
 
         // край поверхности: обходим его кругом, брюхо поворачивается на боковую грань
         if (supportBox(pos.add(step), a) == null) {
+            if (groundMode && a == Direction.DOWN && supporter == null && groundNext != null && groundNext.y < getY() - 0.5) {
+                // по земле путь идёт вниз: спрыгивает, как чешуйница, а не сползает по боковой грани
+                move(MoverType.SELF, step);
+                setDeltaMovement(step.x, 0.0, step.z);
+                fallTicks = 3;
+                return;
+            }
             if (tickCount - loneStart > 200) {
                 loneStart = tickCount;
                 loneTries = 0;
@@ -774,6 +791,13 @@ public class Beetle extends PathfinderMob {
                 worst = Math.abs(want);
                 blocked = Direction.fromAxisAndDirection(axis, want > 0 ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE);
             }
+        }
+        if (blocked != null && groundMode && a == Direction.DOWN && supporter == null && groundNext != null && groundNext.y > getY() + 0.5
+                && level().noCollision(this, getBoundingBox().move(0.0, 1.05, 0.0))) {
+            // по земле путь идёт на блок выше: запрыгивает, как чешуйница
+            setDeltaMovement(heading.x * 0.12, 0.42, heading.z * 0.12);
+            airborne = 10;
+            return;
         }
         if (blocked != null) {
             if (tickCount - wrapStart > 120) {
@@ -1066,6 +1090,7 @@ public class Beetle extends PathfinderMob {
     /** Выбирает курс: убийца идёт на цель зигзагом; обычный жук занят делом (листва, дом, дерево) или бродит, останавливаясь отдохнуть. */
     private void steer(Vec3 center, Direction a) {
         Vec3 n = vec(a);
+        groundMode = false;
         if (settling(a) && !following()) return; // после смены грани идёт прямо, пока не пройдёт полблока (предложение Синса)
         if (fleeTicks > 0) {
             fleeTicks--;
@@ -1125,6 +1150,11 @@ public class Beetle extends PathfinderMob {
         if (target != null && target.isAlive()) {
             Vec3 head = target.getEyePosition();
             Vec3 to = head.subtract(center);
+            Vec3 ground = groundRoute(center, a, target.blockPosition());
+            if (ground != null) { // по земле — как чешуйница: ванильный путь
+                desired = ground;
+                return;
+            }
             { // идёт по рассчитанному маршруту (на стене, потолке и полу), а не «напрямую» (иначе мечется между плоскостями)
                 Vec3 routed = route(center, a, BlockPos.containing(head)); // курс на голову цели
                 boolean failed = pathFailed;
@@ -1163,7 +1193,7 @@ public class Beetle extends PathfinderMob {
                 return;
             }
         }
-        if (task == Task.TO_MATE && goal != null && (center.distanceToSqr(Vec3.atCenterOf(goal)) < 9.0 || taskTicks > 300)) {
+        if (task == Task.TO_MATE && goal != null && (center.distanceToSqr(Vec3.atCenterOf(goal)) < MATE_NEAR * MATE_NEAR || taskTicks > 300)) {
             task = Task.IDLE;
             goal = null;
             planTimer = 20;
@@ -1205,6 +1235,11 @@ public class Beetle extends PathfinderMob {
                 goal = null;
                 planTimer = 400;
             } else {
+                Vec3 ground = task == Task.TO_MATE || !isLogLike(goal) ? groundRoute(center, a, goal) : null;
+                if (ground != null) { // по земле — как чешуйница: ванильный путь, лазанье только у самой цели
+                    desired = ground;
+                    return;
+                }
                 Vec3 routed = route(center, a, goal);
                 boolean failedGoal = pathFailed;
                 pathFailed = false;
@@ -1663,7 +1698,7 @@ public class Beetle extends PathfinderMob {
                     around = mate.blockPosition();
                 }
             }
-            if (bestMate != Double.MAX_VALUE && bestMate > 16.0) {
+            if (bestMate != Double.MAX_VALUE && bestMate > MATE_FAR * MATE_FAR) {
                 startTask(Task.TO_MATE, around);
                 planTimer = 60;
                 return;
@@ -1700,14 +1735,102 @@ public class Beetle extends PathfinderMob {
             }
         }
         if (home == null) {
+            // без дома: сначала свободное выеденное бревно рядом (поселиться), иначе своё строит из обычного
+            BlockPos free = findFreeLog();
+            if (free != null) {
+                home = free;
+                trips = 0;
+                startTask(Task.TO_HOME, free);
+                return;
+            }
             BlockPos tree = findNearest(blockPosition(), 12, 3, 8, (p, s) -> EatenLogs.isNaturalLog(s) && !p.equals(failed) && logHeight(p) >= MIN_LOG_HEIGHT);
-            if (tree != null) startTask(Task.TO_TREE, tree);
+            if (tree != null) {
+                startTask(Task.TO_TREE, tree);
+                return;
+            }
         } else if (fed) {
             startTask(Task.TO_HOME, home);
+            return;
         } else {
             BlockPos leaf = findNearest(home, 7, 3, 7, (p, s) -> isLeaf(s));
-            if (leaf != null) startTask(Task.TO_LEAVES, leaf);
+            if (leaf != null) {
+                startTask(Task.TO_LEAVES, leaf);
+                return;
+            }
         }
+        if (fed) return; // сытый стремится только домой (или строить дом)
+        // делать нечего: держится на средней дистанции от сородичей
+        Beetle mate = null;
+        double bestMate = Double.MAX_VALUE;
+        for (Beetle b : level().getEntitiesOfClass(Beetle.class, getBoundingBox().inflate(16.0), b -> b != this && !b.isKiller() && b.isAlive())) {
+            double d = b.distanceToSqr(this);
+            if (d < bestMate) {
+                bestMate = d;
+                mate = b;
+            }
+        }
+        if (mate != null && bestMate > MATE_FAR * MATE_FAR) {
+            startTask(Task.TO_MATE, mate.blockPosition());
+            planTimer = 60;
+        }
+    }
+
+    /** Выеденное бревно рядом, в котором сейчас никто не сидит (поселиться в нём вместо постройки своего). */
+    private BlockPos findFreeLog() {
+        return findNearest(blockPosition(), 12, 3, 8, (p, s) -> s.getBlock() instanceof com.sinscold.newfishing.block.EatenLogBlock
+                && level().getBlockEntity(p) instanceof EatenLogBlockEntity log && !log.isOccupied() && !p.equals(home));
+    }
+
+    private boolean isLogLike(BlockPos p) {
+        if (p == null) return false;
+        BlockState st = level().getBlockState(p);
+        return st.is(BlockTags.LOGS) || st.is(BlockTags.LEAVES); // на деревьях: только лазанье
+    }
+
+    /**
+     * Путь по земле, как у чешуйницы и эндермита: ванильная навигация (обходит препятствия, запрыгивает на блок, спрыгивает вниз).
+     * Работает, только пока жук на полу и цель достижима по земле; у самой цели (2 блока) и для целей на деревьях и стенах — null,
+     * тогда жук идёт своим маршрутом по граням (лазанье).
+     */
+    private Vec3 groundRoute(Vec3 center, Direction a, BlockPos goalPos) {
+        if (a != Direction.DOWN || supportEntity != null || host != null || goalPos == null) {
+            groundPath = null;
+            return null;
+        }
+        double gdx = goalPos.getX() + 0.5 - getX();
+        double gdz = goalPos.getZ() + 0.5 - getZ();
+        if (gdx * gdx + gdz * gdz < 4.0 && Math.abs(goalPos.getY() - getY()) < 2.5) { // рядом с целью: дальше свой маршрут
+            groundPath = null;
+            return null;
+        }
+        boolean stale = groundPath == null || groundGoal == null || groundGoal.distManhattan(goalPos) > 2 || groundPath.isDone();
+        if (stale && tickCount - groundTick >= 20) { // пересчёт не чаще раза в секунду
+            groundTick = tickCount;
+            groundGoal = goalPos.immutable();
+            groundPath = getNavigation().createPath(goalPos, 1);
+            if (groundPath != null && !groundPath.canReach()) groundPath = null; // по земле не дойти: лазанье
+        } else if (stale) {
+            groundPath = null;
+        }
+        if (groundPath == null) return null;
+        while (!groundPath.isDone()) {
+            BlockPos node = groundPath.getNextNodePos();
+            double dx = node.getX() + 0.5 - getX();
+            double dz = node.getZ() + 0.5 - getZ();
+            if (dx * dx + dz * dz < 0.09 && Math.abs(node.getY() - getY()) < 1.0) groundPath.advance();
+            else break;
+        }
+        if (groundPath.isDone()) {
+            groundPath = null;
+            return null;
+        }
+        BlockPos node = groundPath.getNextNodePos();
+        groundNext = new Vec3(node.getX() + 0.5, node.getY(), node.getZ() + 0.5);
+        Vec3 d = new Vec3(groundNext.x - getX(), 0.0, groundNext.z - getZ());
+        if (d.lengthSqr() < 1.0E-4) return null;
+        groundMode = true;
+        routeTick = tickCount; // идёт по маршруту: спрыгивания «от кругов» не действуют
+        return d.normalize();
     }
 
     /** Ближайший к жуку блок по условию в коробке вокруг точки (раз в несколько секунд, поэтому дёшево). */
@@ -1754,12 +1877,25 @@ public class Beetle extends PathfinderMob {
         planTimer = 40;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
         if (done == Task.TO_HOME) {
+            if (home != null && server.getBlockEntity(home) instanceof EatenLogBlockEntity log && log.isOccupied()) {
+                // своё бревно занято другим жуком: селится в другое свободное, иначе строит новое
+                BlockPos other = findFreeLog();
+                home = other;
+                trips = 0;
+                if (other != null) startTask(Task.TO_HOME, other);
+                else planTimer = 1;
+                if (other == null) goal = null;
+                return;
+            }
             if (home != null && server.getBlockEntity(home) instanceof EatenLogBlockEntity log) {
                 trips++;
                 boolean lay = trips >= 3;
                 if (lay) trips = 0; // третий заход: откладывает личинку
                 fed = false;
-                if (log.enter(this, lay)) discard();
+                if (log.enter(this, lay)) {
+                    server.playSound(null, home, SoundEvents.BEEHIVE_ENTER, SoundSource.NEUTRAL, 1.0F, 1.0F);
+                    discard();
+                }
             } else {
                 abandonHome();
             }
@@ -1783,6 +1919,7 @@ public class Beetle extends PathfinderMob {
         if (level() instanceof net.minecraft.server.level.ServerLevel server) {
             server.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, eaten), getX(), getY() + 0.15, getZ(), 5, 0.1, 0.05, 0.1, 0.03);
         }
+        sparkle();
         task = Task.IDLE;
         goal = null;
         restTimer = 30;
@@ -1844,6 +1981,7 @@ public class Beetle extends PathfinderMob {
             task = Task.IDLE;
             goal = null;
             fullUntil = level().getGameTime() + 1200; // наелся мёда
+            sparkle();
         }
     }
 
@@ -1856,12 +1994,27 @@ public class Beetle extends PathfinderMob {
         home = log;
         trips = 0;
         fed = false;
-        if (server.getBlockEntity(log) instanceof EatenLogBlockEntity be && be.enter(this, false)) discard();
+        if (server.getBlockEntity(log) instanceof EatenLogBlockEntity be && be.enter(this, false)) {
+            server.playSound(null, log, SoundEvents.BEEHIVE_ENTER, SoundSource.NEUTRAL, 1.0F, 1.0F);
+            discard();
+        }
     }
 
     private void finishEating() {
         fed = true;
-        if (home != null) startTask(Task.TO_HOME, home);
-        else task = Task.IDLE;
+        sparkle();
+        if (home != null) {
+            startTask(Task.TO_HOME, home);
+        } else { // сытый без дома: сразу ищет, где поселиться (или строит бревно)
+            task = Task.IDLE;
+            planTimer = 1;
+        }
+    }
+
+    /** Частицы после еды: зелёные искры, как у довольного крестьянина. */
+    private void sparkle() {
+        if (level() instanceof net.minecraft.server.level.ServerLevel server) {
+            server.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 0.3, getZ(), 5, 0.2, 0.15, 0.2, 0.0);
+        }
     }
 }

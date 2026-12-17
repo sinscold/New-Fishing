@@ -105,7 +105,26 @@ public final class FishingScore {
         double score = partsPower(rod) + enchantPower(rod);
         if (baitBag) score += 1.0;
         if (player != null && player.hasEffect(MobEffects.LUCK)) score += 1.0;
+        if (player != null) score += weatherPower(player.level(), player.blockPosition());
         return score;
+    }
+
+    /**
+     * Погода и время суток: дождь +1, гроза −1 (гром пугает рыбу), снегопад и места без осадков — без изменений;
+     * утро +1, день 0, вечер +1, ночь −1 (в измерениях без смены дня и ночи время не действует).
+     */
+    public static double weatherPower(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        double power = 0.0;
+        if (level.isRaining() && level.getBiome(pos).value().getPrecipitationAt(pos) == net.minecraft.world.level.biome.Biome.Precipitation.RAIN) {
+            power += level.isThundering() ? -1.0 : 1.0;
+        }
+        if (level.dimensionType().hasSkyLight() && !level.dimensionType().hasFixedTime()) {
+            long t = level.getDayTime() % 24000L;
+            if (t >= 23000L || t < 3000L) power += 1.0;       // утро
+            else if (t >= 13500L) power -= 1.0;              // ночь
+            else if (t >= 11000L) power += 1.0;              // вечер
+        }
+        return power;
     }
 
     /** Число для подсказки: целое без дробной части, иначе с одним знаком после запятой. */
