@@ -1091,6 +1091,17 @@ public class Beetle extends PathfinderMob {
     private void steer(Vec3 center, Direction a) {
         Vec3 n = vec(a);
         groundMode = false;
+        if (tickCount % 10 == 0 && task != Task.IDLE && goal != null && !goalStillValid()) {
+            // цель дела исчезла или поменялась (песок заняли, листву сломали, еду подобрали…): бросаем её и сразу ищем новую
+            task = Task.IDLE;
+            goal = null;
+            groundPath = null;
+            wps.clear();
+            path = new ArrayList<>();
+            pathGoal = null;
+            planTimer = 1;
+            return;
+        }
         if (settling(a) && !following()) return; // после смены грани идёт прямо, пока не пройдёт полблока (предложение Синса)
         if (fleeTicks > 0) {
             fleeTicks--;
@@ -1604,7 +1615,10 @@ public class Beetle extends PathfinderMob {
     private void burrow() {
         BlockPos below = supportPos(attach());
         BlockState state = level().getBlockState(below);
-        if (!isSand(state) || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
+        if (!isSand(state) || !(level() instanceof net.minecraft.server.level.ServerLevel server)) {
+            planTimer = 1; // песок уже заняли: сразу ищет другой
+            return;
+        }
         server.setBlock(below, (state.is(Blocks.RED_SAND) ? ModBlocks.BURIED_BEETLE_RED_SAND : ModBlocks.BURIED_BEETLE_SAND).get().defaultBlockState(), 3);
         com.sinscold.newfishing.block.BuriedBeetleSandBlock.burst(server, below);
         discard();
@@ -1773,6 +1787,26 @@ public class Beetle extends PathfinderMob {
             startTask(Task.TO_MATE, mate.blockPosition());
             planTimer = 60;
         }
+    }
+
+    /**
+     * Цель дела всё ещё годится (проверяется раз в 10 тиков): песок не занят другим жуком и над ним свободно, листва и бревно на месте,
+     * в сундуке осталась еда, в улье мёд, еда ещё лежит. Для уже начатых дел (едят, строят, роют, разоряют) — всегда да.
+     */
+    private boolean goalStillValid() {
+        if (!level().isLoaded(goal)) return true;
+        BlockState st = level().getBlockState(goal);
+        return switch (task) {
+            case TO_SAND -> isSand(st) && !solidAt(goal.above());
+            case TO_LEAVES -> isLeaf(st);
+            case TO_TREE -> EatenLogs.isNaturalLog(st);
+            case TO_HOME -> level().getBlockEntity(goal) instanceof EatenLogBlockEntity;
+            case TO_CHEST -> level().getBlockEntity(goal) instanceof ChestBlockEntity c && hasFood(c);
+            case TO_HIVE -> st.is(BlockTags.BEEHIVES) && st.hasProperty(BeehiveBlock.HONEY_LEVEL) && st.getValue(BeehiveBlock.HONEY_LEVEL) > 0;
+            case TO_FOOD -> !level().getEntitiesOfClass(ItemEntity.class, new AABB(goal).inflate(1.5), e -> isFood(e.getItem())).isEmpty();
+            case TO_MATE -> !level().getEntitiesOfClass(Beetle.class, new AABB(goal).inflate(2.0), b -> b != this && b.isAlive() && b.isKiller() == isKiller()).isEmpty(); // сородич ушёл: ищем, где он теперь
+            default -> true;
+        };
     }
 
     /** Выеденное бревно рядом, в котором сейчас никто не сидит (поселиться в нём вместо постройки своего). */
