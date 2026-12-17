@@ -115,6 +115,10 @@ public class CapturedMobItemRenderer extends BlockEntityWithoutLevelRenderer {
             poseStack.translate(0.5F, 0.5F - height * scale / 2.0F, z);
             poseStack.scale(scale, scale, scale);
             if (lying) poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90.0F));
+            if (entity instanceof com.sinscold.newfishing.entity.Beetle beetle) { // модель жука смотрит по своему курсу: ставим его туда же, куда смотрят ванильные мобы (+Z)
+                beetle.fwd = new net.minecraft.world.phys.Vec3(0.0, 0.0, 1.0);
+                beetle.fwdO = beetle.fwd;
+            }
             dispatcher.render(entity, 0.0, 0.0, 0.0, 0.0F, 1.0F, poseStack, buffer, light);
         } catch (RuntimeException e) {
             CACHE.remove(data.toString());

@@ -150,6 +150,10 @@ public final class CapturedMobSprites {
             dispatcher.setRenderShadow(false);
             dispatcher.setRenderHitBoxes(false);
             MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+            if (entity instanceof com.sinscold.newfishing.entity.Beetle beetle) { // модель жука смотрит по своему курсу: ставим его туда же, куда смотрят ванильные мобы (+Z)
+                beetle.fwd = new net.minecraft.world.phys.Vec3(0.0, 0.0, 1.0);
+                beetle.fwdO = beetle.fwd;
+            }
             dispatcher.render(entity, 0.0, 0.0, 0.0, 0.0F, 1.0F, pose, buffers, 15728880);
             buffers.endBatch();
 

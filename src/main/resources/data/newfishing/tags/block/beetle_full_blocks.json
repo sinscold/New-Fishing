@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:hopper",
+    "#minecraft:cauldrons",
+    "minecraft:composter",
+    "minecraft:lectern",
+    "#minecraft:anvil"
+  ]
+}

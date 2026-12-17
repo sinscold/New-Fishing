@@ -41,6 +41,10 @@ public final class ModTags {
     /** Зажигалки для сигарет (в левой руке): огниво. */
     public static final TagKey<Item> LIGHTERS = item("lighters");
 
+    /** Блоки сложной формы (воронка, котёл, компостер, кафедра, наковальня), по которым жуки ползают, как по целому кубу. */
+    public static final TagKey<net.minecraft.world.level.block.Block> BEETLE_FULL_BLOCKS = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "beetle_full_blocks"));
+
     private static TagKey<Item> item(String name) {
         return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, name));
     }

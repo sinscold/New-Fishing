@@ -42,7 +42,7 @@ public final class CapturedMobs {
             EntityType.COD, EntityType.SALMON, EntityType.PUFFERFISH, EntityType.TROPICAL_FISH));
 
     /** Ключи внешности: сохраняются и у мобов без данных. */
-    private static final String[] APPEARANCE = {"Variant", "variant", "CatType", "Color", "Type", "Size", "IsBaby", "VillagerData", "BucketVariantTag"};
+    private static final String[] APPEARANCE = {"Variant", "variant", "CatType", "Color", "Type", "Size", "IsBaby", "VillagerData", "BucketVariantTag", "RabbitType", "MainGene", "HiddenGene"};
     /** Ключи, которые не нужны при выпуске (положение, движение, таймеры). */
     private static final String[] VOLATILE = {"UUID", "Pos", "Motion", "Rotation", "Air", "FallDistance", "Fire", "OnGround", "PortalCooldown",
             "Passengers", "Leash", "leash", "HurtTime", "HurtByTimestamp", "DeathTime", "FallFlying", "TicksFrozen", "HasVisualFire", "Pose"};

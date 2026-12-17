@@ -246,14 +246,29 @@ public class Beetle extends PathfinderMob {
         return false;
     }
 
+    private int loneTries;
+    private int loneStart;
+
+    /**
+     * Сколько попыток пересечь грань даётся перед спрыгиванием: чем меньше грань опоры (в плоскости ползания), тем больше попыток
+     * ({@code base} у целого блока, до 4×{@code base} у столба забора и тоньше).
+     */
+    private static int tries(AABB support, Direction a, int base) {
+        if (support == null) return base;
+        double w = a.getAxis() == Direction.Axis.X ? support.getYsize() : support.getXsize();
+        double h = a.getAxis() == Direction.Axis.Z ? support.getYsize() : support.getZsize();
+        double size = Math.max(0.0625, Math.min(w, h));
+        return Mth.clamp((int) Math.ceil(base / size), base, base * 4);
+    }
+
     /** Блок-опора одинокий: рядом с ним в плоскости ползания нет других твёрдых блоков. */
     private boolean onLoneBlock(Direction a) {
         BlockPos base = supportPos(a);
-        if (level().getBlockState(base).getCollisionShape(level(), base).isEmpty()) return false;
+        if (level().getBlockState(base).getCollisionShape(level(), base, net.minecraft.world.phys.shapes.CollisionContext.of(this)).isEmpty()) return false;
         for (Direction d : Direction.values()) {
             if (d.getAxis() == a.getAxis()) continue;
             BlockPos n = base.relative(d);
-            if (!level().getBlockState(n).getCollisionShape(level(), n).isEmpty()) return false;
+            if (!level().getBlockState(n).getCollisionShape(level(), n, net.minecraft.world.phys.shapes.CollisionContext.of(this)).isEmpty()) return false;
         }
         return true;
     }
@@ -265,9 +280,10 @@ public class Beetle extends PathfinderMob {
         return !target.isInWater() && !target.isInLava();
     }
 
-    /** Еда жуков-убийц: кожа, любое мясо и гнилая плоть. */
+    /** Еда жуков-убийц: кожа, кроличья шкурка и лапка, любое мясо и гнилая плоть. */
     public static boolean isFood(ItemStack stack) {
-        return !stack.isEmpty() && (stack.is(Items.LEATHER) || stack.is(Items.ROTTEN_FLESH) || stack.is(ItemTags.MEAT));
+        return !stack.isEmpty() && (stack.is(Items.LEATHER) || stack.is(Items.RABBIT_HIDE) || stack.is(Items.RABBIT_FOOT) || stack.is(Items.ROTTEN_FLESH)
+                || stack.is(ItemTags.MEAT));
     }
 
     private static boolean hasFood(Container container) {
@@ -310,7 +326,31 @@ public class Beetle extends PathfinderMob {
     @Override
     public void setTarget(@javax.annotation.Nullable LivingEntity target) {
         if (target != null && isKiller() && (!isPrey(target) || isSealedOff(target))) target = null; // креатив, наблюдатель, жуки и т. д. целью не бывают
+        LivingEntity old = getTarget();
         super.setTarget(target);
+        if (target != null && target != old && isKiller() && !alerting && !level().isClientSide) { // стая: сородичи рядом нападают вместе
+            alerting = true;
+            try {
+                for (Beetle mate : level().getEntitiesOfClass(Beetle.class, getBoundingBox().inflate(16.0), b -> b != this && b.isKiller() && b.isAlive())) {
+                    if (mate.getTarget() == null && !mate.foodTask()) mate.setTarget(target);
+                }
+            } finally {
+                alerting = false;
+            }
+        }
+    }
+
+    private static boolean alerting;
+    private int foodCheck;
+
+    /** Жук-убийца занят едой или мёдом: это важнее цели (приоритеты: еда и мёд → убить → закопаться). */
+    private boolean foodTask() {
+        return isKiller() && (task == Task.TO_FOOD || task == Task.TO_CHEST || task == Task.TO_HIVE || task == Task.RAIDING);
+    }
+
+    /** Сколько не выбирать цель, до которой не дойти: рядом (4 блока) — полминуты, дальше — 3 секунды (может стать доступной с другого места). */
+    private int retryDelay(Vec3 where) {
+        return position().distanceToSqr(where) <= 4.0 * 4.0 ? 600 : 60;
     }
 
     @Override
@@ -661,7 +701,12 @@ public class Beetle extends PathfinderMob {
 
         // край поверхности: обходим его кругом, брюхо поворачивается на боковую грань
         if (supportBox(pos.add(step), a) == null) {
-            if (supporter == null && !following() && onLoneBlock(a)) { // путь идёт по одному блоку: спрыгивает с него
+            if (tickCount - loneStart > 200) {
+                loneStart = tickCount;
+                loneTries = 0;
+            }
+            if (supporter == null && !following() && onLoneBlock(a) && ++loneTries >= tries(support, a, 2)) { // путь идёт по одному блоку: после нескольких попыток спрыгивает
+                loneTries = 0;
                 Vec3 off = vec(a).scale(-0.2).add(heading.scale(0.12));
                 setDeltaMovement(off);
                 airborne = 10;
@@ -728,7 +773,7 @@ public class Beetle extends PathfinderMob {
                 wrapStart = tickCount;
                 wrapCount = 0;
             }
-            if (++wrapCount >= 6 && supporter == null && !following()) { // мечется между стеной и полом: отпрыгивает от стены и не ищет стены 20 секунд
+            if (++wrapCount >= tries(support, a, 6) && supporter == null && !following()) { // мечется между стеной и полом: отпрыгивает от стены и не ищет стены 20 секунд
                 wrapCount = 0;
                 noWallUntil = tickCount + 400;
                 Vec3 off = vec(a).scale(-0.12).add(vec(blocked).scale(-0.12));
@@ -909,7 +954,7 @@ public class Beetle extends PathfinderMob {
             wrapStart = tickCount;
             wrapCount = 0;
         }
-        if (++wrapCount >= 4 && supporter == null && !following()) { // ходит кругами с грани на грань: спрыгивает в сторону дела
+        if (++wrapCount >= tries(support, a, 4) && supporter == null && !following()) { // ходит кругами с грани на грань: спрыгивает в сторону дела
             wrapCount = 0;
             Vec3 toward = heading;
             LivingEntity t = getTarget();
@@ -1044,6 +1089,11 @@ public class Beetle extends PathfinderMob {
             lastTarget = null;
             target = null;
         }
+        if (target != null && isKiller() && task == Task.IDLE && --foodCheck <= 0) { // и с целью раз в 2 секунды смотрит, нет ли еды или мёда
+            foodCheck = 40;
+            planFood();
+        }
+        if (foodTask()) target = null; // еда и мёд важнее цели: цель не сбрасывается, но жук сначала идёт есть
         if (jumpCooldown > 0) jumpCooldown--;
         if (target != null && isKiller() && a == Direction.DOWN && jumpCooldown <= 0 && airborne <= 0) {
             double up = target.getY() - getY();
@@ -1074,7 +1124,7 @@ public class Beetle extends PathfinderMob {
                 pathFailed = false; // проверка замурованности — один раз на каждый неудачный расчёт маршрута
                 if (failed && isSealed(target)) { // цель замурована со всех сторон: меняет цель
                     sealedTarget = target;
-                    sealedUntil = tickCount + 400;
+                    sealedUntil = tickCount + retryDelay(target.position());
                     setTarget(null);
                     lastTarget = null;
                     return;
@@ -1211,14 +1261,14 @@ public class Beetle extends PathfinderMob {
     }
 
     private boolean solidAt(BlockPos p) {
-        return !level().getBlockState(p).getCollisionShape(level(), p).isEmpty();
+        return !level().getBlockState(p).getCollisionShape(level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(this)).isEmpty();
     }
 
     /** В клетке жук поместится: загружена, пуста, без жидкости и огня. */
     private boolean freeAt(BlockPos p) {
         if (!level().hasChunkAt(p)) return false;
         BlockState state = level().getBlockState(p);
-        return state.getCollisionShape(level(), p).isEmpty() && state.getFluidState().isEmpty() && !state.is(BlockTags.FIRE);
+        return state.getCollisionShape(level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(this)).isEmpty() && state.getFluidState().isEmpty() && !state.is(BlockTags.FIRE);
     }
 
     /** Опорой подходит твёрдый блок без магмы. */
@@ -1491,7 +1541,7 @@ public class Beetle extends PathfinderMob {
         for (Direction d : Direction.Plane.HORIZONTAL) {
             for (int i = 1; i <= 5; i++) {
                 BlockPos p = base.relative(d, i);
-                if (!level().getBlockState(p).getCollisionShape(level(), p).isEmpty()) {
+                if (!level().getBlockState(p).getCollisionShape(level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(this)).isEmpty()) {
                     found.add(vec(d));
                     break;
                 }
@@ -1548,39 +1598,56 @@ public class Beetle extends PathfinderMob {
     }
 
     /** Раз в 5–10 секунд (пока жук свободен): без дома ищет дерево, с домом и голодный — листву, сытый — идёт домой; убийца без цели ищет песок. */
+    /** Еда для жука-убийцы: предметы на земле, сундук с едой (пока не сыт), улей с мёдом. Нашлась — задача начата. */
+    private boolean planFood() {
+        if (level().getGameTime() < fullUntil) return false;
+        List<ItemEntity> items = level().getEntitiesOfClass(ItemEntity.class, getBoundingBox().inflate(12.0, 4.0, 12.0), e -> isFood(e.getItem()));
+        if (!items.isEmpty()) {
+            ItemEntity nearestItem = items.get(0);
+            for (ItemEntity e : items) {
+                if (e.distanceToSqr(this) < nearestItem.distanceToSqr(this)) nearestItem = e;
+            }
+            startTask(Task.TO_FOOD, nearestItem.blockPosition());
+            return true;
+        }
+        BlockPos chest = findNearest(blockPosition(), 12, 4, 4, (p, st) -> (st.is(Blocks.CHEST) || st.is(Blocks.TRAPPED_CHEST))
+                && level().getBlockEntity(p) instanceof ChestBlockEntity c && hasFood(c));
+        if (chest != null) {
+            startTask(Task.TO_CHEST, chest);
+            return true;
+        }
+        BlockPos hive = findNearest(blockPosition(), 16, 6, 6, (p, st) -> st.is(BlockTags.BEEHIVES) && st.hasProperty(BeehiveBlock.HONEY_LEVEL)
+                && st.getValue(BeehiveBlock.HONEY_LEVEL) > 0);
+        if (hive != null) {
+            startTask(Task.TO_HIVE, hive);
+            return true;
+        }
+        return false;
+    }
+
+    /** Песок, рядом с которым (или на котором) растёт кактус или мёртвый куст: туда жуки-убийцы закапываются охотнее всего. */
+    private boolean sandByPlant(BlockPos p, BlockState st) {
+        if (!isSand(st)) return false;
+        BlockState above = level().getBlockState(p.above());
+        if (above.is(Blocks.DEAD_BUSH)) return true;
+        if (!above.isAir()) return false;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockState plant = level().getBlockState(p.relative(d).above());
+            if (plant.is(Blocks.CACTUS) || plant.is(Blocks.DEAD_BUSH)) return true;
+        }
+        return false;
+    }
+
     private void plan() {
         planTimer = 100 + random.nextInt(100);
         if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
         if (isKiller()) {
-            if (getTarget() != null) return;
-            if (onSand()) {
+            if (planFood()) return; // приоритет 1: еда и мёд
+            if (getTarget() != null) return; // приоритет 2: цель
+            if (onSand()) { // приоритет 3: закопаться
                 task = Task.BURROWING;
                 restTimer = 20 + random.nextInt(40);
                 return;
-            }
-            // еда: предметы на земле, потом сундук с едой (пока не сыт), потом (с шансом) улей
-            boolean hungry = level().getGameTime() >= fullUntil;
-            List<ItemEntity> items = !hungry ? List.of() : level().getEntitiesOfClass(ItemEntity.class, getBoundingBox().inflate(12.0, 4.0, 12.0), e -> isFood(e.getItem()));
-            if (!items.isEmpty()) {
-                ItemEntity nearestItem = items.get(0);
-                for (ItemEntity e : items) {
-                    if (e.distanceToSqr(this) < nearestItem.distanceToSqr(this)) nearestItem = e;
-                }
-                startTask(Task.TO_FOOD, nearestItem.blockPosition());
-                return;
-            }
-            BlockPos chest = !hungry ? null : findNearest(blockPosition(), 12, 4, 4, (p, st) -> (st.is(Blocks.CHEST) || st.is(Blocks.TRAPPED_CHEST))
-                    && level().getBlockEntity(p) instanceof ChestBlockEntity c && hasFood(c));
-            if (chest != null) {
-                startTask(Task.TO_CHEST, chest);
-                return;
-            }
-            if (random.nextFloat() < 0.5F) {
-                BlockPos hive = findNearest(blockPosition(), 16, 6, 6, (p, st) -> st.is(BlockTags.BEEHIVES) && st.hasProperty(BeehiveBlock.HONEY_LEVEL));
-                if (hive != null) {
-                    startTask(Task.TO_HIVE, hive);
-                    return;
-                }
             }
             // без цели жуки-убийцы держатся вместе: идут к ближайшему сородичу, потом ищут песок рядом с ним, под мёртвым кустом им нравится больше
             BlockPos around = blockPosition();
@@ -1600,7 +1667,7 @@ public class Beetle extends PathfinderMob {
             // закопавшихся сородичей (песок с жуком) тоже считаем: те, кто не нашёл куста, зарываются рядом с ними
             BlockPos buriedMate = findNearest(blockPosition(), 16, 4, 4, (p, st) -> st.getBlock() instanceof com.sinscold.newfishing.block.BuriedBeetleSandBlock);
             if (buriedMate != null && (bestMate == Double.MAX_VALUE || buriedMate.distSqr(blockPosition()) < bestMate)) around = buriedMate;
-            BlockPos sand = findNearest(around, 12, 4, 4, (p, st) -> isSand(st) && level().getBlockState(p.above()).is(Blocks.DEAD_BUSH));
+            BlockPos sand = findNearest(around, 12, 4, 4, this::sandByPlant);
             if (sand == null && buriedMate != null) {
                 BlockPos mate = buriedMate;
                 sand = findNearest(mate, 3, 2, 2, (p, st) -> isSand(st) && level().getBlockState(p.above()).isAir() && !p.equals(mate));
@@ -1642,11 +1709,11 @@ public class Beetle extends PathfinderMob {
         return until != null && tickCount < until;
     }
 
-    /** Запоминает блок, до грани которого маршрут не нашёлся: минуту его не выбирает (не больше 16 блоков). */
+    /** Запоминает блок, до грани которого маршрут не нашёлся: не выбирает его полминуты (рядом) или 3 секунды (не больше 16 блоков). */
     private void markUnreachable(BlockPos p) {
         unreachable.entrySet().removeIf(e -> tickCount >= e.getValue());
         if (unreachable.size() >= 16) unreachable.remove(unreachable.keySet().iterator().next());
-        unreachable.put(p.immutable(), tickCount + 1200);
+        unreachable.put(p.immutable(), tickCount + retryDelay(Vec3.atCenterOf(p)));
     }
 
     private BlockPos findNearest(BlockPos around, int radius, int down, int up, BiPredicate<BlockPos, BlockState> test) {
@@ -1707,7 +1774,7 @@ public class Beetle extends PathfinderMob {
         return true;
     }
 
-    /** Забирается в сундук с едой: съедает всю еду, а сам остаётся внутри пойманным (при открытии сундука выйдет). */
+    /** Забирается в сундук с едой: съедает одну штуку своей еды, а сам остаётся внутри пойманным (при открытии сундука выйдет). */
     private void enterChest() {
         BlockPos pos = goal;
         task = Task.IDLE;
@@ -1716,8 +1783,9 @@ public class Beetle extends PathfinderMob {
         boolean ate = false;
         for (int i = 0; i < chest.getContainerSize(); i++) {
             if (isFood(chest.getItem(i))) {
-                chest.setItem(i, ItemStack.EMPTY);
+                chest.getItem(i).shrink(1);
                 ate = true;
+                break;
             }
         }
         if (!ate) return;

@@ -1,5 +1,7 @@
 package com.sinscold.newfishing.event;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.EntityType;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -163,23 +165,62 @@ public final class CapturedMobEvents {
         }
         event.accept(CapturedMobs.plain(com.sinscold.newfishing.registry.ModEntities.BEETLE.get(), null));
         event.accept(CapturedMobs.plain(com.sinscold.newfishing.registry.ModEntities.KILLER_BEETLE.get(), null));
-        // детёныши и маленькие
-        net.minecraft.nbt.CompoundTag baby = new net.minecraft.nbt.CompoundTag();
-        baby.putInt("Age", -24000);
-        for (net.minecraft.world.entity.EntityType<?> type : new net.minecraft.world.entity.EntityType<?>[] {
-                net.minecraft.world.entity.EntityType.CAT, net.minecraft.world.entity.EntityType.OCELOT, net.minecraft.world.entity.EntityType.WOLF,
-                net.minecraft.world.entity.EntityType.CHICKEN, net.minecraft.world.entity.EntityType.RABBIT, net.minecraft.world.entity.EntityType.FOX,
-                net.minecraft.world.entity.EntityType.ARMADILLO, net.minecraft.world.entity.EntityType.PIG, net.minecraft.world.entity.EntityType.COW,
-                net.minecraft.world.entity.EntityType.SHEEP}) {
-            event.accept(CapturedMobs.plain(type, baby));
+        // все варианты внешности ловимых мобов
+        for (String v : new String[] {"tabby", "black", "red", "siamese", "british_shorthair", "calico", "persian", "ragdoll", "white", "jellie", "all_black"}) {
+            event.accept(CapturedMobs.plain(EntityType.CAT, str("variant", "minecraft:" + v)));
         }
-        net.minecraft.nbt.CompoundTag babyZombie = new net.minecraft.nbt.CompoundTag();
-        babyZombie.putBoolean("IsBaby", true);
-        event.accept(CapturedMobs.plain(net.minecraft.world.entity.EntityType.ZOMBIE, babyZombie));
-        net.minecraft.nbt.CompoundTag small = new net.minecraft.nbt.CompoundTag();
-        small.putInt("Size", 0);
-        event.accept(CapturedMobs.plain(net.minecraft.world.entity.EntityType.SLIME, small));
-        event.accept(CapturedMobs.plain(net.minecraft.world.entity.EntityType.MAGMA_CUBE, small));
+        for (String v : new String[] {"pale", "spotted", "snowy", "black", "ashen", "rusty", "woods", "chestnut", "striped"}) {
+            event.accept(CapturedMobs.plain(EntityType.WOLF, str("variant", "minecraft:" + v)));
+        }
+        for (String v : new String[] {"temperate", "warm", "cold"}) {
+            event.accept(CapturedMobs.plain(EntityType.FROG, str("variant", "minecraft:" + v)));
+        }
+        for (int v : new int[] {0, 1, 2, 3, 4, 5, 99}) { // кролики: коричневый, белый, чёрный, пятнистый, золотой, соль с перцем, кролик-убийца
+            event.accept(CapturedMobs.plain(EntityType.RABBIT, num("RabbitType", v)));
+        }
+        for (int v = 0; v < 5; v++) event.accept(CapturedMobs.plain(EntityType.PARROT, num("Variant", v)));
+        event.accept(CapturedMobs.plain(EntityType.FOX, str("Type", "red")));
+        event.accept(CapturedMobs.plain(EntityType.FOX, str("Type", "snow")));
+        for (net.minecraft.world.entity.animal.TropicalFish.Variant v : net.minecraft.world.entity.animal.TropicalFish.COMMON_VARIANTS) {
+            event.accept(CapturedMobs.plain(EntityType.TROPICAL_FISH, num("Variant", v.getPackedId())));
+        }
+        event.accept(CapturedMobs.plain(EntityType.TADPOLE, null));
+        // детёныши (возраст) всех мобов, у которых они бывают
+        for (EntityType<?> type : new EntityType<?>[] {
+                EntityType.CAT, EntityType.OCELOT, EntityType.WOLF, EntityType.CHICKEN, EntityType.RABBIT, EntityType.FOX, EntityType.ARMADILLO,
+                EntityType.PIG, EntityType.COW, EntityType.MOOSHROOM, EntityType.SHEEP, EntityType.GOAT, EntityType.HORSE, EntityType.DONKEY,
+                EntityType.MULE, EntityType.SKELETON_HORSE, EntityType.ZOMBIE_HORSE, EntityType.LLAMA, EntityType.TRADER_LLAMA, EntityType.CAMEL,
+                EntityType.SNIFFER, EntityType.PANDA, EntityType.POLAR_BEAR, EntityType.TURTLE, EntityType.BEE, EntityType.VILLAGER,
+                EntityType.HOGLIN, EntityType.STRIDER}) {
+            event.accept(CapturedMobs.plain(type, num("Age", -24000)));
+        }
+        for (int v = 0; v < 5; v++) { // детёныши аксолотля всех окрасов
+            CompoundTag t = num("Age", -24000);
+            t.putInt("Variant", v);
+            event.accept(CapturedMobs.plain(EntityType.AXOLOTL, t));
+        }
+        // маленькие зомби и другие с флагом IsBaby
+        for (EntityType<?> type : new EntityType<?>[] {
+                EntityType.ZOMBIE, EntityType.ZOMBIE_VILLAGER, EntityType.HUSK, EntityType.DROWNED, EntityType.ZOMBIFIED_PIGLIN, EntityType.PIGLIN,
+                EntityType.ZOGLIN}) {
+            CompoundTag t = new CompoundTag();
+            t.putBoolean("IsBaby", true);
+            event.accept(CapturedMobs.plain(type, t));
+        }
+        event.accept(CapturedMobs.plain(EntityType.SLIME, num("Size", 0)));
+        event.accept(CapturedMobs.plain(EntityType.MAGMA_CUBE, num("Size", 0)));
+    }
+
+    private static CompoundTag str(String key, String value) {
+        CompoundTag t = new CompoundTag();
+        t.putString(key, value);
+        return t;
+    }
+
+    private static CompoundTag num(String key, int value) {
+        CompoundTag t = new CompoundTag();
+        t.putInt(key, value);
+        return t;
     }
 
     private CapturedMobEvents() {}
