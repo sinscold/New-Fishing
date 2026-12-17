@@ -45,6 +45,8 @@ public class EatenLogBlockEntity extends BlockEntity {
     private final List<Long> larvae = new ArrayList<>();
     /** Жук в этом бревне уже бывал: при поломке бревна из него выходит жук. */
     private boolean beetleSeen;
+    /** Природное бревно (генерация мира, выросшее дерево): ещё не выпустило своего жука. */
+    private boolean wildPending;
 
     public EatenLogBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.EATEN_LOG.get(), pos, state);
@@ -78,9 +80,28 @@ public class EatenLogBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /**
+     * Бревно из генерации мира или выросшего дерева: в нём живёт жук. Отложенный тик ставится сразу (в генерации он
+     * сохраняется в чанке) и срабатывает, только когда чанк впервые прогрузится рядом с игроком.
+     */
+    public void markWild(net.minecraft.world.level.LevelAccessor level, net.minecraft.util.RandomSource random) {
+        wildPending = true;
+        setChanged();
+        level.scheduleTick(worldPosition, getBlockState().getBlock(), 20 + random.nextInt(80));
+    }
+
     /** Отложенный тик блока: выпускает вышедших жуков и вылупившихся личинок. */
     public void process(ServerLevel server) {
         long now = server.getGameTime();
+        if (wildPending) {
+            wildPending = false;
+            Beetle wild = ModEntities.BEETLE.get().create(server);
+            if (wild != null) {
+                wild.setHome(worldPosition); // это его бревно: поест листвы и вернётся
+                place(server, wild);
+                server.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.BEEHIVE_EXIT, net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 1.0F);
+            }
+        }
         if (!inside.isEmpty() && now >= releaseAt) {
             for (CompoundTag tag : inside) spawn(server, tag);
             inside.clear();
@@ -136,7 +157,12 @@ public class EatenLogBlockEntity extends BlockEntity {
 
     /** Бревно сломали: жуки выходят, личинки выпадают предметом «личинка» (вместе с обычным дропом бревна). */
     public void dropContents(ServerLevel server) {
-        boolean anyInside = !inside.isEmpty();
+        boolean anyInside = !inside.isEmpty() || wildPending;
+        if (wildPending) { // бревно сломали раньше, чем жук вышел: выходит сейчас
+            wildPending = false;
+            Beetle wild = ModEntities.BEETLE.get().create(server);
+            if (wild != null) place(server, wild);
+        }
         for (CompoundTag tag : inside) spawn(server, tag);
         inside.clear();
         if (!anyInside && beetleSeen) { // жук тут бывал: из бревна выходит жук
@@ -160,6 +186,7 @@ public class EatenLogBlockEntity extends BlockEntity {
         tag.put("Inside", list);
         tag.putLong("ReleaseAt", releaseAt);
         tag.putBoolean("BeetleSeen", beetleSeen);
+        tag.putBoolean("WildPending", wildPending);
         ListTag lv = new ListTag();
         for (long t : larvae) lv.add(LongTag.valueOf(t));
         tag.put("Larvae", lv);
@@ -173,6 +200,7 @@ public class EatenLogBlockEntity extends BlockEntity {
         for (int i = 0; i < list.size(); i++) inside.add(list.getCompound(i));
         releaseAt = tag.getLong("ReleaseAt");
         beetleSeen = tag.getBoolean("BeetleSeen");
+        wildPending = tag.getBoolean("WildPending");
         larvae.clear();
         ListTag lv = tag.getList("Larvae", Tag.TAG_LONG);
         for (int i = 0; i < lv.size(); i++) larvae.add(((LongTag) lv.get(i)).getAsLong());

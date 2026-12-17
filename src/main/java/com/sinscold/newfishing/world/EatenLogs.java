@@ -36,7 +36,11 @@ public final class EatenLogs {
             height++;
         }
         if (height == 0) return false;
-        return eatAt(level, base.above(random.nextInt(height)), flags);
+        BlockPos pos = base.above(random.nextInt(height));
+        if (!eatAt(level, pos, flags)) return false;
+        // в природном бревне живёт жук: выйдет, когда чанк впервые окажется в зоне прогрузки (отложенный тик работает только там)
+        if (level.getBlockEntity(pos) instanceof com.sinscold.newfishing.block.entity.EatenLogBlockEntity be) be.markWild(level, random);
+        return true;
     }
 
     /** Обычное бревно дуба, акации или тропического дерева (не выеденное). */

@@ -113,15 +113,18 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         return palette(entity instanceof NetheriteFishingHook hook ? hook.lineColorKind() : 0);
     }
 
-    /** Огоньки гирляндовой лески: лаймовый, голубой, красный (идут по кругу через несколько клеток). */
+    /** Лампочки гирляндовой лески: лаймовая, голубая, красная (идут по кругу). */
     private static final int[] GARLAND_LIGHTS = {0xFF7FFF3A, 0xFF5AD8FF, 0xFFFF3B3B};
-    /** Через сколько клеток лески стоит огонёк гирлянды. */
-    private static final int GARLAND_STEP = 4;
+    /**
+     * Расстояние между лампочками вдоль лески (в блоках). Лампочки отсчитываются от кончика удочки по длине кривой,
+     * поэтому стоят на месте: длиннее леска — просто больше лампочек.
+     */
+    private static final float GARLAND_SPACING = 6.0F * PIXEL;
 
     /** Палитра по виду лески: 0 обычная, 1 незеритовая, 2 фантомная, 3 гирляндовая (зелёная, огоньки рисуются отдельно). */
     static int[] palette(int kind) {
         return switch (kind) {
-            case 3 -> new int[]{0xFF1E5A22, 0xFF2A7A2E, 0xFF35963A, 1}; // гирляндовая: четвёртый элемент — признак огоньков
+            case 3 -> new int[]{0xFF06542D, 0xFF075D2A, 0xFF086627, 1}; // гирляндовая: четвёртый элемент — признак огоньков
             case 1 -> new int[]{0xFF5A3D37, 0xFF654740, 0xFF7C5C52}; // незеритовая
             case 2 -> new int[]{0xFFA99B87, 0xFFC3B9A1, 0xFFE4DDCB}; // фантомная
             default -> new int[]{0xFF747474, 0xFFB4B4B4, 0xFFFFFFFF}; // обычная
@@ -140,6 +143,10 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
     /** Клетки лески текущей отрисовки (рендер идёт в одном потоке, массивы переиспользуются). */
     private static final int[] CELL_A = new int[1600];
     private static final int[] CELL_B = new int[1600];
+    /** Длина кривой (от поплавка) до клетки. */
+    private static final float[] CELL_S = new float[1600];
+    /** Цвет лампочки в клетке (0 — лампочки нет). */
+    private static final int[] CELL_LIGHT = new int[1600];
 
     /**
      * Леска из «пикселей» в 2D по сетке: вся леска лежит в одной плоскости, которая проходит через её концы (руку и поплавок)
@@ -180,11 +187,18 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         int cells = 0;
         int lastA = Integer.MIN_VALUE;
         int lastB = Integer.MIN_VALUE;
+        float arc = 0.0F;
+        float prevX = 0.0F, prevY = 0.0F, prevZ = 0.0F;
         for (int i = 0; i <= samples; i++) {
             float t = (float) i / (float) samples;
             float px = dx * t;
             float py = straight ? dy * t : dy * (t * t + t) * 0.5F; // в бою леска натянута в прямую
             float pz = dz * t;
+            float sx = px - prevX, sy = py - prevY, sz = pz - prevZ;
+            arc += Mth.sqrt(sx * sx + sy * sy + sz * sz);
+            prevX = px;
+            prevY = py;
+            prevZ = pz;
             int ca = Math.round((px * axisA.x + py * axisA.y + pz * axisA.z) / PIXEL);
             int cb = Math.round((px * axisB.x + py * axisB.y + pz * axisB.z) / PIXEL);
             if (ca == lastA && cb == lastB) {
@@ -194,7 +208,20 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
             lastB = cb;
             CELL_A[cells] = ca;
             CELL_B[cells] = cb;
+            CELL_S[cells] = arc;
+            CELL_LIGHT[cells] = 0;
             cells++;
+        }
+        // лампочки гирлянды: через равные расстояния по кривой от кончика удочки (конец t = 1), цвет по номеру лампочки
+        if (palette.length > 3 && cells > 2) {
+            int k = cells - 1;
+            for (int n = 1; ; n++) {
+                float at = arc - n * GARLAND_SPACING;
+                if (at < 2.0F * PIXEL) break; // у самого поплавка лампочек нет
+                while (k > 0 && CELL_S[k - 1] >= at) k--;
+                int pick = (k > 0 && at - CELL_S[k - 1] < CELL_S[k] - at) ? k - 1 : k;
+                if (pick > 0 && pick < cells - 1) CELL_LIGHT[pick] = GARLAND_LIGHTS[(n - 1) % GARLAND_LIGHTS.length];
+            }
         }
         // 2) рисунок растягивается на всю длину лески: тёмные концы, полутон, длинная светлая середина
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(LINE));
@@ -207,8 +234,8 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
             float z = axisA.z * a + axisB.z * b;
             float u = cells > 1 ? (float) k / (float) (cells - 1) : 0.5F;
             int color = shadeAt(u, palette);
-            if (palette.length > 3 && k % GARLAND_STEP == GARLAND_STEP / 2 && k > 0 && k < cells - 1) {
-                color = GARLAND_LIGHTS[(k / GARLAND_STEP) % GARLAND_LIGHTS.length]; // огонёк гирлянды
+            if (CELL_LIGHT[k] != 0) {
+                color = CELL_LIGHT[k]; // лампочка гирлянды
             }
             quad(consumer, pose, x, y, z, halfA, halfB, light, color);
         }

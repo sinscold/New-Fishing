@@ -172,6 +172,11 @@ public class Beetle extends PathfinderMob {
     private static final double MATE_FAR = 7.0;
     private static final double MATE_NEAR = 4.5;
     private BlockPos home;
+
+    /** Дом жука (выеденное бревно), например для жука, вышедшего из природного бревна. */
+    public void setHome(BlockPos pos) {
+        this.home = pos;
+    }
     private int trips;
     private boolean fed;
     /** До какого времени мира жук-убийца сыт и еду не ищет (минута после еды). */
