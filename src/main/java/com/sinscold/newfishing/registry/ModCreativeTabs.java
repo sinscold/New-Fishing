@@ -38,6 +38,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.ORNAMENT_HOOK.get());
                         output.accept(ModItems.CANDY_CANE.get());
                         output.accept(ModItems.GINGERBREAD_MAN.get());
+                        output.accept(ModItems.HOT_MILK.get());
                         output.accept(ModItems.NETHERITE_HOOK.get());
                         output.accept(ModItems.WHITE_PEARL_HOOK.get());
                         output.accept(ModItems.BLACK_PEARL_HOOK.get());

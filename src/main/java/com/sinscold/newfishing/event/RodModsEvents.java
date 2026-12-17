@@ -144,6 +144,7 @@ public final class RodModsEvents {
                 NetheriteFishingHook bobber = NetheriteFishingHook.cast(player, serverLevel, score, mods.hasNetheriteLine(), mods.hasPhantomLine(), mods.hasNetheriteHook(), mods.hasEnderHook());
                 bobber.setPearl(com.sinscold.newfishing.item.RodMods.pearlIndex(mods.hook()));
                 bobber.setOrnament(mods.hook().is(com.sinscold.newfishing.registry.ModItems.ORNAMENT_HOOK.get()));
+                bobber.setGarland(mods.line().is(com.sinscold.newfishing.registry.ModItems.GARLAND_LINE.get()));
                 serverLevel.addFreshEntity(bobber);
                 serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FISHING_BOBBER_THROW,
                         SoundSource.NEUTRAL, 0.5F, 0.4F / (serverLevel.getRandom().nextFloat() * 0.4F + 0.8F));

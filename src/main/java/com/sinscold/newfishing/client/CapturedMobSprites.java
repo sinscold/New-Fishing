@@ -113,6 +113,35 @@ public final class CapturedMobSprites {
         FAILED.clear();
     }
 
+    /** Детёныши, у которых приближение обычное (у остальных детёнышей крупнее). */
+    private static final java.util.Set<net.minecraft.world.entity.EntityType<?>> BABY_NORMAL = java.util.Set.of(
+            net.minecraft.world.entity.EntityType.PIG, net.minecraft.world.entity.EntityType.HOGLIN, net.minecraft.world.entity.EntityType.SNIFFER,
+            net.minecraft.world.entity.EntityType.WOLF, net.minecraft.world.entity.EntityType.CHICKEN, net.minecraft.world.entity.EntityType.RABBIT,
+            net.minecraft.world.entity.EntityType.FOX, net.minecraft.world.entity.EntityType.POLAR_BEAR, net.minecraft.world.entity.EntityType.CAT,
+            net.minecraft.world.entity.EntityType.OCELOT, net.minecraft.world.entity.EntityType.AXOLOTL);
+
+    /**
+     * Дополнительное приближение спрайта: курица, попугай, вредина и детёныши (кроме {@link #BABY_NORMAL}) ×1,5 («на 0,5 больше»),
+     * детёныш черепахи ×2.
+     */
+    private static float zoom(Entity entity) {
+        net.minecraft.world.entity.EntityType<?> type = entity.getType();
+        boolean baby = entity instanceof net.minecraft.world.entity.LivingEntity living && living.isBaby();
+        if (baby && type == net.minecraft.world.entity.EntityType.TURTLE) return 2.0F;
+        if (type == net.minecraft.world.entity.EntityType.CHICKEN && !baby) return 1.5F;
+        if (type == net.minecraft.world.entity.EntityType.PARROT || type == net.minecraft.world.entity.EntityType.VEX) return 1.5F;
+        if (baby && !BABY_NORMAL.contains(type)) return 1.5F;
+        return 1.0F;
+    }
+
+    /** Детёныши свиньи, волка, хоглина и зоглина: фокус кадра на голове (она впереди тела). */
+    private static boolean headFocus(Entity entity) {
+        net.minecraft.world.entity.EntityType<?> type = entity.getType();
+        return entity instanceof net.minecraft.world.entity.LivingEntity living && living.isBaby()
+                && (type == net.minecraft.world.entity.EntityType.PIG || type == net.minecraft.world.entity.EntityType.WOLF
+                || type == net.minecraft.world.entity.EntityType.HOGLIN || type == net.minecraft.world.entity.EntityType.ZOGLIN);
+    }
+
     private static ResourceLocation draw(Minecraft mc, CompoundTag data) {
         Entity entity = CapturedMobItemRenderer.entityFor(data);
         if (entity == null) return null;
@@ -121,7 +150,8 @@ public final class CapturedMobSprites {
         float width = Math.max(entity.getBbWidth(), 0.1F);
         // половина видимой области: от головы до самой далёкой точки (с запасом на ушки, хвост, наклон)
         float radius = Math.max(Math.max(eye, height - eye), width * 0.8F) * 1.3F;
-        float scale = SIZE / 2.0F / radius;
+        float scale = SIZE / 2.0F / radius * zoom(entity);
+        float forward = headFocus(entity) ? width * 0.6F : 0.0F; // у некоторых детёнышей кадр по голове, а не по середине
 
         RenderTarget target = new TextureTarget(SIZE, SIZE, true, Minecraft.ON_OSX);
         Matrix4f oldProjection = RenderSystem.getProjectionMatrix();
@@ -146,7 +176,7 @@ public final class CapturedMobSprites {
             pose.translate(SIZE / 2.0F, SIZE / 2.0F, 0.0F);
             pose.scale(scale, -scale, scale);
             pose.mulPose(new Quaternionf().rotationXYZ((float) Math.toRadians(PITCH), (float) Math.toRadians(YAW), 0.0F));
-            pose.translate(0.0F, -eye, 0.0F); // центр кадра — голова
+            pose.translate(0.0F, -eye, -forward); // центр кадра — голова
             dispatcher.setRenderShadow(false);
             dispatcher.setRenderHitBoxes(false);
             MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();

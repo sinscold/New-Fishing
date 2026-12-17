@@ -113,9 +113,15 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         return palette(entity instanceof NetheriteFishingHook hook ? hook.lineColorKind() : 0);
     }
 
-    /** Палитра по виду лески: 0 обычная, 1 незеритовая, 2 фантомная. */
+    /** Огоньки гирляндовой лески: лаймовый, голубой, красный (идут по кругу через несколько клеток). */
+    private static final int[] GARLAND_LIGHTS = {0xFF7FFF3A, 0xFF5AD8FF, 0xFFFF3B3B};
+    /** Через сколько клеток лески стоит огонёк гирлянды. */
+    private static final int GARLAND_STEP = 4;
+
+    /** Палитра по виду лески: 0 обычная, 1 незеритовая, 2 фантомная, 3 гирляндовая (зелёная, огоньки рисуются отдельно). */
     static int[] palette(int kind) {
         return switch (kind) {
+            case 3 -> new int[]{0xFF1E5A22, 0xFF2A7A2E, 0xFF35963A, 1}; // гирляндовая: четвёртый элемент — признак огоньков
             case 1 -> new int[]{0xFF5A3D37, 0xFF654740, 0xFF7C5C52}; // незеритовая
             case 2 -> new int[]{0xFFA99B87, 0xFFC3B9A1, 0xFFE4DDCB}; // фантомная
             default -> new int[]{0xFF747474, 0xFFB4B4B4, 0xFFFFFFFF}; // обычная
@@ -200,7 +206,11 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
             float y = axisA.y * a + axisB.y * b + originY;
             float z = axisA.z * a + axisB.z * b;
             float u = cells > 1 ? (float) k / (float) (cells - 1) : 0.5F;
-            quad(consumer, pose, x, y, z, halfA, halfB, light, shadeAt(u, palette));
+            int color = shadeAt(u, palette);
+            if (palette.length > 3 && k % GARLAND_STEP == GARLAND_STEP / 2 && k > 0 && k < cells - 1) {
+                color = GARLAND_LIGHTS[(k / GARLAND_STEP) % GARLAND_LIGHTS.length]; // огонёк гирлянды
+            }
+            quad(consumer, pose, x, y, z, halfA, halfB, light, color);
         }
     }
 

@@ -138,6 +138,23 @@ public record RodMods(ItemStack line, ItemStack hook, ItemStack bait) implements
      */
     public int visualState() {
         if (!hasLine()) return 0;
+        boolean garland = line.is(ModItems.GARLAND_LINE.get());
+        if (hook.is(ModItems.ORNAMENT_HOOK.get())) {
+            // ёлочная игрушка: 37 обычная леска, 38 незеритовая, 39 фантомная, 40 гирляндовая
+            if (garland) return 40;
+            return 37 + (line.is(ModItems.PHANTOM_LINE.get()) ? 2 : line.is(ModItems.NETHERITE_LINE.get()) ? 1 : 0);
+        }
+        if (garland) {
+            // гирляндовая леска: 28 без крючка, 29 крючок, 30 незеритовый, 31 эндер, 32 морковка, 33 гриб, 34–36 перламутровые
+            if (hook.is(ModItems.ENDER_HOOK.get())) return 31;
+            int gp = pearlIndex(hook);
+            if (gp >= 0) return 34 + gp;
+            if (hook.is(Items.CARROT)) return 32;
+            if (hook.is(Items.WARPED_FUNGUS)) return 33;
+            if (hook.is(ModItems.NETHERITE_HOOK.get())) return 30;
+            if (hook.is(ModTags.ROD_HOOKS)) return 29;
+            return 28;
+        }
         if (hook.is(ModItems.ENDER_HOOK.get())) {
             if (line.is(ModItems.PHANTOM_LINE.get())) return 18;
             if (line.is(ModItems.NETHERITE_LINE.get())) return 17;
@@ -183,9 +200,10 @@ public record RodMods(ItemStack line, ItemStack hook, ItemStack bait) implements
         return 1 + 2 * lineIndex + (hook.is(ModItems.MECHANICAL_HOOK.get()) ? 1 : 0);
     }
 
-    /** Вид лески для модели закинутой удочки (предикат `newfishing:rod_line`): 0 нет, 1 обычная, 2 незеритовая, 3 фантомная. */
+    /** Вид лески для модели закинутой удочки (предикат `newfishing:rod_line`): 0 нет, 1 обычная, 2 незеритовая, 3 фантомная, 4 гирляндовая. */
     public int lineKind() {
         if (!hasLine()) return 0;
+        if (line.is(ModItems.GARLAND_LINE.get())) return 4;
         if (line.is(ModItems.PHANTOM_LINE.get())) return 3;
         if (line.is(ModItems.NETHERITE_LINE.get())) return 2;
         return 1;

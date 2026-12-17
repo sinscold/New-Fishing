@@ -199,6 +199,84 @@
     },
     {
       "predicate": {
+        "newfishing:rod_state": 28
+      },
+      "model": "newfishing:item/fishing_rod_garland_line"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 29
+      },
+      "model": "newfishing:item/fishing_rod_garland_full"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 30
+      },
+      "model": "newfishing:item/fishing_rod_garland_lava_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 31
+      },
+      "model": "newfishing:item/fishing_rod_garland_ender"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 32
+      },
+      "model": "newfishing:item/fishing_rod_garland_with_carrot"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 33
+      },
+      "model": "newfishing:item/fishing_rod_garland_with_warped_fungus"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 34
+      },
+      "model": "newfishing:item/fishing_rod_garland_white_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 35
+      },
+      "model": "newfishing:item/fishing_rod_garland_black_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 36
+      },
+      "model": "newfishing:item/fishing_rod_garland_pink_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 37
+      },
+      "model": "newfishing:item/fishing_rod_line_ornament"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 38
+      },
+      "model": "newfishing:item/fishing_rod_netherite_ornament"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 39
+      },
+      "model": "newfishing:item/fishing_rod_phantom_ornament"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 40
+      },
+      "model": "newfishing:item/fishing_rod_garland_ornament"
+    },
+    {
+      "predicate": {
         "cast": 1,
         "newfishing:rod_line": 1
       },
@@ -217,6 +295,13 @@
         "newfishing:rod_line": 3
       },
       "model": "newfishing:item/fishing_rod_phantom_used"
+    },
+    {
+      "predicate": {
+        "cast": 1,
+        "newfishing:rod_line": 4
+      },
+      "model": "newfishing:item/fishing_rod_garland_used"
     },
     {
       "predicate": {
@@ -409,6 +494,97 @@
     },
     {
       "predicate": {
+        "newfishing:rod_state": 28,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_garland_line"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 29,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_garland_full"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 30,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_garland_lava_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 31,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_garland_ender"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 32,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_garland_with_carrot"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 33,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_garland_with_warped_fungus"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 34,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_garland_white_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 35,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_garland_black_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 36,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_garland_pink_float"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 37,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_line_ornament"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 38,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_netherite_ornament"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 39,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_phantom_ornament"
+    },
+    {
+      "predicate": {
+        "newfishing:rod_state": 40,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_garland_ornament"
+    },
+    {
+      "predicate": {
         "cast": 1,
         "newfishing:rod_line": 1,
         "custom_model_data": 1
@@ -430,6 +606,14 @@
         "custom_model_data": 1
       },
       "model": "newfishing:item/fishing_rod_candy_phantom_used"
+    },
+    {
+      "predicate": {
+        "cast": 1,
+        "newfishing:rod_line": 4,
+        "custom_model_data": 1
+      },
+      "model": "newfishing:item/fishing_rod_candy_garland_used"
     }
   ]
 }

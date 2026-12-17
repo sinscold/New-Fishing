@@ -18,23 +18,11 @@ public class BugNetItem extends Item {
         super(properties);
     }
 
-    /** Последняя попытка сломать блок сачком: позиция и время мира (отдельно для клиента и сервера, ключ — объект игрока). */
-    private static final java.util.Map<Player, long[]> LAST_TRY = new java.util.WeakHashMap<>();
-
-    /**
-     * Блок сачком ломается не от щелчка, а только если держать кнопку: первая попытка по блоку отменяется, следующая по тому же блоку в
-     * пределах полсекунды (зажатая кнопка повторяет попытку каждые 5 тиков в творческом и каждый тик у мгновенных блоков) проходит.
-     * В выживании так только у мгновенно ломающихся блоков (трава, цветы); обычные и так ломаются только зажатием.
-     */
+    /** Как у меча: в творческом режиме сачок блоки не ломает вовсе; в выживании ломает обычным зажатием. */
     @Override
     public boolean canAttackBlock(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.Level level,
             net.minecraft.core.BlockPos pos, Player player) {
-        if (!player.isCreative() && state.getDestroySpeed(level, pos) != 0.0F) return true;
-        long now = level.getGameTime();
-        long[] last = LAST_TRY.get(player);
-        boolean held = last != null && last[0] == pos.asLong() && now - last[1] <= 10;
-        LAST_TRY.put(player, new long[] {pos.asLong(), now});
-        return held;
+        return !player.isCreative();
     }
 
     /** Ловит существо ударом игрока. Возвращает true, если удар надо отменить (пойман или нет места); false — бить как обычно. */

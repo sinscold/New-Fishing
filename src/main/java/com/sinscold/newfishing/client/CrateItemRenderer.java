@@ -22,7 +22,7 @@ public class CrateItemRenderer extends BlockEntityWithoutLevelRenderer {
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         if (!(stack.getItem() instanceof BlockItem blockItem)) return;
-        ResourceLocation texture = com.sinscold.newfishing.block.CrateBlock.isGiftName(stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) || blockItem.getBlock() == ModBlocks.GIFT_CRATE.get() ? CrateRenderer.GIFT
+        ResourceLocation texture = (com.sinscold.newfishing.block.CrateBlock.isGiftName(stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) && blockItem.getBlock() != ModBlocks.LAVA_CRATE.get()) || blockItem.getBlock() == ModBlocks.GIFT_CRATE.get() ? CrateRenderer.GIFT
                 : blockItem.getBlock() == ModBlocks.LAVA_CRATE.get() ? CrateRenderer.LAVA : CrateRenderer.WATER;
         poseStack.pushPose();
         poseStack.translate(0.5F, 0.0F, 0.5F);

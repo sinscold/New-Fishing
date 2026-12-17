@@ -33,8 +33,17 @@ STATES = {
     # перламутровые крючки (белый, чёрный, розовый) на трёх лесках
     **{f'{pre}{c}_float': (line, f'{c}-float') for pre, line in (('', 'line'), ('netherite_', 'netherite_line'), ('phantom_', 'phantom_line'))
        for c in ('white', 'black', 'pink')},
+    # гирляндовая леска (новогодняя) со всеми крючками
+    'garland_line': ('garland-line', None), 'garland_full': ('garland-line', 'float'), 'garland_lava_float': ('garland-line', 'lava_float'),
+    'garland_ender': ('garland-line', 'ender-float'), 'garland_with_carrot': ('garland-line', 'with_carrot'),
+    'garland_with_warped_fungus': ('garland-line', 'with_warped_fungus'),
+    **{f'garland_{c}_float': ('garland-line', f'{c}-float') for c in ('white', 'black', 'pink')},
+    # ёлочная игрушка на всех лесках
+    'line_ornament': ('line', 'ornament-float'), 'netherite_ornament': ('netherite_line', 'ornament-float'),
+    'phantom_ornament': ('phantom_line', 'ornament-float'), 'garland_ornament': ('garland-line', 'ornament-float'),
     # закинутая удочка: только леска (поплавок в воде)
     'used': ('line_used', None), 'netherite_used': ('netherite_line_used', None), 'phantom_used': ('phantom_line_used', None),
+    'garland_used': ('garland-line_used', None),
 }
 
 

@@ -224,7 +224,7 @@ public class NetheriteFishingHook extends FishingHook {
 
     /** Цвет лески для рендерера: 0 обычная, 1 незеритовая, 2 фантомная. */
     public int lineColorKind() {
-        return this.hasPhantomLine() ? 2 : this.hasNetheriteLine() ? 1 : 0;
+        return this.hasPhantomLine() ? 2 : this.hasNetheriteLine() ? 1 : this.isGarland() ? 3 : 0;
     }
 
     /** Идёт мини-игра вытаскивания (клиент: камера на поплавке, мышь водит удочку, ЛКМ тянет, ПКМ отпускает). */
@@ -288,6 +288,15 @@ public class NetheriteFishingHook extends FishingHook {
     /** Ёлочная игрушка (рескин обычного крючка): бит 128 в PARTS. */
     public void setOrnament(boolean ornament) {
         if (ornament) this.getEntityData().set(PARTS, this.getEntityData().get(PARTS) | 128);
+    }
+
+    /** Гирляндовая леска (рескин обычной): бит 256 в PARTS, леска рисуется зелёной с огоньками. */
+    public void setGarland(boolean garland) {
+        if (garland) this.getEntityData().set(PARTS, this.getEntityData().get(PARTS) | 256);
+    }
+
+    public boolean isGarland() {
+        return (this.getEntityData().get(PARTS) & 256) != 0;
     }
 
     public boolean isOrnament() {

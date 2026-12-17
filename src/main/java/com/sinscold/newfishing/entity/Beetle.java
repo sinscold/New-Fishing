@@ -280,10 +280,13 @@ public class Beetle extends PathfinderMob {
         return !target.isInWater() && !target.isInLava();
     }
 
-    /** Еда жуков-убийц: кожа, кроличья шкурка и лапка, любое мясо и гнилая плоть. */
+    /** Еда жуков-убийц: кожа, кроличья шкурка и лапка, любое мясо, гнилая плоть, любая рыба, мясо мидии, мякоть ежа, жирная личинка. */
     public static boolean isFood(ItemStack stack) {
         return !stack.isEmpty() && (stack.is(Items.LEATHER) || stack.is(Items.RABBIT_HIDE) || stack.is(Items.RABBIT_FOOT) || stack.is(Items.ROTTEN_FLESH)
-                || stack.is(ItemTags.MEAT));
+                || stack.is(ItemTags.MEAT) || stack.is(ItemTags.FISHES) || stack.is(com.sinscold.newfishing.registry.ModTags.NETHER_FISH)
+                || stack.is(com.sinscold.newfishing.registry.ModTags.VOID_FISH) || stack.is(com.sinscold.newfishing.registry.ModItems.MUSSEL_MEAT.get())
+                || stack.is(com.sinscold.newfishing.registry.ModItems.URCHIN_PULP.get()) || stack.is(com.sinscold.newfishing.registry.ModItems.FAT_GRUB.get())
+                || stack.is(com.sinscold.newfishing.registry.ModItems.SEA_URCHIN.get()));
     }
 
     private static boolean hasFood(Container container) {
@@ -345,6 +348,10 @@ public class Beetle extends PathfinderMob {
 
     /** Жук-убийца занят едой или мёдом: это важнее цели (приоритеты: еда и мёд → убить → закопаться). */
     private boolean foodTask() {
+        if (isKiller() && level().getGameTime() < fullUntil && (task == Task.TO_FOOD || task == Task.TO_CHEST || task == Task.TO_HIVE)) {
+            task = Task.IDLE; // сытый: еда выбывает из приоритетов, пока не проголодается
+            goal = null;
+        }
         return isKiller() && (task == Task.TO_FOOD || task == Task.TO_CHEST || task == Task.TO_HIVE || task == Task.RAIDING);
     }
 
@@ -1162,7 +1169,7 @@ public class Beetle extends PathfinderMob {
             planTimer = 20;
             return;
         }
-        if (task == Task.TO_SAND && onSand()) {
+        if (task == Task.TO_SAND && onSand() && supportPos(a).equals(goal)) { // зарывается только в выбранный песок, а не в любой по пути
             task = Task.BURROWING;
             restTimer = 20 + random.nextInt(40);
             return;
@@ -1201,7 +1208,7 @@ public class Beetle extends PathfinderMob {
                 Vec3 routed = route(center, a, goal);
                 boolean failedGoal = pathFailed;
                 pathFailed = false;
-                if (failedGoal && solidAt(goal)) { // до грани блока-цели не дойти (закрыт или открытая часть не на нашем пути): ищем другую цель
+                if (failedGoal) { // и для любых дел (еда, сородич): та же задержка перед повторной попыткой // до грани блока-цели не дойти (закрыт или открытая часть не на нашем пути): ищем другую цель
                     markUnreachable(goal);
                     if (task == Task.TO_TREE) failed = goal;
                     task = Task.IDLE;
@@ -1601,7 +1608,8 @@ public class Beetle extends PathfinderMob {
     /** Еда для жука-убийцы: предметы на земле, сундук с едой (пока не сыт), улей с мёдом. Нашлась — задача начата. */
     private boolean planFood() {
         if (level().getGameTime() < fullUntil) return false;
-        List<ItemEntity> items = level().getEntitiesOfClass(ItemEntity.class, getBoundingBox().inflate(12.0, 4.0, 12.0), e -> isFood(e.getItem()));
+        List<ItemEntity> items = level().getEntitiesOfClass(ItemEntity.class, getBoundingBox().inflate(12.0, 4.0, 12.0),
+                e -> isFood(e.getItem()) && !isUnreachable(e.blockPosition()));
         if (!items.isEmpty()) {
             ItemEntity nearestItem = items.get(0);
             for (ItemEntity e : items) {
@@ -1644,11 +1652,7 @@ public class Beetle extends PathfinderMob {
         if (isKiller()) {
             if (planFood()) return; // приоритет 1: еда и мёд
             if (getTarget() != null) return; // приоритет 2: цель
-            if (onSand()) { // приоритет 3: закопаться
-                task = Task.BURROWING;
-                restTimer = 20 + random.nextInt(40);
-                return;
-            }
+            // приоритет 3: закопаться (на месте, только если здесь песок не хуже лучшего рядом)
             // без цели жуки-убийцы держатся вместе: идут к ближайшему сородичу, потом ищут песок рядом с ним, под мёртвым кустом им нравится больше
             BlockPos around = blockPosition();
             double bestMate = Double.MAX_VALUE;
@@ -1672,7 +1676,18 @@ public class Beetle extends PathfinderMob {
                 BlockPos mate = buriedMate;
                 sand = findNearest(mate, 3, 2, 2, (p, st) -> isSand(st) && level().getBlockState(p.above()).isAir() && !p.equals(mate));
             }
+            BlockPos here = supportPos(attach());
+            if (onSand() && (sand == null || here.equals(sand) || sandByPlant(here, level().getBlockState(here)))) {
+                task = Task.BURROWING;
+                restTimer = 20 + random.nextInt(40);
+                return;
+            }
             if (sand == null) sand = findNearest(around, 12, 4, 4, (p, st) -> isSand(st) && level().getBlockState(p.above()).isAir());
+            if (sand != null && onSand() && here.equals(sand)) {
+                task = Task.BURROWING;
+                restTimer = 20 + random.nextInt(40);
+                return;
+            }
             if (sand != null) startTask(Task.TO_SAND, sand);
             return;
         }
@@ -1828,6 +1843,7 @@ public class Beetle extends PathfinderMob {
         } else {
             task = Task.IDLE;
             goal = null;
+            fullUntil = level().getGameTime() + 1200; // наелся мёда
         }
     }
 

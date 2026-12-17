@@ -38,8 +38,7 @@ public final class CapturedMobs {
     public static final Set<EntityType<?>> TYPES = new LinkedHashSet<>(List.of(
             EntityType.CAT, EntityType.OCELOT, EntityType.WOLF, EntityType.CHICKEN, EntityType.RABBIT, EntityType.PARROT,
             EntityType.BAT, EntityType.ARMADILLO, EntityType.FOX, EntityType.FROG, EntityType.ALLAY, EntityType.VEX,
-            EntityType.SQUID, EntityType.GLOW_SQUID, EntityType.SILVERFISH, EntityType.ENDERMITE, EntityType.BEE, EntityType.CAVE_SPIDER,
-            EntityType.COD, EntityType.SALMON, EntityType.PUFFERFISH, EntityType.TROPICAL_FISH));
+            EntityType.SQUID, EntityType.GLOW_SQUID, EntityType.SILVERFISH, EntityType.ENDERMITE, EntityType.BEE, EntityType.CAVE_SPIDER));
 
     /** Ключи внешности: сохраняются и у мобов без данных. */
     private static final String[] APPEARANCE = {"Variant", "variant", "CatType", "Color", "Type", "Size", "IsBaby", "VillagerData", "BucketVariantTag", "RabbitType", "MainGene", "HiddenGene"};
@@ -60,7 +59,8 @@ public final class CapturedMobs {
     public static boolean isCatchable(Entity entity) {
         if (!(entity instanceof LivingEntity living) || entity instanceof Player || !living.isAlive()) return false;
         if (entity.isPassenger() || entity.isVehicle()) return false;
-        if (TYPES.contains(entity.getType()) || entity instanceof AbstractFish || entity instanceof com.sinscold.newfishing.entity.Beetle) return true;
+        if (entity instanceof AbstractFish) return false; // рыбу (и головастиков) ловят ведром, не сачком
+        if (TYPES.contains(entity.getType()) || entity instanceof com.sinscold.newfishing.entity.Beetle) return true;
         if (entity instanceof Slime slime) return slime.getSize() == 1; // маленькие слизни и магма-кубы
         return living.isBaby(); // маленькие зомби и любые детёныши
     }

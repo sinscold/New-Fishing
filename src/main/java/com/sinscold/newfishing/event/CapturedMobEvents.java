@@ -70,7 +70,7 @@ public final class CapturedMobEvents {
         return stack.is(ModItems.CAPTURED_MOB.get()) && !CapturedMobs.isEmbalmed(stack);
     }
 
-    /** Открытый сундук (и бочка) выпускает всех пойманных мобов, что в нём лежат. Сундук Края не трогаем: это личный склад игрока. */
+    /** Открытый сундук (и бочка) выпускает всех пойманных мобов, что в нём лежат (кроме забальзамированных). Сундук Края не трогаем: это личный склад игрока. */
     @SubscribeEvent
     static void onContainerOpen(PlayerContainerEvent.Open event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getContainer() instanceof ChestMenu menu)) return;
@@ -85,7 +85,7 @@ public final class CapturedMobEvents {
         boolean changed = false;
         for (int i = 0; i < container.getContainerSize(); i++) {
             ItemStack stack = container.getItem(i);
-            if (stack.is(ModItems.CAPTURED_MOB.get())) {
+            if (stack.is(ModItems.CAPTURED_MOB.get()) && !CapturedMobs.isEmbalmed(stack)) { // забальзамированные остаются в хранилище
                 CapturedMobs.release(player.serverLevel(), stack, at.x, at.y, at.z);
                 container.setItem(i, ItemStack.EMPTY);
                 changed = true;
@@ -160,7 +160,10 @@ public final class CapturedMobEvents {
     static void onBuildCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() != net.minecraft.world.item.CreativeModeTabs.SPAWN_EGGS) return;
         event.accept(ModItems.BUG_NET.get());
+        java.util.Set<EntityType<?>> withVariants = java.util.Set.of(EntityType.CAT, EntityType.WOLF, EntityType.RABBIT, EntityType.FOX,
+                EntityType.PARROT, EntityType.FROG); // у них ниже все варианты, без отдельного «обычного»
         for (net.minecraft.world.entity.EntityType<?> type : CapturedMobs.TYPES) {
+            if (withVariants.contains(type)) continue;
             event.accept(CapturedMobs.plain(type, null));
         }
         event.accept(CapturedMobs.plain(com.sinscold.newfishing.registry.ModEntities.BEETLE.get(), null));
@@ -181,10 +184,6 @@ public final class CapturedMobEvents {
         for (int v = 0; v < 5; v++) event.accept(CapturedMobs.plain(EntityType.PARROT, num("Variant", v)));
         event.accept(CapturedMobs.plain(EntityType.FOX, str("Type", "red")));
         event.accept(CapturedMobs.plain(EntityType.FOX, str("Type", "snow")));
-        for (net.minecraft.world.entity.animal.TropicalFish.Variant v : net.minecraft.world.entity.animal.TropicalFish.COMMON_VARIANTS) {
-            event.accept(CapturedMobs.plain(EntityType.TROPICAL_FISH, num("Variant", v.getPackedId())));
-        }
-        event.accept(CapturedMobs.plain(EntityType.TADPOLE, null));
         // детёныши (возраст) всех мобов, у которых они бывают
         for (EntityType<?> type : new EntityType<?>[] {
                 EntityType.CAT, EntityType.OCELOT, EntityType.WOLF, EntityType.CHICKEN, EntityType.RABBIT, EntityType.FOX, EntityType.ARMADILLO,

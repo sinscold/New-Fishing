@@ -71,6 +71,10 @@ public final class ModItems {
             new Item.Properties().food(new FoodProperties.Builder().nutrition(3).saturationModifier(0.3f).fast().build()));
     public static final DeferredItem<Item> GINGERBREAD_MAN = ITEMS.registerSimpleItem("gingerbread_man",
             new Item.Properties().food(new FoodProperties.Builder().nutrition(5).saturationModifier(0.5f).build()));
+    /** Горячее молоко: печь из ведра молока (4 шт.), 2 сытости и 6 насыщения, «Комфорт» FD. */
+    public static final DeferredItem<Item> HOT_MILK = ITEMS.register("hot_milk",
+            () -> new com.sinscold.newfishing.item.HotMilkItem(new Item.Properties().stacksTo(16)
+                    .food(new FoodProperties.Builder().nutrition(2).saturationModifier(1.5f).alwaysEdible().build())));
     /** Гирляндовая леска: рескин обычной лески (свойства те же), редкая. */
     public static final DeferredItem<Item> GARLAND_LINE = ITEMS.registerSimpleItem("garland_line",
             new Item.Properties().rarity(Rarity.RARE));
