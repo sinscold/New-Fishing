@@ -53,18 +53,25 @@ public class CapturedMobItem extends Item {
         if (type == EntityType.WOLF) return (baby ? "puppy." : "wolf.") + path(tag.getString("variant"), "pale");
         if (type == EntityType.FROG) return "frog." + path(tag.getString("variant"), "temperate");
         if (type == EntityType.RABBIT) {
-            int t = tag.getInt("RabbitType");
-            String name = switch (t) {
+            String name = switch (tag.getInt("RabbitType")) {
                 case 1 -> "white"; case 2 -> "black"; case 3 -> "white_splotched"; case 4 -> "gold"; case 5 -> "salt"; case 99 -> "evil";
                 default -> "brown";
             };
             return (baby ? "bunny." : "rabbit.") + name;
         }
         if (type == EntityType.PARROT) return "parrot." + Math.floorMod(tag.getInt("Variant"), 5);
-        if (type == EntityType.FOX) return "fox." + ("snow".equals(tag.getString("Type")) ? "snow" : "red");
-        if (type == EntityType.OCELOT && baby) return "ocelot_kitten";
-        return null;
+        if (type == EntityType.FOX) return (baby ? "fox_kit." : "fox.") + ("snow".equals(tag.getString("Type")) ? "snow" : "red");
+        if (!baby) return null;
+        if (type == EntityType.MOOSHROOM) return "baby.mooshroom." + ("brown".equals(tag.getString("Type")) ? "brown" : "red");
+        if (type == EntityType.ZOMBIE_VILLAGER) return "baby.zombie"; // как у обычного зомби
+        String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
+        return BABIES.contains(id) ? "baby." + id : null;
     }
+
+    /** Детёныши со своим названием (ключ captured.newfishing.baby.<id>). */
+    private static final java.util.Set<String> BABIES = java.util.Set.of("ocelot", "chicken", "armadillo", "pig", "cow", "sheep", "goat",
+            "horse", "donkey", "mule", "skeleton_horse", "zombie_horse", "llama", "trader_llama", "camel", "sniffer", "panda", "polar_bear",
+            "turtle", "bee", "hoglin", "strider", "zoglin", "zombie", "husk", "drowned", "zombified_piglin");
 
     private static String path(String id, String fallback) {
         if (id == null || id.isEmpty()) return fallback;
@@ -91,7 +98,10 @@ public class CapturedMobItem extends Item {
         if (CapturedMobs.isEmbalmed(stack)) {
             tooltip.add(Component.translatable("tooltip.newfishing.captured.embalmed").withStyle(ChatFormatting.GOLD));
         }
-        if (tag.contains("CustomName")) {
+        Component renamed = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+        if (renamed != null) {
+            tooltip.add(Component.translatable("tooltip.newfishing.captured.name", renamed).withStyle(ChatFormatting.GRAY));
+        } else if (tag.contains("CustomName")) {
             try {
                 Component name = context.registries() == null ? null : Component.Serializer.fromJson(tag.getString("CustomName"), context.registries());
                 if (name != null) tooltip.add(Component.translatable("tooltip.newfishing.captured.name", name).withStyle(ChatFormatting.GRAY));

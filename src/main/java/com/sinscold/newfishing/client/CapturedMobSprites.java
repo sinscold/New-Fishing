@@ -130,22 +130,39 @@ public final class CapturedMobSprites {
         if (baby && type == net.minecraft.world.entity.EntityType.TURTLE) return 2.0F;
         if (type == net.minecraft.world.entity.EntityType.CHICKEN && !baby) return 1.5F;
         if (type == net.minecraft.world.entity.EntityType.PARROT || type == net.minecraft.world.entity.EntityType.VEX) return 1.5F;
-        if (baby && !BABY_NORMAL.contains(type)) return 1.5F;
-        return 1.0F;
+        float z = baby && !BABY_NORMAL.contains(type) ? 1.5F : 1.0F;
+        if (baby && (type == net.minecraft.world.entity.EntityType.PANDA || type == net.minecraft.world.entity.EntityType.ZOGLIN
+                || type == net.minecraft.world.entity.EntityType.ARMADILLO)) z *= 0.5F;
+        if (baby && ZOMBIES.contains(type)) z *= 1.5F;
+        return z;
     }
 
-    /** Детёныши свиньи, волка, хоглина и зоглина: фокус кадра на голове (она впереди тела). */
+    /** Маленькие зомби: крупнее и кадр по голове (она занимает верх модели). */
+    private static final java.util.Set<net.minecraft.world.entity.EntityType<?>> ZOMBIES = java.util.Set.of(
+            net.minecraft.world.entity.EntityType.ZOMBIE, net.minecraft.world.entity.EntityType.ZOMBIE_VILLAGER,
+            net.minecraft.world.entity.EntityType.HUSK, net.minecraft.world.entity.EntityType.DROWNED,
+            net.minecraft.world.entity.EntityType.ZOMBIFIED_PIGLIN);
+
+    /** Детёныши четвероногих, у которых голова впереди тела: кадр по голове. */
+    private static final java.util.Set<net.minecraft.world.entity.EntityType<?>> HEAD_FORWARD = java.util.Set.of(
+            net.minecraft.world.entity.EntityType.PIG, net.minecraft.world.entity.EntityType.WOLF,
+            net.minecraft.world.entity.EntityType.HOGLIN, net.minecraft.world.entity.EntityType.ZOGLIN,
+            net.minecraft.world.entity.EntityType.COW, net.minecraft.world.entity.EntityType.MOOSHROOM,
+            net.minecraft.world.entity.EntityType.SHEEP, net.minecraft.world.entity.EntityType.PANDA,
+            net.minecraft.world.entity.EntityType.GOAT);
+
+    /** Детёныши из HEAD_FORWARD: фокус кадра на голове (она впереди тела). */
     private static boolean headFocus(Entity entity) {
-        net.minecraft.world.entity.EntityType<?> type = entity.getType();
-        return entity instanceof net.minecraft.world.entity.LivingEntity living && living.isBaby()
-                && (type == net.minecraft.world.entity.EntityType.PIG || type == net.minecraft.world.entity.EntityType.WOLF
-                || type == net.minecraft.world.entity.EntityType.HOGLIN || type == net.minecraft.world.entity.EntityType.ZOGLIN);
+        return entity instanceof net.minecraft.world.entity.LivingEntity living && living.isBaby() && HEAD_FORWARD.contains(entity.getType());
     }
 
     private static ResourceLocation draw(Minecraft mc, CompoundTag data) {
         Entity entity = CapturedMobItemRenderer.entityFor(data);
         if (entity == null) return null;
         float eye = Math.max(entity.getEyeHeight(), 0.1F);
+        if (entity instanceof net.minecraft.world.entity.LivingEntity living && living.isBaby() && ZOMBIES.contains(entity.getType())) {
+            eye = Math.max(entity.getBbHeight(), 0.1F) * 0.72F; // середина большой детской головы
+        }
         float height = Math.max(entity.getBbHeight(), 0.1F);
         float width = Math.max(entity.getBbWidth(), 0.1F);
         // половина видимой области: от головы до самой далёкой точки (с запасом на ушки, хвост, наклон)

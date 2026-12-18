@@ -193,14 +193,9 @@ public final class CapturedMobEvents {
                 EntityType.HOGLIN, EntityType.STRIDER}) {
             event.accept(CapturedMobs.plain(type, num("Age", -24000)));
         }
-        for (int v = 0; v < 5; v++) { // детёныши аксолотля всех окрасов
-            CompoundTag t = num("Age", -24000);
-            t.putInt("Variant", v);
-            event.accept(CapturedMobs.plain(EntityType.AXOLOTL, t));
-        }
         // маленькие зомби и другие с флагом IsBaby
         for (EntityType<?> type : new EntityType<?>[] {
-                EntityType.ZOMBIE, EntityType.ZOMBIE_VILLAGER, EntityType.HUSK, EntityType.DROWNED, EntityType.ZOMBIFIED_PIGLIN, EntityType.PIGLIN,
+                EntityType.ZOMBIE, EntityType.ZOMBIE_VILLAGER, EntityType.HUSK, EntityType.DROWNED, EntityType.ZOMBIFIED_PIGLIN,
                 EntityType.ZOGLIN}) {
             CompoundTag t = new CompoundTag();
             t.putBoolean("IsBaby", true);

@@ -91,7 +91,12 @@ public final class CapturedMobs {
             }
             if (name != null) tag.putString(OWNER_NAME, name);
         }
-        return fromEntityTag(tag);
+        ItemStack stack = fromEntityTag(tag);
+        // кличка видна как имя предмета (и в рамке); её же можно поменять на наковальне
+        if (entity.hasCustomName() && entity.getCustomName() != null) {
+            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, entity.getCustomName().copy());
+        }
+        return stack;
     }
 
     /** Из сохранения существа: лишнее убирается, без особых данных остаются только id и внешность. */
@@ -184,6 +189,9 @@ public final class CapturedMobs {
             if (entity instanceof Mob mob) {
                 mob.setPersistenceRequired(); // пойманный моб не должен тут же исчезнуть
             }
+            // имя, данное предмету на наковальне, становится кличкой существа
+            net.minecraft.network.chat.Component renamed = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+            if (renamed != null) entity.setCustomName(renamed.copy());
             if (place != null && entity instanceof com.sinscold.newfishing.entity.Beetle beetle) {
                 beetle.placeOnFace(place.getBlockPos(), place.getDirection(), place.getLocation());
             }
