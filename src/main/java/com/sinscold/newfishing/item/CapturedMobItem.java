@@ -38,7 +38,38 @@ public class CapturedMobItem extends Item {
                 // повреждённое имя: показываем вид существа
             }
         }
+        String variant = tag == null ? null : variantKey(type, tag);
+        if (variant != null) return Component.translatable("captured.newfishing." + variant);
         return type.getDescription().copy();
+    }
+
+    /**
+     * Ключ перевода разновидности (кошки, волки, лягушки, кролики, попугаи, лисы; у детёнышей кошек, волков и кроликов —
+     * свои названия «котёнок», «щенок», «крольчонок»; детёныш оцелота — «котёнок оцелота»). null — обычное имя вида.
+     */
+    private static String variantKey(EntityType<?> type, CompoundTag tag) {
+        boolean baby = tag.getInt("Age") < 0 || tag.getBoolean("IsBaby");
+        if (type == EntityType.CAT) return (baby ? "kitten." : "cat.") + path(tag.getString("variant"), "tabby");
+        if (type == EntityType.WOLF) return (baby ? "puppy." : "wolf.") + path(tag.getString("variant"), "pale");
+        if (type == EntityType.FROG) return "frog." + path(tag.getString("variant"), "temperate");
+        if (type == EntityType.RABBIT) {
+            int t = tag.getInt("RabbitType");
+            String name = switch (t) {
+                case 1 -> "white"; case 2 -> "black"; case 3 -> "white_splotched"; case 4 -> "gold"; case 5 -> "salt"; case 99 -> "evil";
+                default -> "brown";
+            };
+            return (baby ? "bunny." : "rabbit.") + name;
+        }
+        if (type == EntityType.PARROT) return "parrot." + Math.floorMod(tag.getInt("Variant"), 5);
+        if (type == EntityType.FOX) return "fox." + ("snow".equals(tag.getString("Type")) ? "snow" : "red");
+        if (type == EntityType.OCELOT && baby) return "ocelot_kitten";
+        return null;
+    }
+
+    private static String path(String id, String fallback) {
+        if (id == null || id.isEmpty()) return fallback;
+        int colon = id.indexOf(':');
+        return colon < 0 ? id : id.substring(colon + 1);
     }
 
     @Override
