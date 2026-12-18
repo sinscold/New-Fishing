@@ -36,7 +36,8 @@ public final class ModItems {
 
     // --- Морской ёж (ловится в тёплом океане) и наживка из него ---
     public static final DeferredItem<Item> SEA_URCHIN = ITEMS.registerSimpleItem("sea_urchin");
-    public static final DeferredItem<Item> URCHIN_PULP = ITEMS.registerSimpleItem("urchin_pulp");
+    public static final DeferredItem<Item> URCHIN_PULP = ITEMS.registerSimpleItem("urchin_pulp",
+            new Item.Properties().food(new FoodProperties.Builder().nutrition(2).saturationModifier(0.75f).fast().build()));
 
     // --- Устрица (коралловый риф, пляж, пустыня): разделывается на мясо мидии, иногда с жемчугом ---
     public static final DeferredItem<Item> OYSTER = ITEMS.registerSimpleItem("oyster");
@@ -117,7 +118,8 @@ public final class ModItems {
     public static final DeferredItem<Item> PRO_BAIT = ITEMS.registerSimpleItem("pro_bait",
             new Item.Properties().rarity(Rarity.UNCOMMON));
     /** Личинка (подзол, 20%) и червяк (земля 5%, дёрн 10%) выкапываются лопатой; жук из выеденных брёвен в жарких биомах. */
-    public static final DeferredItem<Item> FAT_GRUB = ITEMS.register("fat_grub", () -> new com.sinscold.newfishing.item.FatGrubItem(new Item.Properties()));
+    public static final DeferredItem<Item> FAT_GRUB = ITEMS.register("fat_grub", () -> new com.sinscold.newfishing.item.FatGrubItem(new Item.Properties()
+            .food(new FoodProperties.Builder().nutrition(2).saturationModifier(0.1f).fast().build())));
     public static final DeferredItem<Item> WORM = ITEMS.registerSimpleItem("worm");
     public static final DeferredItem<net.minecraft.world.item.BlockItem> BURIED_BEETLE_SAND = ITEMS.registerSimpleBlockItem("buried_beetle_sand", ModBlocks.BURIED_BEETLE_SAND);
     public static final DeferredItem<net.minecraft.world.item.BlockItem> BURIED_BEETLE_RED_SAND = ITEMS.registerSimpleBlockItem("buried_beetle_red_sand", ModBlocks.BURIED_BEETLE_RED_SAND);

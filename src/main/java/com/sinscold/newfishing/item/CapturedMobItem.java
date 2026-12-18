@@ -33,12 +33,12 @@ public class CapturedMobItem extends Item {
         if (tag != null && tag.contains("CustomName")) {
             try {
                 Component custom = Component.Serializer.fromJson(tag.getString("CustomName"), net.minecraft.core.RegistryAccess.EMPTY);
-                if (custom != null) return Component.translatable("item.newfishing.captured_mob.named", custom);
+                if (custom != null) return custom.copy();
             } catch (RuntimeException ignored) {
                 // повреждённое имя: показываем вид существа
             }
         }
-        return Component.translatable("item.newfishing.captured_mob.named", type.getDescription());
+        return type.getDescription().copy();
     }
 
     @Override
@@ -78,7 +78,10 @@ public class CapturedMobItem extends Item {
             tooltip.add(Component.translatable("tooltip.newfishing.captured.stung").withStyle(ChatFormatting.RED));
         }
         if (tag.contains("Owner") || tag.contains("owner")) {
-            tooltip.add(Component.translatable("tooltip.newfishing.captured.tamed").withStyle(ChatFormatting.GRAY));
+            String owner = tag.getString(CapturedMobs.OWNER_NAME);
+            tooltip.add(owner.isEmpty()
+                    ? Component.translatable("tooltip.newfishing.captured.tamed").withStyle(ChatFormatting.GRAY)
+                    : Component.translatable("tooltip.newfishing.captured.owner", owner).withStyle(ChatFormatting.GRAY));
         }
         if (tag.contains("Health") && CapturedMobs.hasData(tag)) {
             tooltip.add(Component.translatable("tooltip.newfishing.captured.health", String.format("%.1f", tag.getFloat("Health"))).withStyle(ChatFormatting.GRAY));

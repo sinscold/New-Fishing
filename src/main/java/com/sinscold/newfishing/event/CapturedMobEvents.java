@@ -189,7 +189,7 @@ public final class CapturedMobEvents {
                 EntityType.CAT, EntityType.OCELOT, EntityType.WOLF, EntityType.CHICKEN, EntityType.RABBIT, EntityType.FOX, EntityType.ARMADILLO,
                 EntityType.PIG, EntityType.COW, EntityType.MOOSHROOM, EntityType.SHEEP, EntityType.GOAT, EntityType.HORSE, EntityType.DONKEY,
                 EntityType.MULE, EntityType.SKELETON_HORSE, EntityType.ZOMBIE_HORSE, EntityType.LLAMA, EntityType.TRADER_LLAMA, EntityType.CAMEL,
-                EntityType.SNIFFER, EntityType.PANDA, EntityType.POLAR_BEAR, EntityType.TURTLE, EntityType.BEE, EntityType.VILLAGER,
+                EntityType.SNIFFER, EntityType.PANDA, EntityType.POLAR_BEAR, EntityType.TURTLE, EntityType.BEE,
                 EntityType.HOGLIN, EntityType.STRIDER}) {
             event.accept(CapturedMobs.plain(type, num("Age", -24000)));
         }

@@ -27,7 +27,7 @@ public class BugNetItem extends Item {
 
     /** Ловит существо ударом игрока. Возвращает true, если удар надо отменить (пойман или нет места); false — бить как обычно. */
     public static boolean catchByHit(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
-        if (!CapturedMobs.isCatchable(target)) return false;
+        if (!CapturedMobs.isCatchable(target, player)) return false;
         if (player.level().isClientSide) return true;
         ItemStack captured = CapturedMobs.capture(target);
         if (captured.isEmpty()) return false;

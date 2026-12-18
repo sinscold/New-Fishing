@@ -60,15 +60,37 @@ public final class CapturedMobs {
         if (!(entity instanceof LivingEntity living) || entity instanceof Player || !living.isAlive()) return false;
         if (entity.isPassenger() || entity.isVehicle()) return false;
         if (entity instanceof AbstractFish) return false; // рыбу (и головастиков) ловят ведром, не сачком
+        if (entity instanceof net.minecraft.world.entity.npc.Villager) return false; // детёныша крестьянина не ловим
         if (TYPES.contains(entity.getType()) || entity instanceof com.sinscold.newfishing.entity.Beetle) return true;
         if (entity instanceof Slime slime) return slime.getSize() == 1; // маленькие слизни и магма-кубы
         return living.isBaby(); // маленькие зомби и любые детёныши
     }
 
+    /** Ловить может этот игрок (или раздатчик, catcher = null): прирученного ловит только хозяин. */
+    public static boolean isCatchable(Entity entity, Player catcher) {
+        if (!isCatchable(entity)) return false;
+        if (entity instanceof net.minecraft.world.entity.OwnableEntity ownable && ownable.getOwnerUUID() != null) {
+            return catcher != null && ownable.getOwnerUUID().equals(catcher.getUUID());
+        }
+        return true;
+    }
+
+    /** Ключ с именем хозяина в данных пойманного (только для подсказки; при выпуске игра его игнорирует). */
+    public static final String OWNER_NAME = "NewFishingOwnerName";
+
     /** Пойманный моб с данными существа или пустой стек, если сохранить не удалось. */
     public static ItemStack capture(LivingEntity entity) {
         CompoundTag tag = new CompoundTag();
         if (!entity.save(tag)) return ItemStack.EMPTY;
+        if (entity instanceof net.minecraft.world.entity.OwnableEntity ownable && ownable.getOwnerUUID() != null) {
+            String name = null;
+            if (ownable.getOwner() instanceof Player owner) {
+                name = owner.getGameProfile().getName();
+            } else if (entity.getServer() != null && entity.getServer().getProfileCache() != null) {
+                name = entity.getServer().getProfileCache().get(ownable.getOwnerUUID()).map(com.mojang.authlib.GameProfile::getName).orElse(null);
+            }
+            if (name != null) tag.putString(OWNER_NAME, name);
+        }
         return fromEntityTag(tag);
     }
 

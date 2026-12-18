@@ -30,7 +30,7 @@ public class BugNetDispenseBehavior extends OptionalDispenseItemBehavior {
         Vec3 front = Vec3.atCenterOf(pos.relative(facing));
         Vec3 normal = new Vec3(facing.getStepX(), facing.getStepY(), facing.getStepZ());
         List<LivingEntity> mobs = level.getEntitiesOfClass(LivingEntity.class, new AABB(front, front).inflate(RADIUS),
-                e -> CapturedMobs.isCatchable(e) && e.position().subtract(center).dot(normal) > 0.3);
+                e -> CapturedMobs.isCatchable(e, null) && e.position().subtract(center).dot(normal) > 0.3);
         mobs.sort(Comparator.comparingDouble(e -> e.distanceToSqr(front)));
         for (LivingEntity mob : mobs) {
             ItemStack captured = CapturedMobs.capture(mob);

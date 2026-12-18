@@ -32,8 +32,10 @@ public class ReturnPortalRenderer extends EntityRenderer<ReturnPortal> {
     }
 
     /**
-     * Сам портал рисуется не здесь, а после прозрачных блоков (RenderLevelStageEvent в {@link #onRenderLevel}): иначе стекло
-     * за порталом рисовалось бы поверх него, а существа и стекло позади терялись. Здесь остаётся только тень и прочее.
+     * Сам портал рисуется не здесь, а после всех существ и блок-сущностей, но до полупрозрачных блоков (RenderLevelStageEvent
+     * в {@link #onRenderLevel}): существа позади видны сквозь прозрачные пиксели, а цветное стекло, вода и лёд, которые
+     * рисуются позже, ложатся поверх портала с прозрачностью. Раньше он рисовался после полупрозрачных блоков, и цветное
+     * стекло перед ним (пишет глубину) его полностью закрывало. Портал глубину не пишет (entityTranslucentEmissive).
      */
     @Override
     public void render(ReturnPortal entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
@@ -42,7 +44,7 @@ public class ReturnPortalRenderer extends EntityRenderer<ReturnPortal> {
 
     @net.neoforged.bus.api.SubscribeEvent
     public static void onRenderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
-        if (event.getStage() != net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        if (event.getStage() != net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return;
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level == null) return;
         net.minecraft.world.phys.Vec3 cam = event.getCamera().getPosition();

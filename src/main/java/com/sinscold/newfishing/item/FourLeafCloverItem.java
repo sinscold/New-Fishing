@@ -16,5 +16,12 @@ public class FourLeafCloverItem extends BlockItem {
     }
 
     @Override
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+            java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+        tooltip.add(net.minecraft.network.chat.Component.translatable("item.newfishing.four_leaf_clover.desc")
+                .withStyle(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC));
+    }
+
+    @Override
     public void registerBlocks(Map<Block, Item> map, Item item) {}
 }

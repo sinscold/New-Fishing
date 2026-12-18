@@ -146,7 +146,7 @@
   "tooltip.newfishing.iron_rod_hint": "Works in a dispenser: a redstone signal casts and reels in",
   "message.newfishing.iron_rod_hands": "This rod only works in a dispenser",
   "block.newfishing.clover": "Clover",
-  "item.newfishing.four_leaf_clover": "Four-Leaf Clover",
+  "item.newfishing.four_leaf_clover": "Lucky Clover",
   "item.newfishing.horseshoe": "Horseshoe",
   "item.newfishing.horseshoe_armor": "Horseshoe Set for Horses",
   "item.newfishing.trinket_pouch": "Trinket Pouch",
@@ -155,7 +155,6 @@
   "tooltip.newfishing.trinket_pouch": "Luck: +%s%%",
   "item.newfishing.bug_net": "Bug Net",
   "item.newfishing.captured_mob": "Captured Mob",
-  "item.newfishing.captured_mob.named": "Captured %s",
   "message.newfishing.net_inventory_full": "No room in the inventory",
   "tooltip.newfishing.captured.embalmed": "Embalmed",
   "tooltip.newfishing.captured.name": "Name: %s",
@@ -183,5 +182,7 @@
   "newfishing.configuration.debugBeetlePaths": "Show beetle paths (debug)",
   "block.newfishing.wreath": "Christmas Wreath",
   "item.newfishing.santa_hat": "Santa Hat",
-  "item.newfishing.ugly_sweater": "Ugly Sweater"
+  "item.newfishing.ugly_sweater": "Ugly Sweater",
+  "item.newfishing.four_leaf_clover.desc": "Magically delicious! Please do not eat!",
+  "tooltip.newfishing.captured.owner": "Owner: %s"
 }
