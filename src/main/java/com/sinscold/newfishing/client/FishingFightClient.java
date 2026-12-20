@@ -164,6 +164,7 @@ public final class FishingFightClient {
         Minecraft mc = Minecraft.getInstance();
         boolean pull = mc.screen == null && mc.options.keyAttack.isDown();
         int action = pull ? FishFight.INPUT_PULL : FishFight.INPUT_NONE;
+        playReelSound(pull);
         // положение удочки шлём грубо (шаг 0,1), чтобы не слать пакет на каждое движение мыши
         float roundedX = Math.round(rodX * 10.0F) / 10.0F;
         float roundedY = Math.round(rodY * 10.0F) / 10.0F;
@@ -322,6 +323,20 @@ public final class FishingFightClient {
         float volume = 0.25F + tension * 0.5F;
         Minecraft.getInstance().getSoundManager().play(
                 net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(ModSounds.LINE_TENSION.get(), pitch, volume));
+    }
+
+    private static int reelCooldown;
+
+    /** Треск катушки, пока игрок мотает леску (ЛКМ): щелчок раз в 3 тика со случайной высотой. */
+    private static void playReelSound(boolean pull) {
+        if (!pull) {
+            reelCooldown = 0;
+            return;
+        }
+        if (--reelCooldown > 0) return;
+        reelCooldown = 3;
+        Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                ModSounds.REEL_CLICK.get(), 1.3F + RANDOM.nextFloat() * 0.4F, 0.35F));
     }
 
     private FishingFightClient() {}

@@ -10,7 +10,8 @@
     "LootTableMixin",
     "PigMixin",
     "PotionBrewingMixin",
-    "StriderMixin"
+    "StriderMixin",
+    "VillagerFoodAccessor"
   ],
   "injectors": {
     "defaultRequire": 0

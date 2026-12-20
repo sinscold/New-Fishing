@@ -47,5 +47,14 @@
       }
     ],
     "subtitle": "subtitles.newfishing.line_tension"
+  },
+  "reel_click": {
+    "sounds": [
+      {
+        "name": "minecraft:random/click",
+        "volume": 0.4
+      }
+    ],
+    "subtitle": "subtitles.newfishing.reel_click"
   }
 }

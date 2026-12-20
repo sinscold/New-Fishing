@@ -22,6 +22,12 @@ public class FourLeafCloverItem extends BlockItem {
                 .withStyle(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC));
     }
 
+    /** BlockItem берёт название у блока (то есть у трёхлистного клевера); у этого предмета своё название. */
+    @Override
+    public String getDescriptionId() {
+        return "item.newfishing.four_leaf_clover";
+    }
+
     @Override
     public void registerBlocks(Map<Block, Item> map, Item item) {}
 }

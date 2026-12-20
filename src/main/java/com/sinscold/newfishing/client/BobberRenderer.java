@@ -120,6 +120,8 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
      * поэтому стоят на месте: длиннее леска — просто больше лампочек.
      */
     private static final float GARLAND_SPACING = 6.0F * PIXEL;
+    /** Пиксели-«хвоинки» по краям гирляндовой лески: через столько вдоль кривой, поочерёдно с одной и с другой стороны. */
+    private static final float GARLAND_EDGE_SPACING = 3.0F * PIXEL;
 
     /** Палитра по виду лески: 0 обычная, 1 незеритовая, 2 фантомная, 3 гирляндовая (зелёная, огоньки рисуются отдельно). */
     static int[] palette(int kind) {
@@ -147,6 +149,9 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
     private static final float[] CELL_S = new float[1600];
     /** Цвет лампочки в клетке (0 — лампочки нет). */
     private static final int[] CELL_LIGHT = new int[1600];
+    /** Клетки «хвоинок» по краям гирляндовой лески. */
+    private static final int[] EDGE_A = new int[1600];
+    private static final int[] EDGE_B = new int[1600];
 
     /**
      * Леска из «пикселей» в 2D по сетке: вся леска лежит в одной плоскости, которая проходит через её концы (руку и поплавок)
@@ -223,6 +228,34 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
                 if (pick > 0 && pick < cells - 1) CELL_LIGHT[pick] = GARLAND_LIGHTS[(n - 1) % GARLAND_LIGHTS.length];
             }
         }
+        // хвоинки гирлянды: клетка рядом с леской (поперёк её местного направления), поочерёдно с разных сторон,
+        // тоже от кончика удочки по длине кривой, поэтому не бегают при изменении длины
+        int edges = 0;
+        if (palette.length > 3 && cells > 4) {
+            int k = cells - 1;
+            for (int n = 1; edges < EDGE_A.length; n++) {
+                float at = arc - n * GARLAND_EDGE_SPACING;
+                if (at < 2.0F * PIXEL) break; // у поплавка хвоинок нет
+                while (k > 0 && CELL_S[k - 1] >= at) k--;
+                int lo = Math.max(0, k - 2), hi = Math.min(cells - 1, k + 2);
+                int da = CELL_A[hi] - CELL_A[lo], db = CELL_B[hi] - CELL_B[lo];
+                int side = (n & 1) == 0 ? 1 : -1;
+                int ea = CELL_A[k], eb = CELL_B[k];
+                if (Math.abs(da) >= Math.abs(db)) eb += side; // леска идёт вдоль оси A: хвоинка выше или ниже
+                else ea += side; // леска идёт вдоль B: хвоинка слева или справа
+                boolean onLine = false; // не рисуем поверх самой лески (лесенка может проходить рядом)
+                for (int j = Math.max(0, k - 4); j <= Math.min(cells - 1, k + 4); j++) {
+                    if (CELL_A[j] == ea && CELL_B[j] == eb) {
+                        onLine = true;
+                        break;
+                    }
+                }
+                if (onLine) continue;
+                EDGE_A[edges] = ea;
+                EDGE_B[edges] = eb;
+                edges++;
+            }
+        }
         // 2) рисунок растягивается на всю длину лески: тёмные концы, полутон, длинная светлая середина
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(LINE));
         PoseStack.Pose pose = poseStack.last();
@@ -238,6 +271,12 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
                 color = CELL_LIGHT[k]; // лампочка гирлянды
             }
             quad(consumer, pose, x, y, z, halfA, halfB, light, color);
+        }
+        for (int k = 0; k < edges; k++) {
+            float a = EDGE_A[k] * PIXEL;
+            float b = EDGE_B[k] * PIXEL;
+            quad(consumer, pose, axisA.x * a + axisB.x * b, axisA.y * a + axisB.y * b + originY, axisA.z * a + axisB.z * b,
+                    halfA, halfB, light, palette[0]);
         }
     }
 

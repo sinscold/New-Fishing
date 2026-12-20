@@ -1753,6 +1753,10 @@ public class Beetle extends PathfinderMob {
                 abandonHome(); // бревно сломали
             }
         }
+        if (home != null && fed && server.getBlockEntity(home) instanceof EatenLogBlockEntity own && own.isOccupied()) {
+            relocate(home); // своё бревно занято: селится рядом
+            return;
+        }
         if (home == null) {
             // без дома: сначала свободное выеденное бревно рядом (поселиться), иначе своё строит из обычного
             BlockPos free = findFreeLog();
@@ -1760,6 +1764,14 @@ public class Beetle extends PathfinderMob {
                 home = free;
                 trips = 0;
                 startTask(Task.TO_HOME, free);
+                return;
+            }
+            // все выеденные брёвна рядом заняты: строит новое по соседству с занятым (так жуки выедают лес)
+            BlockPos busy = findNearest(blockPosition(), 12, 3, 8, (p, s) -> s.getBlock() instanceof com.sinscold.newfishing.block.EatenLogBlock
+                    && level().getBlockEntity(p) instanceof EatenLogBlockEntity log && log.isOccupied());
+            BlockPos next = busy == null ? null : findNeighborLog(busy);
+            if (next != null) {
+                startTask(Task.TO_TREE, next);
                 return;
             }
             BlockPos tree = findNearest(blockPosition(), 12, 3, 8, (p, s) -> EatenLogs.isNaturalLog(s) && !p.equals(failed) && logHeight(p) >= MIN_LOG_HEIGHT);
@@ -1805,13 +1817,42 @@ public class Beetle extends PathfinderMob {
             case TO_SAND -> isSand(st) && !solidAt(goal.above());
             case TO_LEAVES -> isLeaf(st);
             case TO_TREE -> EatenLogs.isNaturalLog(st);
-            case TO_HOME -> level().getBlockEntity(goal) instanceof EatenLogBlockEntity;
+            case TO_HOME -> level().getBlockEntity(goal) instanceof EatenLogBlockEntity log && !log.isOccupied(); // заняли: селится рядом
             case TO_CHEST -> level().getBlockEntity(goal) instanceof ChestBlockEntity c && hasFood(c);
             case TO_HIVE -> st.is(BlockTags.BEEHIVES) && st.hasProperty(BeehiveBlock.HONEY_LEVEL) && st.getValue(BeehiveBlock.HONEY_LEVEL) > 0;
             case TO_FOOD -> !level().getEntitiesOfClass(ItemEntity.class, new AABB(goal).inflate(1.5), e -> isFood(e.getItem())).isEmpty();
             case TO_MATE -> !level().getEntitiesOfClass(Beetle.class, new AABB(goal).inflate(2.0), b -> b != this && b.isAlive() && b.isKiller() == isKiller()).isEmpty(); // сородич ушёл: ищем, где он теперь
             default -> true;
         };
+    }
+
+    /**
+     * Бревно {@code busy} занято: другое свободное выеденное бревно рядом, иначе новое строится из обычного бревна по соседству с занятым
+     * (то же дерево или соседнее), иначе обычный поиск дерева.
+     */
+    private void relocate(BlockPos busy) {
+        trips = 0;
+        BlockPos free = findFreeLog();
+        if (free != null) {
+            home = free;
+            startTask(Task.TO_HOME, free);
+            return;
+        }
+        home = null;
+        BlockPos next = findNeighborLog(busy);
+        if (next != null) {
+            startTask(Task.TO_TREE, next);
+        } else {
+            task = Task.IDLE;
+            goal = null;
+            planTimer = 1;
+        }
+    }
+
+    /** Обычное бревно дуба/акации/тропического дерева в 2 блоках от выеденного (высота над землёй не важна). */
+    private BlockPos findNeighborLog(BlockPos around) {
+        BlockPos near = findNearest(around, 1, 1, 1, (p, s) -> EatenLogs.isNaturalLog(s) && !p.equals(failed));
+        return near != null ? near : findNearest(around, 2, 2, 2, (p, s) -> EatenLogs.isNaturalLog(s) && !p.equals(failed));
     }
 
     /** Выеденное бревно рядом, в котором сейчас никто не сидит (поселиться в нём вместо постройки своего). */
@@ -1917,13 +1958,8 @@ public class Beetle extends PathfinderMob {
         if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
         if (done == Task.TO_HOME) {
             if (home != null && server.getBlockEntity(home) instanceof EatenLogBlockEntity log && log.isOccupied()) {
-                // своё бревно занято другим жуком: селится в другое свободное, иначе строит новое
-                BlockPos other = findFreeLog();
-                home = other;
-                trips = 0;
-                if (other != null) startTask(Task.TO_HOME, other);
-                else planTimer = 1;
-                if (other == null) goal = null;
+                // своё бревно занято другим жуком: селится в другое свободное, иначе строит новое по соседству
+                relocate(home);
                 return;
             }
             if (home != null && server.getBlockEntity(home) instanceof EatenLogBlockEntity log) {

@@ -117,6 +117,7 @@
   "message.newfishing.sonar_nothing": "Сонар: на крючке пусто, улова не будет",
   "message.newfishing.fish_escaped": "Рыба сорвалась!",
   "subtitles.newfishing.line_tension": "Леска скрипит",
+  "subtitles.newfishing.reel_click": "Трещит катушка",
   "item.newfishing.sea_urchin": "Морской ёж",
   "item.newfishing.urchin_pulp": "Мякоть ежа",
   "newfishing.configuration.fishing": "Рыбалка",

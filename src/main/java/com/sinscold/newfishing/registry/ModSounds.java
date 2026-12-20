@@ -30,5 +30,9 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> LINE_TENSION = SOUNDS.register("line_tension",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "line_tension")));
 
+    /** Треск механизма катушки, пока в мини-игре мотают леску (ЛКМ). Пока ванильный щелчок, Синс положит свой sounds/reel_click.ogg. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> REEL_CLICK = SOUNDS.register("reel_click",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "reel_click")));
+
     private ModSounds() {}
 }
