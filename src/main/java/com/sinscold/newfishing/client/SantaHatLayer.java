@@ -8,11 +8,8 @@ import com.sinscold.newfishing.event.SantaHats;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
@@ -38,15 +35,14 @@ public final class SantaHatLayer<T extends LivingEntity, M extends EntityModel<T
         this.hat = hat;
     }
 
-    /** Модель колпака 32×32: поля, тулья, верхушка и помпон (рисуется вокруг точки (0, 0, 0), вверх — минус по Y). */
+    /**
+     * Верх колпака из модели Синса (models-src/santa_hat.bbmodel, без полосы вокруг головы — она по размеру головы игрока):
+     * поля, конус, свисающий конец и помпон, текстура 64×64; макушка в точке (0, 0, 0), вверх — минус по Y.
+     */
     public static LayerDefinition createLayer() {
         MeshDefinition mesh = new MeshDefinition();
-        PartDefinition root = mesh.getRoot();
-        root.addOrReplaceChild("brim", CubeListBuilder.create().texOffs(0, 0).addBox(-3.0F, -1.0F, -3.0F, 6.0F, 1.0F, 6.0F), PartPose.ZERO);
-        root.addOrReplaceChild("body", CubeListBuilder.create().texOffs(0, 8).addBox(-2.0F, -4.0F, -2.0F, 4.0F, 3.0F, 4.0F), PartPose.ZERO);
-        root.addOrReplaceChild("top", CubeListBuilder.create().texOffs(0, 16).addBox(-1.0F, -6.0F, -0.5F, 2.0F, 2.0F, 2.0F), PartPose.ZERO);
-        root.addOrReplaceChild("pom", CubeListBuilder.create().texOffs(16, 16).addBox(-1.0F, -7.0F, 0.5F, 2.0F, 1.0F, 2.0F), PartPose.ZERO);
-        return LayerDefinition.create(mesh, 32, 32);
+        HolidayArmorModels.addHatTop(mesh.getRoot(), 8.0F);
+        return LayerDefinition.create(mesh, 64, 64);
     }
 
     @Override
@@ -73,9 +69,10 @@ public final class SantaHatLayer<T extends LivingEntity, M extends EntityModel<T
      * лошадь: (0; 4; −12) с наклоном 30°, верх на y −11) и подбираются на глаз.
      */
     private static float[] pose(EntityType<?> type) {
-        if (type == EntityType.WOLF) return new float[]{-1.0F, 13.5F, -7.0F, 0.0F, 1.0F, -3.0F, 0.0F, 1.0F};
-        if (type == EntityType.CAT) return new float[]{0.0F, 15.0F, -9.0F, 0.0F, 0.0F, -2.0F, -1.0F, 0.85F};
-        if (type == EntityType.HORSE) return new float[]{0.0F, 4.0F, -12.0F, 30.0F, 0.0F, -10.0F, 1.0F, 1.1F};
+        // масштаб: колпак Синса сделан на голову игрока (поля 8 пикселей), голова кошки 5, волка 6, лошади 5×7
+        if (type == EntityType.WOLF) return new float[]{-1.0F, 13.5F, -7.0F, 0.0F, 1.0F, -3.0F, 0.0F, 0.75F};
+        if (type == EntityType.CAT) return new float[]{0.0F, 15.0F, -9.0F, 0.0F, 0.0F, -2.0F, -1.0F, 0.64F};
+        if (type == EntityType.HORSE) return new float[]{0.0F, 4.0F, -12.0F, 30.0F, 0.0F, -10.0F, 1.0F, 0.82F};
         return null;
     }
 }
