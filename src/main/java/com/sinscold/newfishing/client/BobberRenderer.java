@@ -116,11 +116,11 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
     /** Лампочки гирляндовой лески: лаймовая, голубая, красная (идут по кругу). */
     private static final int[] GARLAND_LIGHTS = {0xFF7FFF3A, 0xFF5AD8FF, 0xFFFF3B3B};
     /**
-     * Расстояние между лампочками вдоль лески (в блоках). Лампочки отсчитываются от кончика удочки по длине кривой,
+     * Расстояние между лампочками вдоль лески (в блоках). Лампочки отсчитываются от поплавка по длине кривой,
      * поэтому стоят на месте: длиннее леска — просто больше лампочек.
      */
     private static final float GARLAND_SPACING = 6.0F * PIXEL;
-    /** Пиксели-«хвоинки» по краям гирляндовой лески: через столько вдоль кривой, поочерёдно с одной и с другой стороны. */
+    /** Боковые огоньки по краям гирляндовой лески: через столько вдоль кривой (от поплавка), поочерёдно с одной и с другой стороны. */
     private static final float GARLAND_EDGE_SPACING = 3.0F * PIXEL;
 
     /** Палитра по виду лески: 0 обычная, 1 незеритовая, 2 фантомная, 3 гирляндовая (зелёная, огоньки рисуются отдельно). */
@@ -149,9 +149,10 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
     private static final float[] CELL_S = new float[1600];
     /** Цвет лампочки в клетке (0 — лампочки нет). */
     private static final int[] CELL_LIGHT = new int[1600];
-    /** Клетки «хвоинок» по краям гирляндовой лески. */
+    /** Клетки и цвета боковых огоньков гирляндовой лески. */
     private static final int[] EDGE_A = new int[1600];
     private static final int[] EDGE_B = new int[1600];
+    private static final int[] EDGE_C = new int[1600];
 
     /**
      * Леска из «пикселей» в 2D по сетке: вся леска лежит в одной плоскости, которая проходит через её концы (руку и поплавок)
@@ -217,26 +218,27 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
             CELL_LIGHT[cells] = 0;
             cells++;
         }
-        // лампочки гирлянды: через равные расстояния по кривой от кончика удочки (конец t = 1), цвет по номеру лампочки
+        // лампочки гирлянды: через равные расстояния по кривой от поплавка (t = 0), цвет по номеру лампочки.
+        // Когда леска удлиняется, она выходит из удочки, поэтому новые лампочки появляются у кончика удочки, а не у поплавка
         if (palette.length > 3 && cells > 2) {
-            int k = cells - 1;
+            int k = 0;
             for (int n = 1; ; n++) {
-                float at = arc - n * GARLAND_SPACING;
-                if (at < 2.0F * PIXEL) break; // у самого поплавка лампочек нет
-                while (k > 0 && CELL_S[k - 1] >= at) k--;
+                float at = n * GARLAND_SPACING;
+                if (at > arc - 2.0F * PIXEL) break; // у самого кончика удочки лампочек нет
+                while (k < cells - 1 && CELL_S[k] < at) k++;
                 int pick = (k > 0 && at - CELL_S[k - 1] < CELL_S[k] - at) ? k - 1 : k;
                 if (pick > 0 && pick < cells - 1) CELL_LIGHT[pick] = GARLAND_LIGHTS[(n - 1) % GARLAND_LIGHTS.length];
             }
         }
-        // хвоинки гирлянды: клетка рядом с леской (поперёк её местного направления), поочерёдно с разных сторон,
-        // тоже от кончика удочки по длине кривой, поэтому не бегают при изменении длины
+        // боковые огоньки гирлянды: клетка рядом с леской (поперёк её местного направления), поочерёдно с разных сторон,
+        // по тем же правилам, что и лампочки на леске: отсчёт от поплавка по длине кривой, цвета лайм/голубой/красный по кругу
         int edges = 0;
         if (palette.length > 3 && cells > 4) {
-            int k = cells - 1;
+            int k = 0;
             for (int n = 1; edges < EDGE_A.length; n++) {
-                float at = arc - n * GARLAND_EDGE_SPACING;
-                if (at < 2.0F * PIXEL) break; // у поплавка хвоинок нет
-                while (k > 0 && CELL_S[k - 1] >= at) k--;
+                float at = n * GARLAND_EDGE_SPACING;
+                if (at > arc - 2.0F * PIXEL) break; // у кончика удочки боковых огоньков нет
+                while (k < cells - 1 && CELL_S[k] < at) k++;
                 int lo = Math.max(0, k - 2), hi = Math.min(cells - 1, k + 2);
                 int da = CELL_A[hi] - CELL_A[lo], db = CELL_B[hi] - CELL_B[lo];
                 int side = (n & 1) == 0 ? 1 : -1;
@@ -253,6 +255,7 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
                 if (onLine) continue;
                 EDGE_A[edges] = ea;
                 EDGE_B[edges] = eb;
+                EDGE_C[edges] = GARLAND_LIGHTS[(n - 1) % GARLAND_LIGHTS.length];
                 edges++;
             }
         }
@@ -276,7 +279,7 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
             float a = EDGE_A[k] * PIXEL;
             float b = EDGE_B[k] * PIXEL;
             quad(consumer, pose, axisA.x * a + axisB.x * b, axisA.y * a + axisB.y * b + originY, axisA.z * a + axisB.z * b,
-                    halfA, halfB, light, palette[0]);
+                    halfA, halfB, light, EDGE_C[k]);
         }
     }
 

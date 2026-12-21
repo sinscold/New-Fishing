@@ -671,7 +671,8 @@ public class NetheriteFishingHook extends FishingHook {
         if (hooked != null) {
             // подтягиваем зацепленное существо к игроку
             Vec3 pull = new Vec3(player.getX() - this.getX(), player.getY() - this.getY(), player.getZ() - this.getZ()).scale(0.1);
-            hooked.setDeltaMovement(hooked.getDeltaMovement().add(pull));
+            if (hooked instanceof Beetle beetle) beetle.yank(pull); // жук сам ведёт своё движение: отрываем его от поверхности
+            else hooked.setDeltaMovement(hooked.getDeltaMovement().add(pull));
             damage = 5;
         } else if (this.nibble > 0 && this.biteTable == LAVA_FISHING && this.level().dimension() != Level.NETHER) {
             // в лаве вне Незера рыба клюёт, но улова нет

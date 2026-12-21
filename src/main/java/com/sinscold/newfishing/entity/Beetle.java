@@ -391,6 +391,21 @@ public class Beetle extends PathfinderMob {
         airborne = 12;
     }
 
+    /**
+     * Удочка подтягивает зацепленного жука, как других мобов: жук отрывается от поверхности (или от существа, на котором ехал)
+     * и летит по обычной физике. Своё движение жук ведёт сам и скорость без этого не применяется.
+     */
+    public void yank(Vec3 pull) {
+        if (level().isClientSide) return;
+        host = null;
+        noStick = 60;
+        airborne = 20;
+        restTimer = 0;
+        if (task == Task.EATING || task == Task.BUILDING || task == Task.BURROWING) task = Task.IDLE;
+        setDeltaMovement(getDeltaMovement().add(pull.x, Math.max(pull.y, 0.0) + 0.2, pull.z));
+        hasImpulse = true;
+    }
+
     /** Игрок подпрыгнул: жуки на его хитбоксе слетают. */
     public void shakeOff(Entity from) {
         if (host != from || level().isClientSide) return;
