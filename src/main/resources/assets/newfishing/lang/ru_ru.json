@@ -283,7 +283,7 @@
   "captured.newfishing.baby.mooshroom.brown": "Телёнок коричневого муушрума",
   "item.newfishing.old_fish": "Сырая рыба",
   "item.newfishing.cooked_old_fish": "Жареная рыба",
-  "newfishing.configuration.oldFishChance": "Шанс старой рыбы (на червяка)",
+  "newfishing.configuration.oldFishChance": "Шанс старой рыбы (на хлеб)",
   "newfishing.configuration.visual": "Внешний вид",
   "newfishing.configuration.phantomLineTransparency": "Прозрачность фантомной лески"
 }

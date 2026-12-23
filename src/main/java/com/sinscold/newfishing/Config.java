@@ -75,7 +75,7 @@ public final class Config {
                 .define("miniGameEnabled", true);
         SEA_URCHIN_CHANCE = BUILDER.comment("Шанс, что рыба из тёплого океана окажется морским ежом.")
                 .defineInRange("seaUrchinChance", 0.25, 0.0, 1.0);
-        OLD_FISH_CHANCE = BUILDER.comment("Шанс, что рыба, пойманная на подходящую наживку (тег newfishing:baits/old_fish, сейчас червяк), окажется той самой старой сырой рыбой.")
+        OLD_FISH_CHANCE = BUILDER.comment("Шанс, что рыба, пойманная на подходящую наживку (тег newfishing:baits/old_fish, сейчас хлеб), окажется той самой старой сырой рыбой.")
                 .defineInRange("oldFishChance", 0.02, 0.0, 1.0);
         BUILDER.pop();
 

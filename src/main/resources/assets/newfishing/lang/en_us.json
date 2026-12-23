@@ -283,7 +283,7 @@
   "captured.newfishing.baby.mooshroom.brown": "Brown Mooshroom Calf",
   "item.newfishing.old_fish": "Raw Fish",
   "item.newfishing.cooked_old_fish": "Cooked Fish",
-  "newfishing.configuration.oldFishChance": "Old fish chance (worm bait)",
+  "newfishing.configuration.oldFishChance": "Old fish chance (bread bait)",
   "newfishing.configuration.visual": "Visuals",
   "newfishing.configuration.phantomLineTransparency": "Phantom line transparency"
 }

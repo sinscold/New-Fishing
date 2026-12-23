@@ -63,7 +63,7 @@ public class FishingModifier extends LootModifier {
     }
 
     /**
-     * Пасхалка: если на крючке наживка из тега newfishing:baits/old_fish (червяк), первая рыба улова с шансом
+     * Пасхалка: если на крючке наживка из тега newfishing:baits/old_fish (хлеб), первая рыба улова с шансом
      * {@link Config#oldFishChance()} оказывается старой сырой рыбой. Только для рыбалки в руках, не для раздатчика.
      */
     private void addOldFish(ObjectArrayList<ItemStack> result, LootContext context) {

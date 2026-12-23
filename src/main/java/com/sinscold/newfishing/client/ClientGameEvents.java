@@ -61,6 +61,7 @@ public final class ClientGameEvents {
             return;
         }
         double points = com.sinscold.newfishing.item.FishingScore.pointsOf(stack);
+        if (points == 0) return; // хлеб: наживка без силы рыбалки, строку «+0» не показываем
         // как у атрибутов в ванили: пустая строка, серый заголовок, зелёное значение
         tooltip.add(net.minecraft.network.chat.Component.empty());
         tooltip.add(net.minecraft.network.chat.Component.translatable(header).withStyle(net.minecraft.ChatFormatting.GRAY));
