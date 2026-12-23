@@ -63,22 +63,14 @@ public class FishingModifier extends LootModifier {
     }
 
     /**
-     * Пасхалка: если на крючке наживка из тега newfishing:baits/old_fish (хлеб), первая рыба улова с шансом
-     * {@link Config#oldFishChance()} оказывается старой сырой рыбой. Только для рыбалки в руках, не для раздатчика.
+     * Если на крючке наживка из тега newfishing:baits/old_fish (хлеб), любая рыба улова (тег minecraft:fishes)
+     * оказывается старой сырой рыбой. Действует и для удочки в руках, и для раздатчика.
      */
-    private void addOldFish(ObjectArrayList<ItemStack> result, LootContext context) {
-        if (!(context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY)
-                instanceof net.minecraft.world.entity.projectile.FishingHook)) return;
+    private static void replaceWithOldFish(ObjectArrayList<ItemStack> result, LootContext context) {
         ItemStack rod = context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL);
         if (rod == null || !com.sinscold.newfishing.item.RodMods.get(rod).bait().is(com.sinscold.newfishing.registry.ModTags.OLD_FISH_BAITS)) return;
-        for (int i = 0; i < result.size(); i++) {
-            if (isFish(result.get(i))) {
-                if (context.getRandom().nextDouble() < Config.oldFishChance()) {
-                    result.set(i, new ItemStack(ModItems.OLD_FISH.get()));
-                }
-                return;
-            }
-        }
+        result.replaceAll(stack -> stack.is(net.minecraft.tags.ItemTags.FISHES)
+                ? new ItemStack(ModItems.OLD_FISH.get(), stack.getCount()) : stack);
     }
 
     @Override
@@ -100,8 +92,8 @@ public class FishingModifier extends LootModifier {
                 result.add(crateOrGift(context));
             }
         }
+        replaceWithOldFish(result, context); // до морского ежа: на хлеб ловится только старая рыба
         this.addSeaUrchin(result, context);
-        this.addOldFish(result, context);
         if (context.getRandom().nextDouble() < Config.beerCrateChance()) {
             result.add(new ItemStack(ModItems.BEER_CRATE.get()));
         }

@@ -39,7 +39,6 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue DEBUG_BEETLE_PATHS;
     public static final ModConfigSpec.BooleanValue REQUIRE_LIGHTER;
     public static final ModConfigSpec.DoubleValue SEA_URCHIN_CHANCE;
-    public static final ModConfigSpec.DoubleValue OLD_FISH_CHANCE;
     public static final ModConfigSpec.DoubleValue PHANTOM_LINE_TRANSPARENCY;
     public static final ModConfigSpec.BooleanValue MINI_GAME_ENABLED;
     public static final ModConfigSpec.DoubleValue ROD_HEAVY_MAX;
@@ -75,8 +74,6 @@ public final class Config {
                 .define("miniGameEnabled", true);
         SEA_URCHIN_CHANCE = BUILDER.comment("Шанс, что рыба из тёплого океана окажется морским ежом.")
                 .defineInRange("seaUrchinChance", 0.25, 0.0, 1.0);
-        OLD_FISH_CHANCE = BUILDER.comment("Шанс, что рыба, пойманная на подходящую наживку (тег newfishing:baits/old_fish, сейчас хлеб), окажется той самой старой сырой рыбой.")
-                .defineInRange("oldFishChance", 0.02, 0.0, 1.0);
         BUILDER.pop();
 
         BUILDER.comment("Внешний вид (клиентские настройки).").push("visual");
@@ -202,7 +199,6 @@ public final class Config {
     public static double rodDriftFar() { return value(ROD_DRIFT_FAR, 0.012); }
     public static double rodJitter() { return value(ROD_JITTER, 0.008); }
     public static double seaUrchinChance() { return value(SEA_URCHIN_CHANCE, 0.25); }
-    public static double oldFishChance() { return value(OLD_FISH_CHANCE, 0.02); }
     public static double phantomLineTransparency() { return value(PHANTOM_LINE_TRANSPARENCY, 0.1); }
     public static double rodMouseScale() { return value(ROD_MOUSE_SCALE, 1.0); }
 
