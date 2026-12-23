@@ -54,9 +54,7 @@
               "function": "minecraft:set_components",
               "components": {
                 "minecraft:custom_model_data": 1,
-                "minecraft:item_name": {
-                  "translate": "item.newfishing.candy_rod"
-                },
+                "minecraft:item_name": "{\"translate\":\"item.newfishing.candy_rod\"}",
                 "minecraft:rarity": "rare"
               }
             }

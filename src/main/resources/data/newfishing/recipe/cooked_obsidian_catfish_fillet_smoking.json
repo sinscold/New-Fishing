@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:smoking",
+  "category": "food",
+  "ingredient": {
+    "item": "newfishing:obsidian_catfish_fillet"
+  },
+  "result": {
+    "count": 1,
+    "id": "newfishing:cooked_obsidian_catfish_fillet"
+  },
+  "experience": 0.35,
+  "cookingtime": 100
+}
