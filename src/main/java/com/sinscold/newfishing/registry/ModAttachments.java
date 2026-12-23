@@ -17,5 +17,9 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Boolean>> SANTA_HAT = ATTACHMENTS.register("santa_hat",
             () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
 
+    /** Связь с гарпунами: выпущенный снаряд и снаряды, сидящие в существе. Не сохраняется. */
+    public static final Supplier<AttachmentType<com.sinscold.newfishing.entity.HarpoonLink>> HARPOON = ATTACHMENTS.register("harpoon",
+            () -> AttachmentType.builder(() -> new com.sinscold.newfishing.entity.HarpoonLink()).build());
+
     private ModAttachments() {}
 }

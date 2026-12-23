@@ -93,6 +93,7 @@ public final class ClientModEvents {
         event.registerEntityRenderer(ModEntities.BLIND_EYE.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         event.registerEntityRenderer(ModEntities.RETURN_PORTAL.get(), ReturnPortalRenderer::new);
         event.registerEntityRenderer(ModEntities.AUTO_FISHING_HOOK.get(), AutoHookRenderer::new);
+        event.registerEntityRenderer(ModEntities.HARPOON.get(), HarpoonRenderer::new);
         event.registerEntityRenderer(ModEntities.BEETLE.get(), BeetleRenderer::new);
         event.registerEntityRenderer(ModEntities.KILLER_BEETLE.get(), BeetleRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRATE.get(), CrateRenderer::new);
@@ -124,6 +125,11 @@ public final class ClientModEvents {
         event.enqueueWork(() -> ItemProperties.register(ModItems.BUG_NET.get(),
                 ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "swinging"),
                 (stack, level, entity, seed) -> entity != null && entity.swinging && entity.getItemInHand(entity.swingingArm) == stack ? 1.0F : 0.0F));
+        // гарпун без снаряда, пока тот летит или сидит в цели
+        event.enqueueWork(() -> ItemProperties.register(ModItems.HARPOON.get(),
+                ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "fired"),
+                (stack, level, entity, seed) -> entity != null && (entity.getMainHandItem() == stack || entity.getOffhandItem() == stack)
+                        && com.sinscold.newfishing.entity.HarpoonLink.firedBy(entity) != null ? 1.0F : 0.0F));
         // вид лески для модели закинутой удочки
         event.enqueueWork(() -> ItemProperties.register(Items.FISHING_ROD,
                 ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "rod_line"),

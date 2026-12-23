@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "newfishing:item/harpoon"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "newfishing:fired": 1
+      },
+      "model": "newfishing:item/harpoon_fired"
+    }
+  ]
+}

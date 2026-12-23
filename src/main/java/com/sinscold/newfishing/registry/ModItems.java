@@ -40,6 +40,10 @@ public final class ModItems {
     public static final DeferredItem<Item> COOKED_OLD_FISH = ITEMS.registerSimpleItem("cooked_old_fish",
             new Item.Properties().food(new FoodProperties.Builder().nutrition(5).saturationModifier(0.6f).build()));
 
+    // --- Гарпун: стреляет снарядом на цепи и подтягивает цель; падает только с утопленника с гарпуном ---
+    public static final DeferredItem<Item> HARPOON = ITEMS.register("harpoon",
+            () -> new com.sinscold.newfishing.item.HarpoonItem(new Item.Properties().durability(250).rarity(Rarity.RARE)));
+
     // --- Морской ёж (ловится в тёплом океане) и наживка из него ---
     public static final DeferredItem<Item> SEA_URCHIN = ITEMS.registerSimpleItem("sea_urchin");
     public static final DeferredItem<Item> URCHIN_PULP = ITEMS.registerSimpleItem("urchin_pulp",

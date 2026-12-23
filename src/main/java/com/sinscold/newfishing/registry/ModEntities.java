@@ -73,5 +73,16 @@ public final class ModEntities {
                     .updateInterval(1)
                     .build("killer_beetle"));
 
+    /** Снаряд гарпуна (хитбокс как у стрелы). Не сохраняется: после перезахода гарпун просто заряжен. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.sinscold.newfishing.entity.HarpoonProjectile>> HARPOON =
+            ENTITIES.register("harpoon", () -> EntityType.Builder.<com.sinscold.newfishing.entity.HarpoonProjectile>of(com.sinscold.newfishing.entity.HarpoonProjectile::new, MobCategory.MISC)
+                    .noSave()
+                    .noSummon()
+                    .sized(0.5F, 0.5F)
+                    .eyeHeight(0.13F)
+                    .clientTrackingRange(4)
+                    .updateInterval(1)
+                    .build("harpoon"));
+
     private ModEntities() {}
 }

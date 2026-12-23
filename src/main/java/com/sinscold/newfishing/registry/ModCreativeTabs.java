@@ -111,6 +111,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.UGLY_SWEATER.get());
                         output.accept(ModItems.BEETLE_SPAWN_EGG.get());
                         output.accept(ModItems.KILLER_BEETLE_SPAWN_EGG.get());
+                        output.accept(ModItems.HARPOON.get());
                     }).build());
 
     /** Ящик пива лежит ещё и в ванильной вкладке «Еда и напитки». */
@@ -123,6 +124,10 @@ public final class ModCreativeTabs {
                     ModItems.FISHING_LINE.get(), ModItems.BUG_NET.get(), ModItems.IRON_FISHING_ROD.get()}) {
                 event.insertAfter(rod, new net.minecraft.world.item.ItemStack(item), CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
             }
+        }
+        if (event.getTabKey() == CreativeModeTabs.COMBAT) {
+            event.insertAfter(new net.minecraft.world.item.ItemStack(Items.TRIDENT), new net.minecraft.world.item.ItemStack(ModItems.HARPOON.get()),
+                    CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
         }
         if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
             // яйца жуков сразу после последнего ванильного яйца
