@@ -133,6 +133,8 @@ public final class ModCreativeTabs {
         if (event.getTabKey() == CreativeModeTabs.FOOD_AND_DRINKS) {
             event.accept(ModItems.BEER_CRATE.get());
             event.accept(ModItems.CIGARETTE_PACK.get());
+            event.accept(ModItems.OLD_FISH.get());
+            event.accept(ModItems.COOKED_OLD_FISH.get());
         }
         // морковка и гриб на палке достаются только командой /give (в удочку они вкладываются как приманка)
         for (net.minecraft.world.item.Item item : new net.minecraft.world.item.Item[] {Items.CARROT_ON_A_STICK, Items.WARPED_FUNGUS_ON_A_STICK}) {

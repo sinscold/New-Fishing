@@ -62,6 +62,25 @@ public class FishingModifier extends LootModifier {
         }
     }
 
+    /**
+     * Пасхалка: если на крючке наживка из тега newfishing:baits/old_fish (червяк), первая рыба улова с шансом
+     * {@link Config#oldFishChance()} оказывается старой сырой рыбой. Только для рыбалки в руках, не для раздатчика.
+     */
+    private void addOldFish(ObjectArrayList<ItemStack> result, LootContext context) {
+        if (!(context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY)
+                instanceof net.minecraft.world.entity.projectile.FishingHook)) return;
+        ItemStack rod = context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL);
+        if (rod == null || !com.sinscold.newfishing.item.RodMods.get(rod).bait().is(com.sinscold.newfishing.registry.ModTags.OLD_FISH_BAITS)) return;
+        for (int i = 0; i < result.size(); i++) {
+            if (isFish(result.get(i))) {
+                if (context.getRandom().nextDouble() < Config.oldFishChance()) {
+                    result.set(i, new ItemStack(ModItems.OLD_FISH.get()));
+                }
+                return;
+            }
+        }
+    }
+
     @Override
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
         ObjectArrayList<ItemStack> result = new ObjectArrayList<>();
@@ -82,6 +101,7 @@ public class FishingModifier extends LootModifier {
             }
         }
         this.addSeaUrchin(result, context);
+        this.addOldFish(result, context);
         if (context.getRandom().nextDouble() < Config.beerCrateChance()) {
             result.add(new ItemStack(ModItems.BEER_CRATE.get()));
         }

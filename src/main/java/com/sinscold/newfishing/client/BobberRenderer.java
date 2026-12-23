@@ -36,7 +36,7 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
             ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/black_pearl_hook.png"),
             ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/pink_pearl_hook.png")};
     private static final ResourceLocation ORNAMENT = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/ornament_hook.png");
-    private static final ResourceLocation LINE = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/line.png");
+    static final ResourceLocation LINE = ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "textures/entity/bobber/line.png");
 
     private static final double THIRD_FORWARD = 0.5625; // 5 пикселей вперёд (пиксель 0,1125)
     private static final double THIRD_UP = 0.125; // на 1 пиксель ниже прежнего (было 0,2375)
@@ -128,9 +128,15 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         return switch (kind) {
             case 3 -> new int[]{0xFF06542D, 0xFF075D2A, 0xFF086627, 1}; // гирляндовая: четвёртый элемент — признак огоньков
             case 1 -> new int[]{0xFF5A3D37, 0xFF654740, 0xFF7C5C52}; // незеритовая
-            case 2 -> new int[]{0xFFA99B87, 0xFFC3B9A1, 0xFFE4DDCB}; // фантомная
-            default -> new int[]{0xFF747474, 0xFFB4B4B4, 0xFFFFFFFF}; // обычная
+            case 2 -> phantomPalette(); // фантомная, полупрозрачная
+            default -> new int[]{0xFF444444, 0xFF646464, 0xFF747474}; // обычная
         };
+    }
+
+    /** Фантомная леска: прозрачность из настройки. Меньше 26 из 255 непрозрачности ставить нельзя: такие пиксели шейдер существ отбрасывает. */
+    private static int[] phantomPalette() {
+        int alpha = Mth.clamp((int) Math.round((1.0 - com.sinscold.newfishing.Config.phantomLineTransparency()) * 255.0), 26, 255) << 24;
+        return new int[]{alpha | 0xA99B87, alpha | 0xC3B9A1, alpha | 0xE4DDCB};
     }
 
     /** Доли длины лески для рисунка: тёмный (по краям), полутон, светлый (длинная середина). Симметрично с обоих концов. */
@@ -260,8 +266,11 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
             }
         }
         // 2) рисунок растягивается на всю длину лески: тёмные концы, полутон, длинная светлая середина
-        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(LINE));
         PoseStack.Pose pose = poseStack.last();
+        // полупрозрачная леска рисуется не сразу, а вокруг полупрозрачных блоков (см. TranslucentLines)
+        boolean translucent = (palette[0] >>> 24) < 255;
+        TranslucentLines.Line deferred = translucent ? TranslucentLines.begin(pose, halfA, halfB, light) : null;
+        VertexConsumer consumer = translucent ? null : buffer.getBuffer(RenderType.entityCutoutNoCull(LINE));
         for (int k = 0; k < cells; k++) {
             float a = CELL_A[k] * PIXEL;
             float b = CELL_B[k] * PIXEL;
@@ -273,9 +282,13 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
             if (CELL_LIGHT[k] != 0) {
                 color = CELL_LIGHT[k]; // лампочка гирлянды
             }
-            quad(consumer, pose, x, y, z, halfA, halfB, light, color);
+            if (translucent) {
+                deferred.add(pose, x, y, z, color);
+            } else {
+                quad(consumer, pose, x, y, z, halfA, halfB, light, color);
+            }
         }
-        for (int k = 0; k < edges; k++) {
+        for (int k = 0; k < edges; k++) { // бывают только у гирляндовой лески, она непрозрачная
             float a = EDGE_A[k] * PIXEL;
             float b = EDGE_B[k] * PIXEL;
             quad(consumer, pose, axisA.x * a + axisB.x * b, axisA.y * a + axisB.y * b + originY, axisA.z * a + axisB.z * b,
@@ -283,7 +296,7 @@ public class BobberRenderer<T extends FishingHook> extends EntityRenderer<T> {
         }
     }
 
-    private static void quad(VertexConsumer consumer, PoseStack.Pose pose, float x, float y, float z,
+    static void quad(VertexConsumer consumer, PoseStack.Pose pose, float x, float y, float z,
                              org.joml.Vector3f right, org.joml.Vector3f up, int light, int color) {
         float[][] corners = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
         for (float[] c : corners) {

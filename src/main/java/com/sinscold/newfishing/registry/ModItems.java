@@ -34,6 +34,12 @@ public final class ModItems {
             new Item.Properties().fireResistant()
                     .food(new FoodProperties.Builder().nutrition(5).saturationModifier(0.6f).build())); // как жареная треска
 
+    // --- Пасхалка: та самая рыба, которая была в игре до трески и лосося (редко ловится на червяка, жарится, еда крестьян) ---
+    public static final DeferredItem<Item> OLD_FISH = ITEMS.registerSimpleItem("old_fish",
+            new Item.Properties().food(new FoodProperties.Builder().nutrition(2).saturationModifier(0.1f).build()));
+    public static final DeferredItem<Item> COOKED_OLD_FISH = ITEMS.registerSimpleItem("cooked_old_fish",
+            new Item.Properties().food(new FoodProperties.Builder().nutrition(5).saturationModifier(0.6f).build()));
+
     // --- Морской ёж (ловится в тёплом океане) и наживка из него ---
     public static final DeferredItem<Item> SEA_URCHIN = ITEMS.registerSimpleItem("sea_urchin");
     public static final DeferredItem<Item> URCHIN_PULP = ITEMS.registerSimpleItem("urchin_pulp",

@@ -33,6 +33,9 @@ public final class ModTags {
     /** Что можно положить в мешочек безделушек (вещи, приносящие везение). */
     public static final TagKey<Item> LUCKY_TRINKETS = item("lucky_trinkets");
 
+    /** Наживка, на которую с маленьким шансом клюёт старая сырая рыба (пасхалка). */
+    public static final TagKey<Item> OLD_FISH_BAITS = item("baits/old_fish");
+
     /** Рыба из пустоты Края. */
     public static final TagKey<Item> VOID_FISH = item("void_fish");
     /** Ножи (для разделки): ножи Farmer's Delight и, как запасной вариант, мечи. */
