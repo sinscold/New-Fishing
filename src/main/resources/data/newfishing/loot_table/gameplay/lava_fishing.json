@@ -8,22 +8,22 @@
         {
           "type": "minecraft:item",
           "name": "newfishing:lavacarp",
-          "weight": 42.5
+          "weight": 85
         },
         {
           "type": "minecraft:item",
           "name": "newfishing:obsidian_catfish",
-          "weight": 42.5
+          "weight": 85
         },
         {
           "type": "minecraft:item",
           "name": "minecraft:netherite_scrap",
-          "weight": 5
+          "weight": 10
         },
         {
           "type": "minecraft:item",
           "name": "newfishing:cigarette_pack",
-          "weight": 0.5
+          "weight": 1
         }
       ]
     }

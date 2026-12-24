@@ -7,6 +7,7 @@ import com.sinscold.newfishing.item.FishingScore;
 import com.sinscold.newfishing.item.RodMods;
 import com.sinscold.newfishing.registry.ModEntities;
 import com.sinscold.newfishing.registry.ModItems;
+import com.sinscold.newfishing.world.FishWaters;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -81,6 +82,8 @@ public class AutoFishingHook extends Entity {
     private int timeUntilLured;
     private int timeUntilHooked;
     private int pullTicks;
+    /** Рукотворный водоём под поплавком уже проверен (раз за заброс). */
+    private boolean waterChecked;
 
     /** Идёт поклёвка (сигнальный поплавок «активен»): синхронизируется для текстуры поплавка. */
     private static final EntityDataAccessor<Boolean> BITING =
@@ -297,10 +300,17 @@ public class AutoFishingHook extends Entity {
                 this.timeUntilHooked = Mth.nextInt(this.random, HOOKED_MIN, HOOKED_MAX);
             }
         } else if (this.baitWorks) {
+            boolean water = table == BuiltInLootTables.FISHING && !inVoid;
+            if (water && !this.waterChecked) {
+                this.waterChecked = true;
+                FishWaters.onCast(level, this.blockPosition());
+            }
+            if (water && this.tickCount % CHECK_INTERVAL != 0) return false;
+            if (water && !FishWaters.hasFish(level, this.blockPosition())) return false; // рыбу здесь выловили
             // без подходящей наживки рыба не подплывает
             int min = inVoid ? VOID_LURE_MIN : WATER_LURE_MIN;
             int max = inVoid ? VOID_LURE_MAX : WATER_LURE_MAX;
-            this.timeUntilLured = Math.max(10, (int) (Mth.nextInt(this.random, min, max) * this.waitFactor));
+            this.timeUntilLured = Math.max(10, (int) (Mth.nextInt(this.random, min, max) * this.waitFactor * (water ? FishWaters.waitFactor(level, this.blockPosition()) : 1.0)));
         }
         return false;
     }
@@ -322,6 +332,7 @@ public class AutoFishingHook extends Entity {
         List<ItemStack> items = new java.util.ArrayList<>(level.getServer().reloadableRegistries().getLootTable(this.biteTable).getRandomItems(params));
         if (this.biteTable == BuiltInLootTables.FISHING) {
             this.addWaterExtras(level, items, rod);
+            if (items.stream().anyMatch(NetheriteFishingHook::isFishItem)) FishWaters.takeFish(level, this.blockPosition());
         }
         BlockPos front = this.source().relative(this.facing());
         Vec3 target = new Vec3(front.getX() + 0.5, front.getY() + 0.25, front.getZ() + 0.5);

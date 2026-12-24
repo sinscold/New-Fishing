@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "newfishing:block/overseer_top",
+    "side": "newfishing:block/overseer_side",
+    "bottom": "minecraft:block/smooth_stone"
+  }
+}

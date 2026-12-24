@@ -57,4 +57,8 @@ public final class ModTags {
     }
 
     private ModTags() {}
+
+    /** Из чего могут быть дно и стенки бассейна для разведения рыбы. */
+    public static final TagKey<net.minecraft.world.level.block.Block> POOL_LINING = TagKey.create(net.minecraft.core.registries.Registries.BLOCK,
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.sinscold.newfishing.NewFishing.MODID, "pool_lining"));
 }

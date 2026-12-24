@@ -52,5 +52,9 @@ public final class ModBlocks {
             () -> new com.sinscold.newfishing.block.BuriedBeetleSandBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.SUSPICIOUS_SAND)
                     .mapColor(net.minecraft.world.level.material.MapColor.COLOR_ORANGE), true));
 
+    /** Смотритель: сигнал компаратору по числу рыбы в чанке. */
+    public static final DeferredBlock<com.sinscold.newfishing.block.OverseerBlock> OVERSEER = BLOCKS.register("overseer",
+            () -> new com.sinscold.newfishing.block.OverseerBlock(BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(3.0F).requiresCorrectToolForDrops().sound(SoundType.STONE)));
+
     private ModBlocks() {}
 }

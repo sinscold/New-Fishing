@@ -31,14 +31,13 @@ public class DrownedHarpoonGoal extends Goal {
     @Override
     public boolean canUse() {
         LivingEntity target = this.drowned.getTarget();
-        if (!this.drowned.getMainHandItem().is(ModItems.HARPOON.get()) || target == null || !target.isAlive() || !this.drowned.okTarget(target)) {
-            return false;
-        }
+        if (!this.drowned.getMainHandItem().is(ModItems.HARPOON.get()) || target == null || !target.isAlive()) return false;
         double distance = this.drowned.distanceTo(target);
         if (distance <= NEAR) return false;
         HarpoonProjectile harpoon = HarpoonLink.firedBy(this.drowned);
         if (harpoon != null) return harpoon.getHooked() == target;
-        return this.drowned.tickCount >= this.readyAt && distance < HarpoonProjectile.RANGE - 1.0 && this.drowned.getSensing().hasLineOfSight(target);
+        // okTarget (днём только цель в воде) важен для выстрела; зацепленную цель тянем и днём на берегу
+        return this.drowned.okTarget(target) && this.drowned.tickCount >= this.readyAt && distance < HarpoonProjectile.RANGE - 1.0 && this.drowned.getSensing().hasLineOfSight(target);
     }
 
     @Override

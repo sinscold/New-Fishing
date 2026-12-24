@@ -16,6 +16,7 @@ public final class AutoFishingSetup {
     static void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> DispenserBlock.registerBehavior(ModItems.IRON_FISHING_ROD.get(), new IronRodDispenseBehavior()));
         event.enqueueWork(() -> DispenserBlock.registerBehavior(ModItems.BUG_NET.get(), new com.sinscold.newfishing.item.BugNetDispenseBehavior()));
+        event.enqueueWork(() -> DispenserBlock.registerBehavior(ModItems.FISH_FEED_BUCKET.get(), new com.sinscold.newfishing.item.FishFeedItem.DispenseBehavior()));
         // сумка для наживки на поясе даёт ещё один слот пояса (для мешочка безделушек)
         event.enqueueWork(com.sinscold.newfishing.compat.CuriosCompat::registerBaitBagSlot);
     }

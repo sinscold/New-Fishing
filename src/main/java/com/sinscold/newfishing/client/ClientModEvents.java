@@ -99,6 +99,15 @@ public final class ClientModEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.CRATE.get(), CrateRenderer::new);
     }
 
+    /** Частицы, лежащие на воде: круги и прикормка. */
+    @SubscribeEvent
+    static void onRegisterParticles(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(com.sinscold.newfishing.registry.ModParticles.WATER_RING.get(),
+                sprites -> (type, level, x, y, z, dx, dy, dz) -> FloatingParticle.ring(level, x, y, z, sprites));
+        event.registerSpriteSet(com.sinscold.newfishing.registry.ModParticles.FISH_FEED.get(),
+                sprites -> (type, level, x, y, z, dx, dy, dz) -> FloatingParticle.feed(level, x, y, z, sprites));
+    }
+
     /** Свойство модели удочки: какой спрайт показывать (см. RodMods.visualState). */
     @SubscribeEvent
     static void onClientSetup(FMLClientSetupEvent event) {

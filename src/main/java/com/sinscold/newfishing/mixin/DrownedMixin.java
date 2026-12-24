@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.sinscold.newfishing.item.HarpoonItem;
+import com.sinscold.newfishing.item.RodMods;
 import com.sinscold.newfishing.registry.ModItems;
 
 import net.minecraft.world.DifficultyInstance;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.monster.Drowned;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ServerLevelAccessor;
 
 /**
@@ -28,7 +30,10 @@ public abstract class DrownedMixin {
     private void newfishing$giveHarpoon(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType,
             SpawnGroupData data, CallbackInfoReturnable<SpawnGroupData> cir) {
         Drowned self = (Drowned) (Object) this;
-        if (self.getMainHandItem().isEmpty() && level.getRandom().nextFloat() < NEWFISHING$CHANCE) {
+        if (self.getMainHandItem().is(Items.FISHING_ROD)) {
+            // удочка утопленника сразу с обычными снастями
+            RodMods.set(self.getMainHandItem(), new RodMods(new ItemStack(ModItems.FISHING_LINE.get()), new ItemStack(ModItems.FISHING_HOOK.get())));
+        } else if (self.getMainHandItem().isEmpty() && level.getRandom().nextFloat() < NEWFISHING$CHANCE) {
             // шанс зачарования оружия как у ванильных мобов: растёт со сложностью
             self.setItemSlot(EquipmentSlot.MAINHAND, HarpoonItem.forDrowned(self, level.getRandom(), 0.25F * difficulty.getSpecialMultiplier()));
         }

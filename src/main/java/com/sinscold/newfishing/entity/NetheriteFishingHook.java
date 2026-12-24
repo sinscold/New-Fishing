@@ -8,6 +8,7 @@ import com.sinscold.newfishing.item.RodMods;
 import com.sinscold.newfishing.registry.ModSounds;
 import com.sinscold.newfishing.registry.ModEntities;
 import com.sinscold.newfishing.registry.ModTags;
+import com.sinscold.newfishing.world.FishWaters;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -68,8 +69,8 @@ public class NetheriteFishingHook extends FishingHook {
     private static final double VOID_LEASH = 40.0;
 
     // Время ожидания (в тиках). Вода — как в ваниле, лава быстрее. Подбирается на глаз.
-    private static final int LAVA_LURE_MIN = 100;
-    private static final int LAVA_LURE_MAX = 400;
+    private static final int LAVA_LURE_MIN = 300;
+    private static final int LAVA_LURE_MAX = 1200;
     private static final int WATER_LURE_MIN = 100;
     private static final int WATER_LURE_MAX = 600;
     private static final int VOID_LURE_MIN = 300;
@@ -127,6 +128,11 @@ public class NetheriteFishingHook extends FishingHook {
     private double waitFactor = 1.0;
     /** Наживка: 0 подходит, 1 нет наживки, 2 наживка не для этого измерения. Обновляется раз в 10 тиков. */
     private int baitState = 1;
+    /** Где клюнуло: рыба убывает из этого чанка, даже если в бою уплыла в соседний. */
+    private BlockPos bitePos = BlockPos.ZERO;
+    /** Рукотворный водоём под поплавком уже проверен (раз за заброс). */
+    private boolean waterChecked;
+    private boolean noFish;
     /** Сколько тиков поплавок ждёт в жидкости без подходящей наживки (подсказка через 5 секунд, один раз). */
     private int noBaitTicks;
     private static final int NO_BAIT_HINT_TICKS = 100;
@@ -632,6 +638,7 @@ public class NetheriteFishingHook extends FishingHook {
                 }
                 // поклёвка: окно, в которое нужно нажать ПКМ (подсечка, hookFish), иначе рыба уйдёт
                 this.biteTable = table;
+                this.bitePos = pos;
                 this.biteInVoid = inVoid;
                 if (table != LAVA_FISHING || this.level().dimension() == Level.NETHER) {
                     this.rollLoot();
@@ -643,7 +650,9 @@ public class NetheriteFishingHook extends FishingHook {
             }
         } else if (this.timeUntilLured > 0) {
             this.timeUntilLured--;
-            if (this.timeUntilLured <= 0) {
+            if (this.timeUntilLured <= 0 && this.noFish) {
+                this.noFish = false; // ждали не рыбу, а её возвращения: в следующий тик посмотрим снова
+            } else if (this.timeUntilLured <= 0) {
                 this.fishAngle = Mth.nextFloat(this.random, 0.0F, 360.0F);
                 this.timeUntilHooked = Mth.nextInt(this.random, HOOKED_MIN, HOOKED_MAX);
             }
@@ -654,9 +663,23 @@ public class NetheriteFishingHook extends FishingHook {
                         this.baitState == 1 ? "message.newfishing.forgot_bait" : "message.newfishing.bait_wrong_dimension"), true);
             }
         } else {
+            boolean water = table == BuiltInLootTables.FISHING;
+            if (water && !this.waterChecked) {
+                this.waterChecked = true;
+                FishWaters.onCast(serverLevel, pos);
+            }
+            if (water && !FishWaters.hasFish(serverLevel, pos)) {
+                // рыбу здесь выловили: никто не клюёт, проверим снова через 5 секунд
+                this.timeUntilLured = 100;
+                this.noFish = true;
+                if (this.getPlayerOwner() != null) {
+                    this.getPlayerOwner().displayClientMessage(net.minecraft.network.chat.Component.translatable("message.newfishing.no_fish_left"), true);
+                }
+                return;
+            }
             int min = inVoid ? VOID_LURE_MIN : lava ? LAVA_LURE_MIN : WATER_LURE_MIN;
             int max = inVoid ? VOID_LURE_MAX : lava ? LAVA_LURE_MAX : WATER_LURE_MAX;
-            this.timeUntilLured = Math.max(10, (int) (Mth.nextInt(this.random, min, max) * this.waitFactor));
+            this.timeUntilLured = Math.max(10, (int) (Mth.nextInt(this.random, min, max) * this.waitFactor * (water ? FishWaters.waitFactor(serverLevel, pos) : 1.0)));
         }
     }
 
@@ -721,6 +744,9 @@ public class NetheriteFishingHook extends FishingHook {
             this.rollLoot(); // запасной путь: поклёвка не успела предопределить дроп
         }
         List<ItemStack> items = new java.util.ArrayList<>(this.predictedLoot);
+        if (this.predictedFish && this.biteTable == BuiltInLootTables.FISHING) {
+            FishWaters.takeFish((ServerLevel) this.level(), this.bitePos);
+        }
         this.catchToBucket(player, rod, items); // вода в другой руке: рыба попадает прямо в ведро
         for (ItemStack stack : items) {
             ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), stack);
@@ -832,7 +858,7 @@ public class NetheriteFishingHook extends FishingHook {
     }
 
     /** Живой улов: рыба (в том числе рыбы мода и морской ёж). Всё остальное (мусор, сокровище, ящики) — неживой улов. */
-    private static boolean isFishItem(ItemStack stack) {
+    static boolean isFishItem(ItemStack stack) {
         return stack.is(ItemTags.FISHES) || stack.is(ModTags.NETHER_FISH) || stack.is(ModTags.VOID_FISH)
                 || stack.is(com.sinscold.newfishing.registry.ModItems.SEA_URCHIN.get())
                 || stack.is(com.sinscold.newfishing.registry.ModItems.OYSTER.get());

@@ -112,6 +112,8 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.BEETLE_SPAWN_EGG.get());
                         output.accept(ModItems.KILLER_BEETLE_SPAWN_EGG.get());
                         output.accept(ModItems.HARPOON.get());
+                        output.accept(ModItems.FISH_FEED_BUCKET.get());
+                        output.accept(ModItems.OVERSEER.get());
                     }).build());
 
     /** Ящик пива лежит ещё и в ванильной вкладке «Еда и напитки». */

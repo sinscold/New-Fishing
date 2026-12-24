@@ -47,6 +47,7 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue ROD_DRIFT_FAR;
     public static final ModConfigSpec.DoubleValue ROD_JITTER;
     public static final ModConfigSpec.DoubleValue ROD_MOUSE_SCALE;
+    public static final ModConfigSpec.BooleanValue FISH_POPULATION;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_CRATE_ITEMS;
     public static final ModConfigSpec SPEC;
 
@@ -74,6 +75,8 @@ public final class Config {
                 .define("miniGameEnabled", true);
         SEA_URCHIN_CHANCE = BUILDER.comment("Шанс, что рыба из тёплого океана окажется морским ежом.")
                 .defineInRange("seaUrchinChance", 0.25, 0.0, 1.0);
+        FISH_POPULATION = BUILDER.comment("Рыба в чанках кончается, если её вылавливать, и разводится в бассейнах. Если выключено, рыба в воде бесконечная.")
+                .define("fishPopulation", true);
         BUILDER.pop();
 
         BUILDER.comment("Внешний вид (клиентские настройки).").push("visual");
@@ -158,6 +161,14 @@ public final class Config {
             return DEBUG_BEETLE_PATHS.get();
         } catch (IllegalStateException e) {
             return false;
+        }
+    }
+
+    public static boolean fishPopulation() {
+        try {
+            return FISH_POPULATION.get();
+        } catch (IllegalStateException e) {
+            return true;
         }
     }
 

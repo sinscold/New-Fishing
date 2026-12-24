@@ -21,5 +21,9 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<com.sinscold.newfishing.entity.HarpoonLink>> HARPOON = ATTACHMENTS.register("harpoon",
             () -> AttachmentType.builder(() -> new com.sinscold.newfishing.entity.HarpoonLink()).build());
 
+    /** Рыба чанка (данные чанка, не существа). Есть у каждого чанка, который загружался, см. FishWaters.measure. */
+    public static final Supplier<AttachmentType<com.sinscold.newfishing.world.FishStock>> FISH_STOCK = ATTACHMENTS.register("fish_stock",
+            () -> AttachmentType.builder(() -> new com.sinscold.newfishing.world.FishStock()).serialize(com.sinscold.newfishing.world.FishStock.CODEC).build());
+
     private ModAttachments() {}
 }

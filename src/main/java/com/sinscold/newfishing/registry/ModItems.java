@@ -44,6 +44,11 @@ public final class ModItems {
     public static final DeferredItem<Item> HARPOON = ITEMS.register("harpoon",
             () -> new com.sinscold.newfishing.item.HarpoonItem(new Item.Properties().durability(250).rarity(Rarity.RARE)));
 
+    // --- Разведение рыбы: прикормка для бассейна и Смотритель (считает рыбу чанка) ---
+    public static final DeferredItem<Item> FISH_FEED_BUCKET = ITEMS.register("fish_feed_bucket",
+            () -> new com.sinscold.newfishing.item.FishFeedItem(new Item.Properties().stacksTo(1).craftRemainder(net.minecraft.world.item.Items.BUCKET)));
+    public static final DeferredItem<BlockItem> OVERSEER = ITEMS.registerSimpleBlockItem("overseer", ModBlocks.OVERSEER);
+
     // --- Морской ёж (ловится в тёплом океане) и наживка из него ---
     public static final DeferredItem<Item> SEA_URCHIN = ITEMS.registerSimpleItem("sea_urchin");
     public static final DeferredItem<Item> URCHIN_PULP = ITEMS.registerSimpleItem("urchin_pulp",

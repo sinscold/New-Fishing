@@ -270,9 +270,9 @@ public class HarpoonProjectile extends Projectile {
         }
     }
 
-    /** Стрелок держит ПКМ (утопленник — «использует» гарпун). */
+    /** Игрок держит ПКМ; утопленник тянет зацепленную цель всегда, чем бы ни был занят. */
     private static boolean isPulling(LivingEntity owner) {
-        return owner.isUsingItem() && owner.getUseItem().is(ModItems.HARPOON.get());
+        return !(owner instanceof Player) || owner.isUsingItem() && owner.getUseItem().is(ModItems.HARPOON.get());
     }
 
     private void pull(LivingEntity target, LivingEntity owner, double speed) {
