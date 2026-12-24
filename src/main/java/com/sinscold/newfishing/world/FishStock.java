@@ -25,7 +25,7 @@ public final class FishStock {
 
     /** Пустой водоём: через столько появляются две рыбы. */
     private static final int RECOVERY = 10 * DAY;
-    /** Без прикормки (река, озеро, море, бассейн) прибавляется одна рыба за столько. */
+    /** Сама собой прибавляется одна рыба за столько; вне бассейна с прикормкой вдвое быстрее. */
     private static final int WILD_GROWTH = 2 * DAY;
     private static final int FEED_TO_SPAWN = 2 * DAY;
     private static final int EGGS_TIME = 2 * DAY;
@@ -155,18 +155,9 @@ public final class FishStock {
         return Math.max(0L, this.fedUntil - now);
     }
 
-    /** Ведро прикормки: сытость на игровой день. */
+    /** Ведро прикормки: сытость (или приманка вне бассейна) на игровой день. */
     public void feed(long now) {
         this.fedUntil = Math.max(now, this.fedUntil) + DAY;
-    }
-
-    /** Время до превращения икры в мальков. */
-    public int eggTicksLeft() {
-        return this.eggs > 0 ? EGGS_TIME - this.eggTicks : 0;
-    }
-
-    public int recoveryTicksLeft() {
-        return this.fish < MIN ? RECOVERY - this.emptyTicks : 0;
     }
 
     /** Досчитывает жизнь водоёма до текущего времени. */
@@ -188,6 +179,7 @@ public final class FishStock {
     /** Отрезок времени step, из которого fed тиков в воде есть корм. */
     private void live(int step, int fed) {
         int capacity = this.capacity();
+        int lured = this.pool ? 0 : fed; // вне бассейна прикормка приманивает: рыба прибывает вдвое быстрее
         if (this.fry > 0) {
             this.fryTicks += fed; // мальки растут, только пока едят
             if (this.fryTicks >= FRY_TIME) {
@@ -207,7 +199,7 @@ public final class FishStock {
         if (this.fish < MIN) {
             this.growthTicks = 0;
             this.feedingTicks = 0;
-            this.emptyTicks += step;
+            this.emptyTicks += step + lured;
             if (this.emptyTicks >= RECOVERY) {
                 this.fish = MIN;
                 this.emptyTicks = 0;
@@ -218,7 +210,7 @@ public final class FishStock {
         if (this.fish >= capacity) {
             this.growthTicks = 0;
         } else {
-            this.growthTicks += step;
+            this.growthTicks += step + lured;
             if (this.growthTicks >= WILD_GROWTH) {
                 this.growthTicks -= WILD_GROWTH;
                 this.fish++;

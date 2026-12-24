@@ -2,19 +2,16 @@ package com.sinscold.newfishing.block;
 
 import javax.annotation.Nullable;
 
-import com.sinscold.newfishing.item.FishFeedItem;
 import com.sinscold.newfishing.world.FishStock;
 import com.sinscold.newfishing.world.FishWaters;
 import com.sinscold.newfishing.world.PoolScan;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -23,11 +20,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * Смотритель: следит за рыбой своего чанка. Компаратор получает от него сигнал: по единице за каждую пару рыб
- * (2 рыбы — 1, 30 рыб — 15). ПКМ показывает, сколько рыбы, икры и мальков, и что не так с бассейном.
+ * Смотритель: пока касается воды любой стороной, испускает сигнал красного камня по числу рыбы в чанке этой воды:
+ * по единице за каждую пару рыб (2 рыбы — 1, 30 рыб — 15). Компаратор читает то же число.
  */
 public class OverseerBlock extends Block {
     public static final IntegerProperty SIGNAL = BlockStateProperties.POWER;
@@ -53,73 +49,51 @@ public class OverseerBlock extends Block {
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         level.scheduleTick(pos, this, INTERVAL);
-        FishStock stock = FishWaters.stock(level, pos);
-        if (stock != null && (random.nextInt(POOL_CHECK_ROUNDS) == 0 || !stock.isPool())) look(level, pos);
-        this.refresh(state, level, pos);
+        BlockPos water = touchedWater(level, pos);
+        FishStock stock = water == null ? null : FishWaters.stock(level, water);
+        if (stock != null && (random.nextInt(POOL_CHECK_ROUNDS) == 0 || !stock.isPool())) checkWater(level, stock, water);
+        refresh(state, level, pos, water);
     }
 
-    private void refresh(BlockState state, ServerLevel level, BlockPos pos) {
-        FishStock stock = FishWaters.stock(level, pos);
+    /** Рядом появилась или пропала вода: сигнал меняется сразу, не дожидаясь очередной проверки. */
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos from, boolean moved) {
+        if (level instanceof ServerLevel server) refresh(state, server, pos, touchedWater(server, pos));
+    }
+
+    private static void refresh(BlockState state, ServerLevel level, BlockPos pos, @Nullable BlockPos water) {
+        FishStock stock = water == null ? null : FishWaters.stock(level, water);
         int signal = stock == null || !stock.hasWater() ? 0 : Mth.clamp(stock.fish() / 2, 0, 15);
         if (state.getValue(SIGNAL) != signal) level.setBlock(pos, state.setValue(SIGNAL, signal), 3);
     }
 
-    /** Проверить водоём чанка: уже известный или ближайшую к Смотрителю воду. null — воды рядом нет. */
+    /** Вода вплотную к блоку (сначала в его же чанке, на границе годится и соседний); null — не касается воды. */
     @Nullable
-    private static PoolScan look(ServerLevel level, BlockPos pos) {
-        FishStock stock = FishWaters.stock(level, pos);
-        if (stock == null) return null;
-        if (stock.water() != null) {
-            PoolScan scan = FishWaters.checkPool(level, stock.water());
-            if (scan.result() != PoolScan.Result.NO_WATER) return scan;
+    private static BlockPos touchedWater(ServerLevel level, BlockPos pos) {
+        BlockPos found = null;
+        for (Direction side : Direction.values()) {
+            BlockPos at = pos.relative(side);
+            if (!level.isLoaded(at) || !PoolScan.isWater(level, at)) continue;
+            if (new ChunkPos(at).equals(new ChunkPos(pos))) return at;
+            if (found == null) found = at;
         }
-        BlockPos water = nearestWater(level, pos);
-        return water == null ? null : FishWaters.checkPool(level, water);
+        return found;
     }
 
-    @Nullable
-    private static BlockPos nearestWater(ServerLevel level, BlockPos pos) {
-        ChunkPos chunk = new ChunkPos(pos);
-        BlockPos best = null;
-        for (BlockPos at : BlockPos.betweenClosed(chunk.getMinBlockX(), pos.getY() - 6, chunk.getMinBlockZ(),
-                chunk.getMaxBlockX(), pos.getY() + 6, chunk.getMaxBlockZ())) {
-            if ((best == null || at.distSqr(pos) < best.distSqr(pos)) && PoolScan.isWater(level, at)
-                    && !level.getBlockState(at).is(net.minecraft.tags.BlockTags.FENCES)) {
-                best = at.immutable();
-            }
-        }
-        return best;
+    /** Проверить водоём чанка: уже известный, а если там больше нет воды, то тот, которого касается Смотритель. */
+    private static void checkWater(ServerLevel level, FishStock stock, BlockPos water) {
+        if (stock.water() != null && FishWaters.checkPool(level, stock.water()).result() != PoolScan.Result.NO_WATER) return;
+        FishWaters.checkPool(level, water);
     }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level instanceof ServerLevel server) {
-            PoolScan scan = look(server, pos);
-            this.refresh(state, server, pos);
-            player.sendSystemMessage(report(server, pos, scan));
-        }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+    protected boolean isSignalSource(BlockState state) {
+        return true;
     }
 
-    private static Component report(ServerLevel level, BlockPos pos, @Nullable PoolScan scan) {
-        FishStock stock = FishWaters.stock(level, pos);
-        if (stock == null || !stock.hasWater()) return Component.translatable("message.newfishing.overseer.no_water");
-        MutableComponent text = Component.translatable("message.newfishing.overseer.fish", stock.fish(), stock.capacity());
-        if (stock.eggs() > 0) text.append("\n").append(Component.translatable("message.newfishing.overseer.eggs", stock.eggs(), days(stock.eggTicksLeft())));
-        if (stock.fry() > 0) text.append("\n").append(Component.translatable("message.newfishing.overseer.fry", stock.fry()));
-        if (stock.fish() < FishStock.MIN) text.append("\n").append(Component.translatable("message.newfishing.overseer.recovery", days(stock.recoveryTicksLeft())));
-        if (stock.isPool()) {
-            long feed = stock.feedLeft(level.getGameTime());
-            text.append("\n").append(feed > 0 ? Component.translatable("message.newfishing.overseer.fed", days(feed))
-                    : Component.translatable("message.newfishing.overseer.hungry"));
-        } else if (scan != null) {
-            text.append("\n").append(FishFeedItem.describe(scan));
-        }
-        return text;
-    }
-
-    private static String days(long ticks) {
-        return String.format(java.util.Locale.ROOT, "%.1f", ticks / (double) FishStock.DAY);
+    @Override
+    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
+        return state.getValue(SIGNAL);
     }
 
     @Override

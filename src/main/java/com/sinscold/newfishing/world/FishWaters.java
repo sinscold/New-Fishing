@@ -29,7 +29,18 @@ public final class FishWaters {
     /** Новое ведро принимается, когда корма осталось не больше этого. */
     private static final int FEED_AGAIN = 1000;
 
-    public enum Feeding { FED, STILL_FED, NO_FISH, NOT_A_POOL }
+    /** В прикормленной воде рыбу ждут на четверть меньше (сверх +1 к силе рыбалки, см. {@link #feedPower}). */
+    private static final double FED_WAIT = 0.75;
+
+    /** FED — накормлена рыба бассейна, LURED — прикормка высыпана в прочую воду и приманивает рыбу. */
+    public enum Feeding {
+        FED, LURED, STILL_FED, NO_FISH, NO_WATER;
+
+        /** Ведро высыпано. */
+        public boolean used() {
+            return this == FED || this == LURED;
+        }
+    }
 
     public static boolean applies(Level level) {
         return level.dimension() != Level.END && level.dimension() != Level.NETHER && Config.fishPopulation();
@@ -108,26 +119,50 @@ public final class FishWaters {
     /** Множитель ожидания: в полном водоёме клюёт быстрее, в пустеющем медленнее. */
     public static double waitFactor(ServerLevel level, BlockPos pos) {
         FishStock stock = stock(level, pos);
-        return stock == null ? 1.0 : Mth.lerp(stock.fish() / (double) FishStock.MAX, 1.5, 0.8);
+        double factor = stock == null ? 1.0 : Mth.lerp(stock.fish() / (double) FishStock.MAX, 1.5, 0.8);
+        return isFed(level, pos) ? factor * FED_WAIT : factor;
+    }
+
+    /** Плавает ли в воде этого чанка прикормка. Работает и там, где популяций нет (выключены настройкой, Край). */
+    public static boolean isFed(ServerLevel level, BlockPos pos) {
+        LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        return chunk != null && chunk.hasData(ModAttachments.FISH_STOCK.get())
+                && chunk.getData(ModAttachments.FISH_STOCK.get()).feedLeft(level.getGameTime()) > 0;
+    }
+
+    /** Прибавка к силе рыбалки от прикормки в месте поплавка. */
+    public static double feedPower(ServerLevel level, BlockPos pos) {
+        return isFed(level, pos) ? 1.0 : 0.0;
     }
 
     public static void takeFish(ServerLevel level, BlockPos pos) {
         change(level, pos, FishStock::takeFish);
     }
 
-    /** Высыпать ведро прикормки в воду. Действует только в бассейне. scan получает итог проверки бассейна. */
+    /**
+     * Высыпать ведро прикормки в воду: в бассейне она кормит рыбу для разведения, в любой другой воде приманивает её.
+     * scan получает итог проверки бассейна.
+     */
     public static Feeding feed(ServerLevel level, BlockPos water, Consumer<PoolScan> scan) {
+        LevelChunk chunk = level.getChunkSource().getChunkNow(water.getX() >> 4, water.getZ() >> 4);
+        if (chunk == null || !PoolScan.isWater(level, water)) return Feeding.NO_WATER;
         PoolScan checked = checkPool(level, water);
         scan.accept(checked);
-        FishStock stock = stock(level, water);
-        if (stock == null || checked.result() != PoolScan.Result.POOL) return Feeding.NOT_A_POOL;
+        boolean pool = checked.result() == PoolScan.Result.POOL;
+        FishStock stock = stock(level, chunk);
+        if (stock == null) { // популяций здесь нет, но приманить рыбу к поплавку можно
+            measure(level, chunk);
+            stock = chunk.getData(ModAttachments.FISH_STOCK.get());
+        } else if (pool && stock.fish() < FishStock.MIN && stock.fry() == 0 && stock.eggs() == 0) {
+            return Feeding.NO_FISH;
+        }
         long now = level.getGameTime();
-        if (stock.fish() < FishStock.MIN && stock.fry() == 0 && stock.eggs() == 0) return Feeding.NO_FISH;
         if (stock.feedLeft(now) > FEED_AGAIN) return Feeding.STILL_FED;
-        change(level, water, s -> s.feed(now));
+        stock.feed(now);
+        chunk.setUnsaved(true);
         level.sendParticles(ModParticles.FISH_FEED.get(), water.getX() + 0.5, surface(level, water), water.getZ() + 0.5, 50, 0.9, 0.0, 0.9, 0.0);
         level.playSound(null, water, SoundEvents.FISHING_BOBBER_SPLASH, SoundSource.BLOCKS, 0.4F, 1.4F);
-        return Feeding.FED;
+        return pool ? Feeding.FED : Feeding.LURED;
     }
 
     /** Высота поверхности воды в этом столбце. */

@@ -74,8 +74,8 @@ public class AutoFishingHook extends Entity {
     private static final int CHECK_INTERVAL = 20;
 
     private int slot = -1;
-    private float lootLuck;
-    private double waitFactor = 1.0;
+    /** Сила рыбалки удочки; прикормка в месте поплавка добавляется отдельно, см. FishWaters.feedPower. */
+    private double score;
     private boolean baitWorks;
     private boolean phantomLine;
     private boolean flying = true;
@@ -122,9 +122,7 @@ public class AutoFishingHook extends Entity {
     /** Очки рыбалки и наживка из удочки (при забросе и при периодической проверке). Встроенная сумка даёт +1 очко. */
     private void readRod(ItemStack rod) {
         RodMods mods = RodMods.get(rod);
-        double score = FishingScore.score(null, rod, true) + FishingScore.weatherPower(this.level(), this.blockPosition());
-        this.lootLuck = FishingScore.lootLuck(score);
-        this.waitFactor = FishingScore.waitFactor(score);
+        this.score = FishingScore.score(null, rod, true) + FishingScore.weatherPower(this.level(), this.blockPosition());
         this.baitWorks = FishingScore.baitWorks(mods.bait(), this.level());
         this.phantomLine = mods.hasPhantomLine();
     }
@@ -310,9 +308,15 @@ public class AutoFishingHook extends Entity {
             // без подходящей наживки рыба не подплывает
             int min = inVoid ? VOID_LURE_MIN : WATER_LURE_MIN;
             int max = inVoid ? VOID_LURE_MAX : WATER_LURE_MAX;
-            this.timeUntilLured = Math.max(10, (int) (Mth.nextInt(this.random, min, max) * this.waitFactor * (water ? FishWaters.waitFactor(level, this.blockPosition()) : 1.0)));
+            double power = this.score + (water ? FishWaters.feedPower(level, this.blockPosition()) : 0.0);
+            this.timeUntilLured = Math.max(10, (int) (Mth.nextInt(this.random, min, max) * FishingScore.waitFactor(power) * (water ? FishWaters.waitFactor(level, this.blockPosition()) : 1.0)));
         }
         return false;
+    }
+
+    /** Удача улова: сила рыбалки, а в воде ещё и прикормка. */
+    private float lootLuck(ServerLevel level) {
+        return FishingScore.lootLuck(this.score + (this.biteTable == BuiltInLootTables.FISHING ? FishWaters.feedPower(level, this.blockPosition()) : 0.0));
     }
 
     /** Улов летит по дуге в блок перед раздатчиком, удочка теряет 1 прочность, наживка тратится с шансом 1 к 3. */
@@ -327,7 +331,7 @@ public class AutoFishingHook extends Entity {
                 .withParameter(LootContextParams.ORIGIN, this.position())
                 .withParameter(LootContextParams.TOOL, rod)
                 .withParameter(LootContextParams.THIS_ENTITY, this)
-                .withLuck(this.lootLuck)
+                .withLuck(this.lootLuck(level))
                 .create(LootContextParamSets.FISHING);
         List<ItemStack> items = new java.util.ArrayList<>(level.getServer().reloadableRegistries().getLootTable(this.biteTable).getRandomItems(params));
         if (this.biteTable == BuiltInLootTables.FISHING) {
@@ -378,7 +382,7 @@ public class AutoFishingHook extends Entity {
     private void addWaterExtras(ServerLevel level, List<ItemStack> items, ItemStack rod) {
         // ящик пива и пачка сигарет — пасхалки только для рыбалки в руках: из улова раздатчика убираем
         items.removeIf(stack -> stack.is(ModItems.BEER_CRATE.get()) || stack.is(ModItems.CIGARETTE_PACK.get()));
-        double luck = this.lootLuck;
+        double luck = this.lootLuck(level);
         double treasure = Math.max(0.0, 5.0 + 2.0 * luck);
         double junk = Math.max(0.0, 10.0 - 2.0 * luck);
         double fish = Math.max(0.0, 85.0 - luck);

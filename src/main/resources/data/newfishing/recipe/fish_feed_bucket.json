@@ -1,23 +1,28 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "newfishing:axe_shaped",
   "category": "misc",
-  "ingredients": [
-    {
-      "item": "minecraft:bucket"
-    },
-    {
-      "tag": "c:seeds"
-    },
-    {
-      "tag": "c:seeds"
-    },
-    {
-      "item": "minecraft:beetroot"
-    },
-    {
-      "tag": "c:foods/raw_meat"
-    }
+  "pattern": [
+    " B ",
+    "MAF",
+    " V "
   ],
+  "key": {
+    "B": {
+      "item": "minecraft:bone_meal"
+    },
+    "M": {
+      "tag": "newfishing:feed_meat"
+    },
+    "A": {
+      "tag": "minecraft:axes"
+    },
+    "F": {
+      "tag": "newfishing:feed_fish"
+    },
+    "V": {
+      "item": "minecraft:bucket"
+    }
+  },
   "result": {
     "count": 1,
     "id": "newfishing:fish_feed_bucket"

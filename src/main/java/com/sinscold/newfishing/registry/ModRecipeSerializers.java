@@ -39,5 +39,8 @@ public final class ModRecipeSerializers {
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<com.sinscold.newfishing.recipe.EmbalmRecipe>> EMBALM =
             SERIALIZERS.register("embalm", () -> new SimpleCraftingRecipeSerializer<>(com.sinscold.newfishing.recipe.EmbalmRecipe::new));
 
+    public static final DeferredHolder<RecipeSerializer<?>, com.sinscold.newfishing.recipe.AxeShapedRecipe.Serializer> AXE_SHAPED =
+            SERIALIZERS.register("axe_shaped", com.sinscold.newfishing.recipe.AxeShapedRecipe.Serializer::new);
+
     private ModRecipeSerializers() {}
 }

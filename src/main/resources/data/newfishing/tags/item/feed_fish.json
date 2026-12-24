@@ -1,0 +1,18 @@
+{
+  "values": [
+    "#minecraft:fishes",
+    "#newfishing:nether_fish",
+    "#newfishing:void_fish",
+    "newfishing:obsidian_catfish_fillet",
+    "newfishing:cooked_obsidian_catfish_fillet",
+    "newfishing:void_pike_fillet",
+    {
+      "id": "#c:foods/raw_fish",
+      "required": false
+    },
+    {
+      "id": "#c:foods/cooked_fish",
+      "required": false
+    }
+  ]
+}

@@ -27,6 +27,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.IRON_FISHING_ROD.get());
                         output.accept(ModItems.candyRod());
                         output.accept(ModItems.BUG_NET.get());
+                        output.accept(ModItems.HARPOON.get());
                         output.accept(ModItems.FISHING_LINE.get());
                         output.accept(ModItems.GARLAND_LINE.get());
                         output.accept(ModItems.NETHERITE_LINE.get());
@@ -55,6 +56,7 @@ public final class ModCreativeTabs {
                         if (ModItems.BAIT_BAG != null) {
                             output.accept(ModItems.BAIT_BAG.get());
                         }
+                        output.accept(ModItems.FISH_FEED_BUCKET.get());
                         output.accept(Items.CARROT);
                         output.accept(ModItems.BEGINNER_BAIT.get());
                         output.accept(ModItems.AMATEUR_BAIT.get());
@@ -89,6 +91,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.LOCKED_LAVA_CRATE.get());
                         output.accept(ModItems.WATER_CRATE.get());
                         output.accept(ModItems.LAVA_CRATE.get());
+                        output.accept(ModItems.OVERSEER.get());
                         // еда
                         output.accept(ModItems.VOID_PIKE_FILLET.get());
                         output.accept(ModItems.OBSIDIAN_CATFISH_FILLET.get());
@@ -111,9 +114,6 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.UGLY_SWEATER.get());
                         output.accept(ModItems.BEETLE_SPAWN_EGG.get());
                         output.accept(ModItems.KILLER_BEETLE_SPAWN_EGG.get());
-                        output.accept(ModItems.HARPOON.get());
-                        output.accept(ModItems.FISH_FEED_BUCKET.get());
-                        output.accept(ModItems.OVERSEER.get());
                     }).build());
 
     /** Ящик пива лежит ещё и в ванильной вкладке «Еда и напитки». */
@@ -126,6 +126,10 @@ public final class ModCreativeTabs {
                     ModItems.FISHING_LINE.get(), ModItems.BUG_NET.get(), ModItems.IRON_FISHING_ROD.get()}) {
                 event.insertAfter(rod, new net.minecraft.world.item.ItemStack(item), CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
             }
+        }
+        if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
+            event.insertAfter(new net.minecraft.world.item.ItemStack(Items.OBSERVER), new net.minecraft.world.item.ItemStack(ModItems.OVERSEER.get()),
+                    CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
         }
         if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.insertAfter(new net.minecraft.world.item.ItemStack(Items.TRIDENT), new net.minecraft.world.item.ItemStack(ModItems.HARPOON.get()),

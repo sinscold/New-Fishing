@@ -124,8 +124,8 @@ public class NetheriteFishingHook extends FishingHook {
     private int timeUntilHooked;
     private float fishAngle;
     /** Удача лута и множитель ожидания рыбы из очков рыбалки (FishingScore), считаются при забросе. */
-    private float lootLuck;
-    private double waitFactor = 1.0;
+    /** Сила рыбалки при забросе; прикормка в месте поплавка добавляется отдельно, см. FishWaters.feedPower. */
+    private double score;
     /** Наживка: 0 подходит, 1 нет наживки, 2 наживка не для этого измерения. Обновляется раз в 10 тиков. */
     private int baitState = 1;
     /** Где клюнуло: рыба убывает из этого чанка, даже если в бою уплыла в соседний. */
@@ -171,8 +171,7 @@ public class NetheriteFishingHook extends FishingHook {
     /** Создаёт поплавок и «бросает» его от игрока (повторяет бросок ванильного). */
     public static NetheriteFishingHook cast(Player player, Level level, double score, boolean netheriteLine, boolean phantomLine, boolean netheriteHook, boolean enderHook) {
         NetheriteFishingHook hook = new NetheriteFishingHook(ModEntities.NETHERITE_FISHING_HOOK.get(), level);
-        hook.lootLuck = com.sinscold.newfishing.item.FishingScore.lootLuck(score);
-        hook.waitFactor = com.sinscold.newfishing.item.FishingScore.waitFactor(score);
+        hook.score = score;
         hook.baitState = baitStateOf(player, level);
         hook.getEntityData().set(PARTS, (netheriteLine ? PART_NETHERITE_LINE : 0) | (phantomLine ? PART_PHANTOM_LINE : 0)
                 | (netheriteHook ? PART_NETHERITE_HOOK : 0) | (enderHook ? PART_ENDER_HOOK : 0));
@@ -679,7 +678,8 @@ public class NetheriteFishingHook extends FishingHook {
             }
             int min = inVoid ? VOID_LURE_MIN : lava ? LAVA_LURE_MIN : WATER_LURE_MIN;
             int max = inVoid ? VOID_LURE_MAX : lava ? LAVA_LURE_MAX : WATER_LURE_MAX;
-            this.timeUntilLured = Math.max(10, (int) (Mth.nextInt(this.random, min, max) * this.waitFactor * (water ? FishWaters.waitFactor(serverLevel, pos) : 1.0)));
+            double power = this.score + (water ? FishWaters.feedPower(serverLevel, pos) : 0.0);
+            this.timeUntilLured = Math.max(10, (int) (Mth.nextInt(this.random, min, max) * com.sinscold.newfishing.item.FishingScore.waitFactor(power) * (water ? FishWaters.waitFactor(serverLevel, pos) : 1.0)));
         }
     }
 
@@ -919,12 +919,13 @@ public class NetheriteFishingHook extends FishingHook {
     private void rollLoot() {
         Player owner = this.getPlayerOwner();
         ItemStack rod = owner == null ? ItemStack.EMPTY : RodMods.heldRod(owner);
+        double power = this.score + (this.biteTable == BuiltInLootTables.FISHING ? FishWaters.feedPower((ServerLevel) this.level(), this.bitePos) : 0.0);
         LootParams params = new LootParams.Builder((ServerLevel) this.level())
                 .withParameter(LootContextParams.ORIGIN, this.position())
                 .withParameter(LootContextParams.TOOL, rod)
                 .withParameter(LootContextParams.THIS_ENTITY, this)
                 .withParameter(LootContextParams.ATTACKING_ENTITY, this.getOwner())
-                .withLuck(this.lootLuck)
+                .withLuck(com.sinscold.newfishing.item.FishingScore.lootLuck(power))
                 .create(LootContextParamSets.FISHING);
         LootTable table = this.level().getServer().reloadableRegistries().getLootTable(this.biteTable);
         List<ItemStack> items = new java.util.ArrayList<>(table.getRandomItems(params));
