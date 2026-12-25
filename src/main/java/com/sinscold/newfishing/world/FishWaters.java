@@ -1,5 +1,9 @@
 package com.sinscold.newfishing.world;
 
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 import javax.annotation.Nullable;
@@ -8,6 +12,7 @@ import com.sinscold.newfishing.Config;
 import com.sinscold.newfishing.registry.ModAttachments;
 import com.sinscold.newfishing.registry.ModParticles;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.server.level.ServerLevel;
@@ -87,21 +92,49 @@ public final class FishWaters {
         chunk.setData(ModAttachments.FISH_STOCK.get(), FishStock.create(columns, level.getGameTime(), level.random));
     }
 
-    /** Проверяет бассейн вокруг этой воды и запоминает итог. В дикой воде чужую точку бассейна не затирает. */
+    /** Проверяет водоём вокруг этой воды и запоминает его размер во всех его чанках. Чужую точку бассейна в дикой воде не затирает. */
     public static PoolScan checkPool(ServerLevel level, BlockPos water) {
         PoolScan scan = PoolScan.scan(level, water);
-        if (scan.result() == PoolScan.Result.UNLOADED) return scan;
-        change(level, water, stock -> {
-            boolean pool = scan.result() == PoolScan.Result.POOL;
-            boolean known = water.equals(stock.water());
-            if (scan.result() == PoolScan.Result.NO_WATER) {
-                if (known) stock.forgetWater();
-            } else if (pool || known || !stock.isNatural()) {
-                stock.noticeWater(water);
-                stock.setPool(pool);
-            }
-        });
+        if (scan.result() == PoolScan.Result.NO_WATER) {
+            change(level, water, stock -> {
+                if (water.equals(stock.water())) stock.forgetWater();
+            });
+            return scan;
+        }
+        boolean pool = scan.result() == PoolScan.Result.POOL;
+        long here = ChunkPos.asLong(water);
+        for (Long2ObjectMap.Entry<PoolScan.Part> entry : scan.parts().long2ObjectEntrySet()) {
+            PoolScan.Part part = entry.getValue();
+            change(level, part.water(), stock -> {
+                boolean known = stock.water() != null && scan.cells().contains(stock.water().asLong());
+                boolean ours = entry.getLongKey() == here;
+                if (pool || known || !stock.isNatural() && (ours || stock.water() == null)) {
+                    if (!known) stock.noticeWater(ours ? water : part.water());
+                    stock.setPool(pool, part.blocks());
+                }
+            });
+        }
         return scan;
+    }
+
+    /** Рыба во всех чанках бассейна. */
+    private static List<FishStock> poolStocks(ServerLevel level, PoolScan scan) {
+        return scan.parts().values().stream().map(part -> stock(level, part.water())).filter(Objects::nonNull).toList();
+    }
+
+    /** Сколько рыбы в бассейне сейчас и сколько в нём поместится. */
+    public static int[] poolFish(ServerLevel level, PoolScan scan) {
+        List<FishStock> stocks = poolStocks(level, scan);
+        return new int[] {stocks.stream().mapToInt(FishStock::fish).sum(), stocks.stream().mapToInt(FishStock::capacity).sum()};
+    }
+
+    /** В чанках бассейна, где меньше двух рыб, селится пара оттуда, где рыбы больше всего. */
+    private static void spread(List<FishStock> stocks) {
+        for (FishStock empty : stocks) {
+            if (empty.fish() >= FishStock.MIN) continue;
+            FishStock richest = Collections.max(stocks, Comparator.comparingInt(FishStock::fish));
+            if (richest.fish() >= 2 * FishStock.MIN) richest.movePair(empty);
+        }
     }
 
     /** Поплавок сел на воду: рукотворный водоём надо заметить и проверить (раз за заброс). */
@@ -140,7 +173,7 @@ public final class FishWaters {
     }
 
     /**
-     * Высыпать ведро прикормки в воду: в бассейне она кормит рыбу для разведения, в любой другой воде приманивает её.
+     * Высыпать ведро прикормки в воду: в бассейне она кормит рыбу для разведения (одного ведра хватает на весь бассейн), в любой другой воде приманивает её.
      * scan получает итог проверки бассейна.
      */
     public static Feeding feed(ServerLevel level, BlockPos water, Consumer<PoolScan> scan) {
@@ -149,17 +182,20 @@ public final class FishWaters {
         PoolScan checked = checkPool(level, water);
         scan.accept(checked);
         boolean pool = checked.result() == PoolScan.Result.POOL;
-        FishStock stock = stock(level, chunk);
-        if (stock == null) { // популяций здесь нет, но приманить рыбу к поплавку можно
+        List<FishStock> stocks = pool ? poolStocks(level, checked) : List.of();
+        if (!stocks.isEmpty() && stocks.stream().allMatch(s -> s.fish() < FishStock.MIN && s.eggs() == 0)) return Feeding.NO_FISH;
+        if (stocks.isEmpty()) { // не бассейн, или популяции выключены: приманить рыбу к поплавку можно и там
             measure(level, chunk);
-            stock = chunk.getData(ModAttachments.FISH_STOCK.get());
-        } else if (pool && stock.fish() < FishStock.MIN && stock.fry() == 0 && stock.eggs() == 0) {
-            return Feeding.NO_FISH;
+            stocks = List.of(chunk.getData(ModAttachments.FISH_STOCK.get()));
         }
         long now = level.getGameTime();
-        if (stock.feedLeft(now) > FEED_AGAIN) return Feeding.STILL_FED;
-        stock.feed(now);
+        if (stocks.stream().allMatch(s -> s.feedLeft(now) > FEED_AGAIN)) return Feeding.STILL_FED;
+        if (pool) spread(stocks);
+        for (FishStock stock : stocks) {
+            if (stock.feedLeft(now) <= FEED_AGAIN) stock.feed(now);
+        }
         chunk.setUnsaved(true);
+        for (PoolScan.Part part : checked.parts().values()) level.getChunkAt(part.water()).setUnsaved(true);
         level.sendParticles(ModParticles.FISH_FEED.get(), water.getX() + 0.5, surface(level, water), water.getZ() + 0.5, 50, 0.9, 0.0, 0.9, 0.0);
         level.playSound(null, water, SoundEvents.FISHING_BOBBER_SPLASH, SoundSource.BLOCKS, 0.4F, 1.4F);
         return pool ? Feeding.FED : Feeding.LURED;

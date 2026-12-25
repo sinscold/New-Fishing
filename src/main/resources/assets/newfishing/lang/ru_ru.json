@@ -5,6 +5,7 @@
   "message.newfishing.no_fish_left": "Рыбы здесь больше нет",
   "message.newfishing.fish_lured": "Рыба приманена.",
   "tooltip.newfishing.feed_when_in_water": "Когда в воде:",
+  "message.newfishing.pool_fed": "Рыба накормлена. Её здесь %s, поместится %s",
   "message.newfishing.still_fed": "Рыба ещё сыта",
   "message.newfishing.nobody_to_feed": "Рыбы пока нет, кормить некого",
   "message.newfishing.pool.not_stone": "Не бассейн: дно и стенки должны быть каменными, а на %s %s %s другой блок",

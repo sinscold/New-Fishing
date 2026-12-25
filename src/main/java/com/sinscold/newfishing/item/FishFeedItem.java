@@ -2,6 +2,8 @@ package com.sinscold.newfishing.item;
 
 import java.util.List;
 
+import javax.annotation.Nullable;
+
 import com.sinscold.newfishing.world.FishWaters;
 import com.sinscold.newfishing.world.PoolScan;
 
@@ -47,7 +49,7 @@ public class FishFeedItem extends Item {
         PoolScan[] scan = new PoolScan[1];
         FishWaters.Feeding result = FishWaters.feed(server, hit.getBlockPos(), s -> scan[0] = s);
         Component message = switch (result) {
-            case FED -> null;
+            case FED -> fed(server, scan[0]);
             case LURED -> lured(scan[0]);
             case STILL_FED -> Component.translatable("message.newfishing.still_fed");
             case NO_FISH -> Component.translatable("message.newfishing.nobody_to_feed");
@@ -57,6 +59,13 @@ public class FishFeedItem extends Item {
         if (!result.used()) return InteractionResultHolder.fail(stack);
         player.awardStat(Stats.ITEM_USED.get(this));
         return InteractionResultHolder.consume(ItemUtils.createFilledResult(stack, player, new ItemStack(Items.BUCKET)));
+    }
+
+    /** Сколько рыбы в бассейне и сколько поместится (зависит от его размера). */
+    @Nullable
+    private static Component fed(ServerLevel level, PoolScan scan) {
+        int[] fish = FishWaters.poolFish(level, scan);
+        return fish[1] == 0 ? null : Component.translatable("message.newfishing.pool_fed", fish[0], fish[1]);
     }
 
     /** Рыба приманена; если вода похожа на недостроенный бассейн, ещё и что в нём не так (с координатами лишнего блока). */

@@ -5,6 +5,7 @@
   "message.newfishing.no_fish_left": "There are no fish left here",
   "message.newfishing.fish_lured": "Fish are lured here.",
   "tooltip.newfishing.feed_when_in_water": "When in water:",
+  "message.newfishing.pool_fed": "The fish are fed. There are %s here, with room for %s",
   "message.newfishing.still_fed": "The fish are still full",
   "message.newfishing.nobody_to_feed": "There are no fish to feed yet",
   "message.newfishing.pool.not_stone": "Not a pool: the floor and walls must be stone, but the block at %s %s %s is not",
