@@ -27,10 +27,10 @@ public final class HarpoonEvents {
         }
     }
 
-    /** Попадание гарпуна с «Силой» не смертельно: у цели остаётся не меньше 1 здоровья (броня уже учтена, поглощение ещё нет). */
+    /** Попадание гарпуна не смертельно: у цели остаётся не меньше 1 здоровья (броня уже учтена, поглощение ещё нет). */
     @SubscribeEvent
     static void onHarpoonDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre event) {
-        if (!(event.getSource().getDirectEntity() instanceof HarpoonProjectile harpoon) || !harpoon.spares()) return;
+        if (!(event.getSource().getDirectEntity() instanceof HarpoonProjectile)) return;
         float most = Math.max(0.0F, event.getEntity().getHealth() - 1.0F) + event.getEntity().getAbsorptionAmount();
         if (event.getNewDamage() > most) event.setNewDamage(most);
     }

@@ -29,7 +29,6 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -110,11 +109,6 @@ public class HarpoonProjectile extends Projectile {
     @Nullable
     public LivingEntity getHooked() {
         return this.isHooked() && this.level().getEntity(this.entityData.get(TARGET) - 1) instanceof LivingEntity living ? living : null;
-    }
-
-    /** Гарпун с «Силой» бьёт больнее, но не убивает: цели остаётся 1 здоровья, см. HarpoonEvents. */
-    public boolean spares() {
-        return this.weapon.getEnchantments().keySet().stream().anyMatch(enchantment -> enchantment.is(Enchantments.POWER));
     }
 
     public Vec3 getHookOffset() {
