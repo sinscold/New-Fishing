@@ -1,16 +1,20 @@
 package com.sinscold.newfishing.world;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
 
 import com.sinscold.newfishing.Config;
+import com.sinscold.newfishing.entity.NetheriteFishingHook;
 import com.sinscold.newfishing.registry.ModAttachments;
 import com.sinscold.newfishing.registry.ModParticles;
+import com.sinscold.newfishing.registry.ModTags;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.core.BlockPos;
@@ -23,8 +27,10 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -36,6 +42,11 @@ public final class FishWaters {
 
     /** В прикормленной воде рыбу ждут на четверть меньше (сверх +1 к силе рыбалки, см. {@link #feedPower}). */
     private static final double FED_WAIT = 0.75;
+
+    private static final int CAVE_DEPTH = 8;
+    /** Мусор и сокровища — примерно 15% поклёвок: без рыбы их приходится ждать во столько раз дольше. */
+    private static final double LITTER_WAIT = 6.0;
+    private static final int ROLLS = 100;
 
     /** FED — накормлена рыба бассейна, LURED — прикормка высыпана в прочую воду и приманивает рыбу. */
     public enum Feeding {
@@ -63,7 +74,7 @@ public final class FishWaters {
         if (!applies(level)) return null;
         measure(level, chunk);
         FishStock stock = chunk.getData(ModAttachments.FISH_STOCK.get());
-        stock.update(level.getGameTime());
+        stock.update(level.getGameTime(), level.random);
         return stock;
     }
 
@@ -122,10 +133,11 @@ public final class FishWaters {
         return scan.parts().values().stream().map(part -> stock(level, part.water())).filter(Objects::nonNull).toList();
     }
 
-    /** Сколько рыбы в бассейне сейчас и сколько в нём поместится. */
+    /** Сколько рыбы в бассейне сейчас, сколько в нём поместится и сколько мальков. */
     public static int[] poolFish(ServerLevel level, PoolScan scan) {
         List<FishStock> stocks = poolStocks(level, scan);
-        return new int[] {stocks.stream().mapToInt(FishStock::fish).sum(), stocks.stream().mapToInt(FishStock::capacity).sum()};
+        return new int[] {stocks.stream().mapToInt(FishStock::fish).sum(), stocks.stream().mapToInt(FishStock::capacity).sum(),
+                stocks.stream().mapToInt(FishStock::fry).sum()};
     }
 
     /** В чанках бассейна, где меньше двух рыб, селится пара оттуда, где рыбы больше всего. */
@@ -140,18 +152,65 @@ public final class FishWaters {
     /** Поплавок сел на воду: рукотворный водоём надо заметить и проверить (раз за заброс). */
     public static void onCast(ServerLevel level, BlockPos water) {
         FishStock stock = stock(level, water);
-        if (stock != null && !stock.isNatural()) checkPool(level, water);
+        if (stock == null || stock.isNatural()) return;
+        boolean cave = stock.water() == null && isUnderground(level, water); // воду из ведра чанк уже знает, значит, это озеро от природы
+        checkPool(level, water);
+        if (cave) change(level, water, s -> s.settleCave(level.random));
     }
 
-    /** Есть ли кому клевать. */
+    /** Шахта, пещера, подземелье: ниже уровня моря, света неба нет, до поверхности не меньше 8 блоков. */
+    public static boolean isUnderground(ServerLevel level, BlockPos pos) {
+        return level.dimensionType().hasSkyLight() && pos.getY() < level.getSeaLevel() && level.getBrightness(LightLayer.SKY, pos.above()) == 0
+                && level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ()) - pos.getY() >= CAVE_DEPTH;
+    }
+
+    /** Есть ли рыба (true и там, где популяций нет). */
     public static boolean hasFish(ServerLevel level, BlockPos pos) {
         FishStock stock = stock(level, pos);
         return stock == null || stock.fish() > 0;
     }
 
-    /** Множитель ожидания: в полном водоёме клюёт быстрее, в пустеющем медленнее. */
+    /** Есть ли что ловить: рыба или хотя бы мусор на дне. */
+    public static boolean hasCatch(ServerLevel level, BlockPos pos) {
+        FishStock stock = stock(level, pos);
+        return stock == null || stock.fish() > 0 || stock.litter() >= FishStock.TRASH_COST;
+    }
+
+    /** Цена улова в очках мусора (десятые доли): 0 — рыба или пусто. Рыба вместе с чем-то ещё считается рыбой. */
+    private static int litterCost(List<ItemStack> items) {
+        if (items.isEmpty() || hasFishItem(items)) return 0;
+        return items.stream().anyMatch(stack -> stack.is(ModTags.FISHING_TREASURE)) ? FishStock.TREASURE_COST : FishStock.TRASH_COST;
+    }
+
+    private static boolean hasFishItem(List<ItemStack> items) {
+        return items.stream().anyMatch(NetheriteFishingHook::isFishItem);
+    }
+
+    /**
+     * Тянет улов из таблицы, пока не выпадет то, что в этом чанке ещё есть: без рыбы — только мусор и сокровища,
+     * без очков мусора — только рыба.
+     */
+    public static List<ItemStack> roll(ServerLevel level, BlockPos pos, Supplier<List<ItemStack>> table) {
+        FishStock stock = stock(level, pos);
+        if (stock == null) return table.get();
+        for (int i = 0; i < ROLLS; i++) {
+            List<ItemStack> items = table.get();
+            if (hasFishItem(items) ? stock.fish() > 0 : litterCost(items) <= stock.litter()) return items;
+        }
+        return new ArrayList<>();
+    }
+
+    /** Улов вытащен: рыба убавляет рыбу, мусор и сокровище — очки мусора. */
+    public static void take(ServerLevel level, BlockPos pos, List<ItemStack> items) {
+        int cost = litterCost(items);
+        if (hasFishItem(items)) change(level, pos, FishStock::takeFish);
+        else if (cost > 0) change(level, pos, stock -> stock.takeLitter(cost));
+    }
+
+    /** Множитель ожидания: в полном водоёме клюёт быстрее, в пустеющем медленнее, а без рыбы долго ждать, пока зацепится мусор. */
     public static double waitFactor(ServerLevel level, BlockPos pos) {
         FishStock stock = stock(level, pos);
+        if (stock != null && stock.fish() == 0) return LITTER_WAIT;
         double factor = stock == null ? 1.0 : Mth.lerp(stock.fish() / (double) FishStock.MAX, 1.5, 0.8);
         return isFed(level, pos) ? factor * FED_WAIT : factor;
     }
@@ -168,10 +227,6 @@ public final class FishWaters {
         return isFed(level, pos) ? 1.0 : 0.0;
     }
 
-    public static void takeFish(ServerLevel level, BlockPos pos) {
-        change(level, pos, FishStock::takeFish);
-    }
-
     /**
      * Высыпать ведро прикормки в воду: в бассейне она кормит рыбу для разведения (одного ведра хватает на весь бассейн), в любой другой воде приманивает её.
      * scan получает итог проверки бассейна.
@@ -183,7 +238,7 @@ public final class FishWaters {
         scan.accept(checked);
         boolean pool = checked.result() == PoolScan.Result.POOL;
         List<FishStock> stocks = pool ? poolStocks(level, checked) : List.of();
-        if (!stocks.isEmpty() && stocks.stream().allMatch(s -> s.fish() < FishStock.MIN && s.eggs() == 0)) return Feeding.NO_FISH;
+        if (!stocks.isEmpty() && stocks.stream().allMatch(s -> s.fish() < FishStock.MIN && s.eggs() == 0 && s.fry() == 0)) return Feeding.NO_FISH;
         if (stocks.isEmpty()) { // не бассейн, или популяции выключены: приманить рыбу к поплавку можно и там
             measure(level, chunk);
             stocks = List.of(chunk.getData(ModAttachments.FISH_STOCK.get()));

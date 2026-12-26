@@ -6,6 +6,9 @@
     "newfishing:obsidian_catfish_fillet",
     "newfishing:cooked_obsidian_catfish_fillet",
     "newfishing:void_pike_fillet",
+    "newfishing:squid",
+    "newfishing:squid_meat",
+    "newfishing:cooked_squid_meat",
     {
       "id": "#c:foods/raw_fish",
       "required": false

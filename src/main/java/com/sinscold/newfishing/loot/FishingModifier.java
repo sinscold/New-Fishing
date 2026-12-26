@@ -63,12 +63,14 @@ public class FishingModifier extends LootModifier {
     }
 
     /**
-     * Если на крючке наживка из тега newfishing:baits/old_fish (хлеб), любая рыба улова (тег minecraft:fishes)
+     * Если на крючке наживка из тега newfishing:baits/old_fish (хлеб) или ловят под землёй (шахта, пещера, подземелье), любая рыба улова (тег minecraft:fishes)
      * оказывается старой сырой рыбой. Действует и для удочки в руках, и для раздатчика.
      */
     private static void replaceWithOldFish(ObjectArrayList<ItemStack> result, LootContext context) {
         ItemStack rod = context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL);
-        if (rod == null || !com.sinscold.newfishing.item.RodMods.get(rod).bait().is(com.sinscold.newfishing.registry.ModTags.OLD_FISH_BAITS)) return;
+        boolean bait = rod != null && com.sinscold.newfishing.item.RodMods.get(rod).bait().is(com.sinscold.newfishing.registry.ModTags.OLD_FISH_BAITS);
+        net.minecraft.world.phys.Vec3 origin = context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN);
+        if (!bait && (origin == null || !com.sinscold.newfishing.world.FishWaters.isUnderground(context.getLevel(), net.minecraft.core.BlockPos.containing(origin)))) return;
         result.replaceAll(stack -> stack.is(net.minecraft.tags.ItemTags.FISHES)
                 ? new ItemStack(ModItems.OLD_FISH.get(), stack.getCount()) : stack);
     }

@@ -40,11 +40,18 @@ public final class ModItems {
     public static final DeferredItem<Item> COOKED_OLD_FISH = ITEMS.registerSimpleItem("cooked_old_fish",
             new Item.Properties().food(new FoodProperties.Builder().nutrition(5).saturationModifier(0.6f).build()));
 
+    // --- Спрут: ловится и падает с убитых спрутов вместо чернильных мешков; ножом — мясо и мешки, мясо жарится ---
+    public static final DeferredItem<Item> SQUID = ITEMS.registerSimpleItem("squid");
+    public static final DeferredItem<Item> SQUID_MEAT = ITEMS.registerSimpleItem("squid_meat",
+            new Item.Properties().food(new FoodProperties.Builder().nutrition(2).saturationModifier(0.1f).build()));
+    public static final DeferredItem<Item> COOKED_SQUID_MEAT = ITEMS.registerSimpleItem("cooked_squid_meat",
+            new Item.Properties().food(new FoodProperties.Builder().nutrition(5).saturationModifier(0.6f).build()));
+
     // --- Гарпун: стреляет снарядом на цепи и подтягивает цель; падает только с утопленника с гарпуном ---
     public static final DeferredItem<Item> HARPOON = ITEMS.register("harpoon",
             () -> new com.sinscold.newfishing.item.HarpoonItem(new Item.Properties().durability(250).rarity(Rarity.RARE)));
 
-    // --- Разведение рыбы: прикормка для бассейна и Смотритель (считает рыбу чанка) ---
+    // --- Разведение рыбы: прикормка для бассейна и Смотритель (скрыт: его роль у наблюдателя, см. ObserverFish) ---
     public static final DeferredItem<Item> FISH_FEED_BUCKET = ITEMS.register("fish_feed_bucket",
             () -> new com.sinscold.newfishing.item.FishFeedItem(new Item.Properties().stacksTo(1).craftRemainder(net.minecraft.world.item.Items.BUCKET)));
     public static final DeferredItem<BlockItem> OVERSEER = ITEMS.registerSimpleBlockItem("overseer", ModBlocks.OVERSEER);

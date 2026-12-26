@@ -295,13 +295,14 @@ public class Beetle extends PathfinderMob {
         return !target.isInWater() && !target.isInLava();
     }
 
-    /** Еда жуков-убийц: кожа, кроличья шкурка и лапка, любое мясо, гнилая плоть, любая рыба, мясо мидии, мякоть ежа, жирная личинка. */
+    /** Еда жуков-убийц: кожа, кроличья шкурка и лапка, любое мясо, гнилая плоть, любая рыба, мясо мидии, мякоть ежа, жирная личинка, спрут и его мясо. */
     public static boolean isFood(ItemStack stack) {
         return !stack.isEmpty() && (stack.is(Items.LEATHER) || stack.is(Items.RABBIT_HIDE) || stack.is(Items.RABBIT_FOOT) || stack.is(Items.ROTTEN_FLESH)
                 || stack.is(ItemTags.MEAT) || stack.is(ItemTags.FISHES) || stack.is(com.sinscold.newfishing.registry.ModTags.NETHER_FISH)
                 || stack.is(com.sinscold.newfishing.registry.ModTags.VOID_FISH) || stack.is(com.sinscold.newfishing.registry.ModItems.MUSSEL_MEAT.get())
                 || stack.is(com.sinscold.newfishing.registry.ModItems.URCHIN_PULP.get()) || stack.is(com.sinscold.newfishing.registry.ModItems.FAT_GRUB.get())
-                || stack.is(com.sinscold.newfishing.registry.ModItems.SEA_URCHIN.get()));
+                || stack.is(com.sinscold.newfishing.registry.ModItems.SEA_URCHIN.get()) || stack.is(com.sinscold.newfishing.registry.ModItems.SQUID.get())
+                || stack.is(com.sinscold.newfishing.registry.ModItems.SQUID_MEAT.get()) || stack.is(com.sinscold.newfishing.registry.ModItems.COOKED_SQUID_MEAT.get()));
     }
 
     private static boolean hasFood(Container container) {

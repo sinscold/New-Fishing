@@ -93,15 +93,7 @@ public class EatenLogBlockEntity extends BlockEntity {
     /** Отложенный тик блока: выпускает вышедших жуков и вылупившихся личинок. */
     public void process(ServerLevel server) {
         long now = server.getGameTime();
-        if (wildPending) {
-            wildPending = false;
-            Beetle wild = ModEntities.BEETLE.get().create(server);
-            if (wild != null) {
-                wild.setHome(worldPosition); // это его бревно: поест листвы и вернётся
-                place(server, wild);
-                server.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.BEEHIVE_EXIT, net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 1.0F);
-            }
-        }
+        if (wildPending) releaseWild(server);
         if (!inside.isEmpty() && now >= releaseAt) {
             for (CompoundTag tag : inside) spawn(server, tag);
             inside.clear();
@@ -116,6 +108,37 @@ public class EatenLogBlockEntity extends BlockEntity {
         }
         setChanged();
         reschedule(server);
+    }
+
+    /** Природный жук выходит в первый раз; бревно остаётся его домом. */
+    private void releaseWild(ServerLevel server) {
+        wildPending = false;
+        Beetle wild = ModEntities.BEETLE.get().create(server);
+        if (wild == null) return;
+        wild.setHome(worldPosition); // это его бревно: поест листвы и вернётся
+        place(server, wild);
+        server.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.BEEHIVE_EXIT, net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 1.0F);
+    }
+
+    /** Личинка уже отложена (идёт рост); до этого её ещё нет. */
+    private static boolean isLaid(long hatch, long now) {
+        return hatch - now <= GROW_TICKS;
+    }
+
+    /** В бревно потыкали палкой с этой стороны: наружу выбирается кто-то один, жук или отложенная личинка (предметом). */
+    public void poke(ServerLevel server, Direction side) {
+        long now = server.getGameTime();
+        List<Long> laid = larvae.stream().filter(hatch -> isLaid(hatch, now)).toList();
+        int beetles = inside.size() + (wildPending ? 1 : 0);
+        if (beetles + laid.size() == 0) return;
+        int pick = server.random.nextInt(beetles + laid.size());
+        if (pick < inside.size()) spawn(server, inside.remove(pick));
+        else if (pick < beetles) releaseWild(server);
+        else {
+            larvae.remove(laid.get(pick - beetles));
+            net.minecraft.world.level.block.Block.popResourceFromFace(server, worldPosition, side, new ItemStack(ModItems.FAT_GRUB.get()));
+        }
+        setChanged();
     }
 
     private void reschedule(ServerLevel server) {
@@ -171,7 +194,7 @@ public class EatenLogBlockEntity extends BlockEntity {
         }
         long now = server.getGameTime();
         for (long hatch : larvae) {
-            if (hatch - now <= GROW_TICKS) { // личинка уже отложена (идёт рост); неотложенной ещё нет
+            if (isLaid(hatch, now)) {
                 net.minecraft.world.level.block.Block.popResource(server, worldPosition, new ItemStack(ModItems.FAT_GRUB.get()));
             }
         }

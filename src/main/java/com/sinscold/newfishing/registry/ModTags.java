@@ -36,6 +36,9 @@ public final class ModTags {
     /** Наживка, на которую с маленьким шансом клюёт старая сырая рыба (пасхалка). */
     public static final TagKey<Item> OLD_FISH_BAITS = item("baits/old_fish");
 
+    /** Улов, который считается сокровищем (тратит 0,5 очка мусора чанка, прочий неживой улов — 0,1). */
+    public static final TagKey<Item> FISHING_TREASURE = item("fishing_treasure");
+
     /** Рыба из пустоты Края. */
     public static final TagKey<Item> VOID_FISH = item("void_fish");
     /** Ножи (для разделки): ножи Farmer's Delight и, как запасной вариант, мечи. */
@@ -47,6 +50,13 @@ public final class ModTags {
     /** Блоки сложной формы (воронка, котёл, компостер, кафедра, наковальня), по которым жуки ползают, как по целому кубу. */
     public static final TagKey<net.minecraft.world.level.block.Block> BEETLE_FULL_BLOCKS = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "beetle_full_blocks"));
+
+    /** Блоки, от которых убегают зомби (череп скелета-иссушителя). */
+    public static final TagKey<net.minecraft.world.level.block.Block> ZOMBIE_FEAR = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, "zombie_fear"));
+
+    /** Палки: ими выковыривают жуков и личинок из выеденных брёвен. */
+    public static final TagKey<Item> POKING_STICKS = item("poking_sticks");
 
     private static TagKey<Item> item(String name) {
         return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(NewFishing.MODID, name));

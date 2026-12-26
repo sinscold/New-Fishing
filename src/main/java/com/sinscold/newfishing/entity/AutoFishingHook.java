@@ -304,7 +304,7 @@ public class AutoFishingHook extends Entity {
                 FishWaters.onCast(level, this.blockPosition());
             }
             if (water && this.tickCount % CHECK_INTERVAL != 0) return false;
-            if (water && !FishWaters.hasFish(level, this.blockPosition())) return false; // рыбу здесь выловили
+            if (water && !FishWaters.hasCatch(level, this.blockPosition())) return false; // выловили и рыбу, и мусор
             // без подходящей наживки рыба не подплывает
             int min = inVoid ? VOID_LURE_MIN : WATER_LURE_MIN;
             int max = inVoid ? VOID_LURE_MAX : WATER_LURE_MAX;
@@ -333,10 +333,17 @@ public class AutoFishingHook extends Entity {
                 .withParameter(LootContextParams.THIS_ENTITY, this)
                 .withLuck(this.lootLuck(level))
                 .create(LootContextParamSets.FISHING);
-        List<ItemStack> items = new java.util.ArrayList<>(level.getServer().reloadableRegistries().getLootTable(this.biteTable).getRandomItems(params));
+        LootTable table = level.getServer().reloadableRegistries().getLootTable(this.biteTable);
+        List<ItemStack> items;
         if (this.biteTable == BuiltInLootTables.FISHING) {
-            this.addWaterExtras(level, items, rod);
-            if (items.stream().anyMatch(NetheriteFishingHook::isFishItem)) FishWaters.takeFish(level, this.blockPosition());
+            items = FishWaters.roll(level, this.blockPosition(), () -> {
+                List<ItemStack> rolled = new java.util.ArrayList<>(table.getRandomItems(params));
+                this.addWaterExtras(level, rolled, rod);
+                return rolled;
+            });
+            FishWaters.take(level, this.blockPosition(), items);
+        } else {
+            items = new java.util.ArrayList<>(table.getRandomItems(params));
         }
         BlockPos front = this.source().relative(this.facing());
         Vec3 target = new Vec3(front.getX() + 0.5, front.getY() + 0.25, front.getZ() + 0.5);

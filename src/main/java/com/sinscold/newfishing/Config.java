@@ -48,6 +48,7 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue ROD_JITTER;
     public static final ModConfigSpec.DoubleValue ROD_MOUSE_SCALE;
     public static final ModConfigSpec.BooleanValue FISH_POPULATION;
+    public static final ModConfigSpec.BooleanValue OBSERVER_COUNTS_FISH;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_CRATE_ITEMS;
     public static final ModConfigSpec SPEC;
 
@@ -77,6 +78,8 @@ public final class Config {
                 .defineInRange("seaUrchinChance", 0.25, 0.0, 1.0);
         FISH_POPULATION = BUILDER.comment("Рыба в чанках кончается, если её вылавливать, и разводится в бассейнах. Если выключено, рыба в воде бесконечная.")
                 .define("fishPopulation", true);
+        OBSERVER_COUNTS_FISH = BUILDER.comment("Наблюдатель, смотрящий на источник воды, постоянно испускает сигнал по числу рыбы в чанке. Если выключено, наблюдатель полностью ванильный.")
+                .define("observerCountsFish", true);
         BUILDER.pop();
 
         BUILDER.comment("Внешний вид (клиентские настройки).").push("visual");
@@ -167,6 +170,14 @@ public final class Config {
     public static boolean fishPopulation() {
         try {
             return FISH_POPULATION.get();
+        } catch (IllegalStateException e) {
+            return true;
+        }
+    }
+
+    public static boolean observerCountsFish() {
+        try {
+            return OBSERVER_COUNTS_FISH.get();
         } catch (IllegalStateException e) {
             return true;
         }

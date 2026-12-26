@@ -31,8 +31,16 @@ public final class FishStock {
     private static final int WILD_GROWTH = 2 * DAY;
     /** Каждая пара рыб в бассейне мечет икру раз в столько сытого времени. */
     private static final int FEED_TO_SPAWN = 2 * DAY;
-    /** Ещё через столько из икры вылупляется новая рыба, по одной на пару. */
+    /** Через столько из икры вылупляются мальки, от 3 до 5 на пару, и ещё через столько мальки становятся взрослой рыбой. */
     private static final int EGGS_TIME = DAY;
+    private static final int FRY_TIME = DAY;
+    private static final int FRY_MIN = 3;
+    private static final int FRY_MAX = 5;
+    /** Мусор и сокровища на дне, в десятых долях очка: в новом чанке от 20 до 65 очков, больше 65 не бывает. */
+    private static final int LITTER_MIN = 200;
+    private static final int LITTER_MAX = 650;
+    public static final int TRASH_COST = 1;
+    public static final int TREASURE_COST = 5;
     private static final int STEP = 1000;
     private static final long LONGEST = 200L * DAY;
 
@@ -48,13 +56,22 @@ public final class FishStock {
             Codec.LONG.optionalFieldOf("fed_until", 0L).forGetter(s -> s.fedUntil),
             Codec.BOOL.optionalFieldOf("pool", false).forGetter(s -> s.pool),
             Codec.INT.optionalFieldOf("blocks", 0).forGetter(s -> s.blocks),
-            BlockPos.CODEC.optionalFieldOf("water").forGetter(s -> Optional.ofNullable(s.water))
+            BlockPos.CODEC.optionalFieldOf("water").forGetter(s -> Optional.ofNullable(s.water)),
+            Codec.INT.optionalFieldOf("fry", 0).forGetter(s -> s.fry),
+            Codec.INT.optionalFieldOf("fry_age", 0).forGetter(s -> s.fryTicks),
+            Codec.INT.optionalFieldOf("litter", -1).forGetter(s -> s.litter)
     ).apply(i, FishStock::new));
 
     /** Столбцов воды на поверхности при появлении чанка. */
     private final int columns;
     private int fish;
+    /** Кладки икры, по одной на пару. */
     private int eggs;
+    /** Мальки: ловить их нельзя, в число рыбы они не входят. */
+    private int fry;
+    private int fryTicks;
+    /** Сколько мусора и сокровищ можно выловить, в десятых долях очка; -1 — ещё не определено. */
+    private int litter;
     private int emptyTicks;
     private int growthTicks;
     private int feedingTicks;
@@ -69,11 +86,11 @@ public final class FishStock {
     private BlockPos water;
 
     public FishStock() {
-        this(0, 0, 0, 0, 0, 0, 0, 0L, 0L, false, 0, Optional.empty());
+        this(0, 0, 0, 0, 0, 0, 0, 0L, 0L, false, 0, Optional.empty(), 0, 0, -1);
     }
 
     private FishStock(int columns, int fish, int eggs, int emptyTicks, int growthTicks, int feedingTicks, int eggTicks,
-            long updated, long fedUntil, boolean pool, int blocks, Optional<BlockPos> water) {
+            long updated, long fedUntil, boolean pool, int blocks, Optional<BlockPos> water, int fry, int fryTicks, int litter) {
         this.columns = columns;
         this.fish = fish;
         this.eggs = eggs;
@@ -86,11 +103,14 @@ public final class FishStock {
         this.pool = pool;
         this.blocks = blocks;
         this.water = water.orElse(null);
+        this.fry = fry;
+        this.fryTicks = fryTicks;
+        this.litter = litter;
     }
 
     /** Новый чанк: в реке, озере и море рыба уже есть, от половины до полного возможного числа. */
     public static FishStock create(int columns, long now, RandomSource random) {
-        FishStock stock = new FishStock(columns, 0, 0, 0, 0, 0, 0, now, 0L, false, 0, Optional.empty());
+        FishStock stock = new FishStock(columns, 0, 0, 0, 0, 0, 0, now, 0L, false, 0, Optional.empty(), 0, 0, -1);
         if (stock.isNatural()) stock.fish = Mth.nextInt(random, stock.capacity() / 2, stock.capacity());
         return stock;
     }
@@ -124,6 +144,30 @@ public final class FishStock {
         return this.eggs;
     }
 
+    public int fry() {
+        return this.fry;
+    }
+
+    /** Мусор и сокровища чанка в десятых долях очка. */
+    public int litter() {
+        return Math.max(0, this.litter);
+    }
+
+    public void takeLitter(int cost) {
+        this.litter = Math.max(0, this.litter - cost);
+    }
+
+    /** В воде исчезли брошенные предметы: каждый прибавляет столько же, сколько стоит выловленный мусор. */
+    public void addLitter(int items) {
+        this.litter = Math.min(LITTER_MAX, this.litter() + items * TRASH_COST);
+    }
+
+    /** Пещерное озеро, до которого добрались впервые: рыба в нём уже живёт. */
+    public void settleCave(RandomSource random) {
+        int capacity = this.capacity();
+        this.fish = Math.max(this.fish, Mth.nextInt(random, Math.max(MIN, capacity / 2), capacity));
+    }
+
     public boolean isPool() {
         return this.pool;
     }
@@ -142,7 +186,7 @@ public final class FishStock {
         this.pool = false;
         this.blocks = 0;
         if (!this.isNatural()) {
-            this.fish = this.eggs = this.emptyTicks = 0;
+            this.fish = this.eggs = this.fry = this.emptyTicks = 0;
         }
     }
 
@@ -172,7 +216,8 @@ public final class FishStock {
     }
 
     /** Досчитывает жизнь водоёма до текущего времени. */
-    public void update(long now) {
+    public void update(long now, RandomSource random) {
+        if (this.litter < 0 && this.hasWater()) this.litter = Mth.nextInt(random, LITTER_MIN, LITTER_MAX);
         if (now <= this.updated) {
             if (now < this.updated) this.updated = now; // время мира перевели назад
             return;
@@ -182,19 +227,27 @@ public final class FishStock {
         if (!this.hasWater()) return;
         while (time < now) {
             int step = (int) Math.min(STEP, now - time);
-            this.live(step, (int) Mth.clamp(this.fedUntil - time, 0L, step));
+            this.live(step, (int) Mth.clamp(this.fedUntil - time, 0L, step), random);
             time += step;
         }
     }
 
     /** Отрезок времени step, из которого fed тиков в воде есть корм. */
-    private void live(int step, int fed) {
+    private void live(int step, int fed, RandomSource random) {
         int capacity = this.capacity();
         int lured = this.pool ? 0 : fed; // вне бассейна прикормка приманивает: рыба прибывает вдвое быстрее
+        if (this.fry > 0) {
+            this.fryTicks += step;
+            if (this.fryTicks >= FRY_TIME) { // кому не хватило места, те не выживают
+                this.fish = Math.max(this.fish, Math.min(capacity, this.fish + this.fry));
+                this.fry = 0;
+                this.fryTicks = 0;
+            }
+        }
         if (this.eggs > 0) {
             this.eggTicks += step;
-            if (this.eggTicks >= EGGS_TIME) {
-                this.fish = Math.max(this.fish, Math.min(capacity, this.fish + this.eggs));
+            if (this.eggTicks >= EGGS_TIME && this.fry == 0) {
+                for (int i = 0; i < this.eggs; i++) this.fry += Mth.nextInt(random, FRY_MIN, FRY_MAX);
                 this.eggs = 0;
                 this.eggTicks = 0;
             }
@@ -223,7 +276,7 @@ public final class FishStock {
         this.feedingTicks = Math.min(FEED_TO_SPAWN, this.feedingTicks + fed);
         int room = capacity - this.fish;
         if (this.feedingTicks >= FEED_TO_SPAWN && this.eggs == 0 && room > 0) {
-            // по одной новой рыбе на пару; речная рыба того же чанка, которой в бассейне нет места, не в счёт
+            // кладка на пару; речная рыба того же чанка, которой в бассейне нет места, не в счёт
             this.eggs = Math.min(room, Math.min(this.fish, this.dugCapacity()) / 2);
             this.eggTicks = 0;
             this.feedingTicks = 0;

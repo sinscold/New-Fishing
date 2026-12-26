@@ -1,0 +1,31 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "farmersdelight"
+    }
+  ],
+  "type": "farmersdelight:cutting",
+  "ingredients": [
+    {
+      "item": "newfishing:squid"
+    }
+  ],
+  "result": [
+    {
+      "item": {
+        "id": "newfishing:squid_meat",
+        "count": 2
+      }
+    },
+    {
+      "item": {
+        "id": "minecraft:ink_sac",
+        "count": 2
+      }
+    }
+  ],
+  "tool": {
+    "tag": "c:tools/knife"
+  }
+}

@@ -74,6 +74,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.PHANTOM_RAY.get());
                         output.accept(ModItems.OYSTER.get());
                         output.accept(ModItems.SEA_URCHIN.get());
+                        output.accept(ModItems.SQUID.get());
                         output.accept(ModItems.GOLD_STRING.get());
                         output.accept(ModItems.NETHERITE_DUST.get());
                         output.accept(ModItems.BLIND_EYE.get());
@@ -91,12 +92,13 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.LOCKED_LAVA_CRATE.get());
                         output.accept(ModItems.WATER_CRATE.get());
                         output.accept(ModItems.LAVA_CRATE.get());
-                        output.accept(ModItems.OVERSEER.get());
                         // еда
                         output.accept(ModItems.VOID_PIKE_FILLET.get());
                         output.accept(ModItems.OBSIDIAN_CATFISH_FILLET.get());
                         output.accept(ModItems.COOKED_OBSIDIAN_CATFISH_FILLET.get());
                         output.accept(ModItems.MUSSEL_MEAT.get());
+                        output.accept(ModItems.SQUID_MEAT.get());
+                        output.accept(ModItems.COOKED_SQUID_MEAT.get());
                         output.accept(ModItems.GINGERBREAD_MAN.get());
                         output.accept(ModItems.CANDY_CANE.get());
                         output.accept(ModItems.HOT_MILK.get());
@@ -126,10 +128,6 @@ public final class ModCreativeTabs {
                     ModItems.FISHING_LINE.get(), ModItems.BUG_NET.get(), ModItems.IRON_FISHING_ROD.get()}) {
                 event.insertAfter(rod, new net.minecraft.world.item.ItemStack(item), CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
             }
-        }
-        if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
-            event.insertAfter(new net.minecraft.world.item.ItemStack(Items.OBSERVER), new net.minecraft.world.item.ItemStack(ModItems.OVERSEER.get()),
-                    CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
         }
         if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.insertAfter(new net.minecraft.world.item.ItemStack(Items.TRIDENT), new net.minecraft.world.item.ItemStack(ModItems.HARPOON.get()),

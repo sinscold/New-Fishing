@@ -120,6 +120,8 @@ public class NetheriteFishingHook extends FishingHook {
 
     private int outOfFluidTime;
     private int nibble;
+    /** Уже сказали, что рыбы здесь нет и попадётся только мусор (раз за заброс). */
+    private boolean noFishHint;
     private int timeUntilLured;
     private int timeUntilHooked;
     private float fishAngle;
@@ -667,14 +669,20 @@ public class NetheriteFishingHook extends FishingHook {
                 this.waterChecked = true;
                 FishWaters.onCast(serverLevel, pos);
             }
-            if (water && !FishWaters.hasFish(serverLevel, pos)) {
-                // рыбу здесь выловили: никто не клюёт, проверим снова через 5 секунд
+            if (water && !FishWaters.hasCatch(serverLevel, pos)) {
+                // выловили и рыбу, и мусор: никто не клюёт, проверим снова через 5 секунд
                 this.timeUntilLured = 100;
                 this.noFish = true;
                 if (this.getPlayerOwner() != null) {
                     this.getPlayerOwner().displayClientMessage(net.minecraft.network.chat.Component.translatable("message.newfishing.no_fish_left"), true);
                 }
                 return;
+            }
+            if (water && !this.noFishHint && !FishWaters.hasFish(serverLevel, pos)) {
+                this.noFishHint = true;
+                if (this.getPlayerOwner() != null) {
+                    this.getPlayerOwner().displayClientMessage(net.minecraft.network.chat.Component.translatable("message.newfishing.only_litter_left"), true);
+                }
             }
             int min = inVoid ? VOID_LURE_MIN : lava ? LAVA_LURE_MIN : WATER_LURE_MIN;
             int max = inVoid ? VOID_LURE_MAX : lava ? LAVA_LURE_MAX : WATER_LURE_MAX;
@@ -744,8 +752,8 @@ public class NetheriteFishingHook extends FishingHook {
             this.rollLoot(); // запасной путь: поклёвка не успела предопределить дроп
         }
         List<ItemStack> items = new java.util.ArrayList<>(this.predictedLoot);
-        if (this.predictedFish && this.biteTable == BuiltInLootTables.FISHING) {
-            FishWaters.takeFish((ServerLevel) this.level(), this.bitePos);
+        if (this.biteTable == BuiltInLootTables.FISHING) {
+            FishWaters.take((ServerLevel) this.level(), this.bitePos, items);
         }
         this.catchToBucket(player, rod, items); // вода в другой руке: рыба попадает прямо в ведро
         for (ItemStack stack : items) {
@@ -858,7 +866,7 @@ public class NetheriteFishingHook extends FishingHook {
     }
 
     /** Живой улов: рыба (в том числе рыбы мода и морской ёж). Всё остальное (мусор, сокровище, ящики) — неживой улов. */
-    static boolean isFishItem(ItemStack stack) {
+    public static boolean isFishItem(ItemStack stack) {
         return stack.is(ItemTags.FISHES) || stack.is(ModTags.NETHER_FISH) || stack.is(ModTags.VOID_FISH)
                 || stack.is(com.sinscold.newfishing.registry.ModItems.SEA_URCHIN.get())
                 || stack.is(com.sinscold.newfishing.registry.ModItems.OYSTER.get());
@@ -928,7 +936,9 @@ public class NetheriteFishingHook extends FishingHook {
                 .withLuck(com.sinscold.newfishing.item.FishingScore.lootLuck(power))
                 .create(LootContextParamSets.FISHING);
         LootTable table = this.level().getServer().reloadableRegistries().getLootTable(this.biteTable);
-        List<ItemStack> items = new java.util.ArrayList<>(table.getRandomItems(params));
+        java.util.function.Supplier<List<ItemStack>> roll = () -> new java.util.ArrayList<>(table.getRandomItems(params));
+        List<ItemStack> items = this.biteTable == BuiltInLootTables.FISHING
+                ? FishWaters.roll((ServerLevel) this.level(), this.bitePos, roll) : roll.get();
         int luck = com.sinscold.newfishing.loot.LuckBonus.level(owner);
         double luckMultiplier = com.sinscold.newfishing.loot.LuckBonus.fishingMultiplier(owner); // перламутровый крючок
         // лавовый ящик: отдельный настраиваемый шанс (Config.LAVA_CRATE_CHANCE) плюс бонус «Удачи», заменяет обычный улов

@@ -25,7 +25,8 @@ public final class VillagerFood {
     @SubscribeEvent
     static void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
-            Item[] fish = {Items.COOKED_COD, Items.COOKED_SALMON, ModItems.COOKED_OBSIDIAN_CATFISH_FILLET.get(), ModItems.COOKED_OLD_FISH.get()};
+            Item[] fish = {Items.COOKED_COD, Items.COOKED_SALMON, ModItems.COOKED_OBSIDIAN_CATFISH_FILLET.get(), ModItems.COOKED_OLD_FISH.get(),
+                    ModItems.COOKED_SQUID_MEAT.get()};
             int bread = Villager.FOOD_POINTS.getOrDefault(Items.BREAD, 4);
             Map<Item, Integer> points = new HashMap<>(Villager.FOOD_POINTS);
             try {

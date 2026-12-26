@@ -34,6 +34,9 @@ public final class ModRecipeSerializers {
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<com.sinscold.newfishing.recipe.OysterCutRecipe>> OYSTER_CUT =
             SERIALIZERS.register("oyster_cut", () -> new SimpleCraftingRecipeSerializer<>(com.sinscold.newfishing.recipe.OysterCutRecipe::new));
 
+    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<com.sinscold.newfishing.recipe.SquidCutRecipe>> SQUID_CUT =
+            SERIALIZERS.register("squid_cut", () -> new SimpleCraftingRecipeSerializer<>(com.sinscold.newfishing.recipe.SquidCutRecipe::new));
+
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<com.sinscold.newfishing.recipe.KillCapturedRecipe>> KILL_CAPTURED =
             SERIALIZERS.register("kill_captured", () -> new SimpleCraftingRecipeSerializer<>(com.sinscold.newfishing.recipe.KillCapturedRecipe::new));
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<com.sinscold.newfishing.recipe.EmbalmRecipe>> EMBALM =

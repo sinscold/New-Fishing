@@ -9,8 +9,10 @@
     "LootChanceConditionMixin",
     "LootEntryWeightMixin",
     "LootTableMixin",
+    "ObserverBlockMixin",
     "PigMixin",
     "PotionBrewingMixin",
+    "ServerLevelMixin",
     "StriderMixin",
     "VillagerFoodAccessor"
   ],

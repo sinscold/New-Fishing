@@ -61,11 +61,11 @@ public class FishFeedItem extends Item {
         return InteractionResultHolder.consume(ItemUtils.createFilledResult(stack, player, new ItemStack(Items.BUCKET)));
     }
 
-    /** Сколько рыбы в бассейне и сколько поместится (зависит от его размера). */
+    /** Сколько рыбы в бассейне, сколько поместится (зависит от его размера) и сколько мальков. */
     @Nullable
     private static Component fed(ServerLevel level, PoolScan scan) {
         int[] fish = FishWaters.poolFish(level, scan);
-        return fish[1] == 0 ? null : Component.translatable("message.newfishing.pool_fed", fish[0], fish[1]);
+        return fish[1] == 0 ? null : Component.translatable("message.newfishing.pool_fed", fish[0], fish[1], fish[2]);
     }
 
     /** Рыба приманена; если вода похожа на недостроенный бассейн, ещё и что в нём не так (с координатами лишнего блока). */

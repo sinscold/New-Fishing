@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "ingredient": {
+    "item": "newfishing:squid_meat"
+  },
+  "result": {
+    "count": 1,
+    "id": "newfishing:cooked_squid_meat"
+  },
+  "experience": 0.35,
+  "cookingtime": 600
+}
